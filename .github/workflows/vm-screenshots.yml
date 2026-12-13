@@ -35,7 +35,7 @@ jobs:
       matrix: ${{ steps.t.outputs.matrix }}
       count: ${{ steps.t.outputs.count }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: t
         env:
           ONLY: ${{ inputs.only }}
@@ -59,7 +59,7 @@ jobs:
       ID: ${{ matrix.id }}
       OWNER: ${{ matrix.owner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Make room and install QEMU
         run: |

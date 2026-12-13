@@ -21,6 +21,7 @@ catalog only stores listings, so it costs nothing to run.
 | `images/<owner>/<id>/image.yml` | One listing. `<owner>` is the GitHub owner of the source repository. |
 | `images/<owner>/<id>/screenshots/` | Up to 5 screenshots, 500 KB each. |
 | `images/<owner>/<id>/README.md` | Optional longer description. |
+| `families.yml` | Groups owners into families for the home page, such as Universal Blue or TunaOS. |
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
 | `site/` | The website: plain HTML, CSS and JavaScript, no build step. |
@@ -45,7 +46,7 @@ cosign verify-blob \
 ## Using the catalog in a tool
 
 `catalog.json` lists every entry with its image reference, how it is signed, and
-the result of the latest check (digest, signer, architectures, build date). Read
+the result of the latest check (digest, signer, architectures, build date). Each entry names its family, and a top-level `families` list gives them in display order. Read
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 

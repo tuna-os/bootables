@@ -111,16 +111,27 @@ def difference(a, b) -> float:
 
 
 def looks_like_desktop(path: Path) -> tuple[bool, str]:
-    """A graphical desktop has many colours; a text console or blank screen has few."""
-    from PIL import Image, ImageStat
-    im = Image.open(path).convert("RGB").resize((320, 180))
-    colours = {(r >> 4, g >> 4, b >> 4) for r, g, b in im.getdata()}
+    """A graphical desktop has many colours; a text console or blank screen has few.
+
+    Pixels are sampled without smoothing, because smoothing blends the
+    letters of a console into many in-between colours."""
+    from PIL import Image, ImageFilter, ImageStat
+    im = Image.open(path).convert("RGB").resize((320, 180), Image.NEAREST)
+    pixels = list(im.getdata())
+    colours = {(r >> 4, g >> 4, b >> 4) for r, g, b in pixels}
+    dark = sum(1 for r, g, b in pixels if r + g + b < 120) / len(pixels)
     spread = ImageStat.Stat(im.convert("L")).stddev[0]
     if spread < 6:
         return False, f"the screen is almost blank (spread {spread:.1f})"
     if len(colours) < 24:
         return False, f"the screen has only {len(colours)} colours, so it is probably a text console"
-    return True, f"{len(colours)} colours"
+    # A dark screen covered in fine detail is a console full of boot messages;
+    # a dark login screen has a few large shapes.
+    edges = Image.open(path).convert("L").resize((640, 360)).filter(ImageFilter.FIND_EDGES)
+    busy = sum(1 for p in edges.getdata() if p > 60) / (640 * 360)
+    if dark > 0.85 and busy > 0.03:
+        return False, f"the screen is {dark:.0%} dark and full of small text, so it is probably a text console"
+    return True, f"{len(colours)} colours, {dark:.0%} dark, {busy:.1%} detail"
 
 
 def cmd_capture(args) -> int:

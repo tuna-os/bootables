@@ -115,7 +115,7 @@ jobs:
           cp /usr/share/OVMF/OVMF_VARS_4M.fd /mnt/vm/vars.fd
           # A demo account comes in through systemd credentials, so the disk
           # image is exactly what bootc installed.
-          creds=$(python3 scripts/vmshot.py credentials --out /mnt/vm/creds)
+          creds=$(python3 scripts/vmshot.py credentials --out /mnt/vm/creds ${{ github.event_name == 'pull_request' && '--debug' || '' }})
           qemu-system-x86_64 $creds -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
             -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
@@ -128,6 +128,11 @@ jobs:
           python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
             --out shots --id "$ID" --owner "$OWNER" --ref "$REF" \
             ${{ github.event_name == 'pull_request' && '--preview' || '' }}
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            # Give the debug report time to reach the serial log.
+            for i in $(seq 1 60); do grep -q BOOTABLES-DEBUG-END /mnt/vm/serial.log && break; sleep 5; done
+            sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
+          fi
           kill "$qemu" || true
           echo "--- end of the serial console ---"
           tail -n 40 /mnt/vm/serial.log || true

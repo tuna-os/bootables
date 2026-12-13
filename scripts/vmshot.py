@@ -70,6 +70,17 @@ def cmd_credentials(args) -> int:
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
                            f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
     }
+    if args.debug:
+        # Test runs write what happened to the demo account to the serial log.
+        report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
+                  "readlink -f /etc/systemd/system/display-manager.service; "
+                  "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
+                  "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80")
+        creds["systemd.extra-unit.bootables-debug.service"] = (
+            "[Unit]\nDescription=Bootables debug report\nAfter=display-manager.service\n"
+            "[Service]\nType=oneshot\n"
+            f"ExecStart=/bin/sh -c \"sleep 420; {{ echo BOOTABLES-DEBUG-START; {report}; echo BOOTABLES-DEBUG-END; }} > /dev/ttyS0 2>&1\"\n")
+        creds["systemd.unit-dropin.multi-user.target"] = "[Unit]\nWants=bootables-debug.service\n"
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     opts = []
@@ -276,6 +287,7 @@ def main() -> int:
     t.add_argument("--sample", action="store_true", help="keep one image per desktop and backend")
     k = sub.add_parser("credentials")
     k.add_argument("--out", required=True)
+    k.add_argument("--debug", action="store_true", help="also report on the demo account in the serial log")
     c = sub.add_parser("capture")
     c.add_argument("--qmp", required=True)
     c.add_argument("--frames", required=True)

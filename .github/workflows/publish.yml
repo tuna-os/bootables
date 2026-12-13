@@ -42,8 +42,11 @@ jobs:
       - name: Check every listing
         run: python3 scripts/bootables.py check --out status.json --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Fetch screenshots taken in a VM
+        run: git clone -q --depth 1 --branch vm-screenshots "https://github.com/${{ github.repository }}.git" vm-shots || mkdir -p vm-shots
+
       - name: Build
-        run: python3 scripts/bootables.py build --status status.json --previous "$SITE_URL/v1/catalog.json" --out _site
+        run: python3 scripts/bootables.py build --status status.json --previous "$SITE_URL/v1/catalog.json" --vm-shots vm-shots --out _site
 
       - name: Sign catalog.json
         run: |

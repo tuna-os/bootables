@@ -1,0 +1,167 @@
+# Boots catalog images that have no screenshots in a virtual machine once a
+# week and keeps a screenshot of what they show. Screenshots go to the
+# vm-screenshots branch, which the Publish workflow reads. Images with
+# screenshots of their own, or a sibling with the same desktop, are skipped.
+name: VM screenshots
+
+on:
+  schedule:
+    - cron: "23 6 * * 0"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Listing id to boot (leave blank for every image that needs a screenshot)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/vm-screenshots.yml
+      - scripts/vmshot.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SITE_URL: https://tuna-os.github.io/bootables
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.t.outputs.matrix }}
+      count: ${{ steps.t.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        env:
+          ONLY: ${{ inputs.only }}
+          # A pull request that changes this workflow boots one image to test it.
+          LIMIT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+        run: python3 scripts/vmshot.py targets --catalog "$SITE_URL/v1/catalog.json" --only "$ONLY" --limit "$LIMIT" >> "$GITHUB_OUTPUT"
+
+  shoot:
+    needs: targets
+    if: needs.targets.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    name: ${{ matrix.owner }}/${{ matrix.id }}
+    env:
+      REF: ${{ matrix.ref }}
+      ID: ${{ matrix.id }}
+      OWNER: ${{ matrix.owner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make room and install QEMU
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3-pil
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo mkdir -p /mnt/vm && sudo chown "$USER" /mnt/vm
+          df -h / /mnt
+
+      - name: Pull the image
+        run: sudo podman pull -q "$REF"
+
+      - name: Install it to a disk image
+        run: |
+          # bootc install runs from inside the image itself, so any bootc image
+          # works. Some images name their root filesystem, others need one.
+          for fs in "" xfs ext4 btrfs; do
+            rm -f /mnt/vm/disk.raw
+            truncate -s 40G /mnt/vm/disk.raw
+            args=()
+            if [ -n "$fs" ]; then args=(--filesystem "$fs"); fi
+            if sudo podman run --rm --privileged --pid=host \
+                 --security-opt label=type:unconfined_t \
+                 -v /var/lib/containers:/var/lib/containers -v /dev:/dev -v /mnt/vm:/output \
+                 "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+                 "${args[@]}" /output/disk.raw; then
+              echo "installed${fs:+ with $fs}"
+              exit 0
+            fi
+          done
+          echo "::warning::$OWNER/$ID: bootc install to-disk failed with every filesystem tried"
+          exit 1
+
+      - name: Boot it and take a screenshot
+        run: |
+          sudo podman rmi -f "$REF" >/dev/null || true
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd /mnt/vm/vars.fd
+          qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
+            -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
+            -device virtio-vga,xres=1600,yres=900 -display none \
+            -nic user,model=virtio-net-pci \
+            -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
+            -serial file:/mnt/vm/serial.log &
+          qemu=$!
+          python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
+            --out shots --id "$ID" --owner "$OWNER" --ref "$REF"
+          kill "$qemu" || true
+
+      - name: Keep the frames for debugging
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.owner }}-${{ matrix.id }}
+          path: |
+            /mnt/vm/frames
+            /mnt/vm/serial.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shot-${{ matrix.owner }}-${{ matrix.id }}
+          path: shots
+          if-no-files-found: ignore
+
+  save:
+    needs: [targets, shoot]
+    if: always() && github.event_name != 'pull_request' && needs.targets.outputs.count != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shot-*
+          merge-multiple: true
+          path: new
+
+      - name: Commit to the vm-screenshots branch
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(ls -A new 2>/dev/null)" ]; then echo "No new screenshots."; exit 0; fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          if git clone -q --depth 1 --branch vm-screenshots "$url" branch; then :; else
+            git init -q -b vm-screenshots branch
+            git -C branch remote add origin "$url"
+            printf '# VM screenshots\n\nScreenshots taken by the VM screenshots workflow. The Publish workflow reads this branch.\n' > branch/README.md
+          fi
+          cp -r new/. branch/
+          cd branch
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -q -m "VM screenshots from run ${GITHUB_RUN_ID}"
+          git push -q origin vm-screenshots
+          gh workflow run publish.yml --repo "$REPO" --ref main

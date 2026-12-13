@@ -504,6 +504,15 @@ def cmd_build(args) -> int:
                 print(f"::warning::{rel(p)}: screenshot not shown, {why}")
                 continue
             e["screenshots"].append({"url": local, "caption": s["caption"], "credit": s["credit"], "source": s["url"]})
+        vm = Path(args.vm_shots) / e["owner"] / f"{data['id']}.webp" if args.vm_shots else None
+        if not e["screenshots"] and vm and vm.is_file():
+            meta = json.loads(vm.with_suffix(".json").read_text()) if vm.with_suffix(".json").is_file() else {}
+            local = f"images/{e['owner']}/{data['id']}/vm.webp"
+            (out / local).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(vm, out / local)
+            when = (meta.get("takenAt") or "")[:10]
+            e["screenshots"].append({"url": local, "caption": "First boot in a virtual machine",
+                                     "credit": f"Taken automatically by Bootables{' on ' + when if when else ''}"})
         if "icon" in data:
             e["icon"] = f"images/{e['owner']}/{data['id']}/{data['icon']}"
         if st:
@@ -644,6 +653,7 @@ def main() -> int:
     b.add_argument("--previous", help="URL of the last published catalog.json")
     b.add_argument("--out", default="_site")
     b.add_argument("--no-download", action="store_true", help="skip linked screenshots (offline builds)")
+    b.add_argument("--vm-shots", help="folder of screenshots taken by the VM screenshots workflow")
     i = sub.add_parser("issue")
     i.add_argument("--body", required=True)
     i.add_argument("--author", required=True)

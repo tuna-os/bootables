@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bootables</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""> bootables</a><nav class="main" aria-label="Main"><a href="./">Browse</a><a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a><a href="./#how">How signing works</a><a href="https://github.com/tuna-os/bootables">GitHub</a></nav></div></header>
+<main class="wrap detail" id="detail"><p class="empty">Loading...</p></main>
+<footer id="how"><div class="wrap"><p><strong>How signing works.</strong> Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p><p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p></div></footer>
+<script src="app.js"></script>
+<script>Bootables.detail()</script>
+</body>
+</html>

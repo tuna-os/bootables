@@ -1,0 +1,55 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install -r scripts/requirements.txt
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4, installs cosign v3
+
+      - name: Validate every listing
+        run: python3 scripts/bootables.py validate
+
+      - name: Find changed listings
+        id: changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only "$BASE_SHA"...HEAD -- images/ \
+            | awk -F/ 'NF>=4 {print $1"/"$2"/"$3}' | sort -u > changed.txt
+          # Only folders that still exist (a removed listing has nothing to check).
+          : > check.txt
+          while read -r d; do [ -f "$d/image.yml" ] && echo "$d" >> check.txt; done < changed.txt
+          echo "count=$(wc -l < check.txt)" >> "$GITHUB_OUTPUT"
+          cat check.txt
+
+      - name: Check images, signatures and bootc labels
+        if: steps.changed.outputs.count != '0'
+        run: |
+          mapfile -t listings < check.txt
+          python3 scripts/bootables.py check --strict --summary "$GITHUB_STEP_SUMMARY" "${listings[@]}"
+
+      - name: Build the site
+        run: python3 scripts/bootables.py build --out _site

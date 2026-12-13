@@ -1,0 +1,62 @@
+# Updates to a listing by one of its own maintainers merge by themselves once the
+# "checks" job passes. Everything else (new listings, changes outside images/)
+# waits for a catalog maintainer to review and merge it.
+#
+# This runs on pull_request_target so it can merge PRs from forks. It never runs
+# code from the pull request: it reads the file list from the API and the
+# maintainers from the main branch.
+name: Auto-merge maintainer updates
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  policy:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main (not the pull request)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r scripts/requirements.txt
+
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" --jq '.[].filename' > changed.txt
+
+      - name: Decide
+        id: policy
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python3 scripts/bootables.py policy --author "$AUTHOR" --changed changed.txt --base-root .
+
+      - name: Turn on auto-merge
+        if: steps.policy.outputs.automerge == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
+
+      - name: Ask for review
+        if: steps.policy.outputs.automerge != 'true'
+        env:
+          REASONS: ${{ steps.policy.outputs.reasons }}
+        run: |
+          {
+            echo "### Needs a catalog maintainer's review"
+            echo "$REASONS" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: yellowfin-xfce
+name: Yellowfin
+variant: XFCE
+summary: Light, classic XFCE desktop with long-term support. Good on older PCs.
+image: ghcr.io/tuna-os/yellowfin
+tag: xfce
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: xfce
+base: AlmaLinux Kitten 10
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

@@ -1,16 +1,16 @@
 # Bootables
 
-A catalog of bootc images, signed by the people who build them.
+A public catalog of bootc images, signed by the people who build them.
 
-People list their images here with a small YAML file and a few screenshots. A
+Anyone who builds a bootc image can list it here with a small YAML file and a few
+screenshots, so people can find it, see what it looks like and switch to it. A
 GitHub Actions bot checks every listing: the image exists and is public, it is a
-bootc image, and it carries a valid cosign signature from the workflow or key
-the listing names. The catalog is published as a static site on GitHub Pages and
-as a signed `catalog.json` that [Escape Hatch](https://github.com/tuna-os/escape-hatch)
-reads to offer community images.
+bootc image, and it carries a valid cosign signature from the workflow or key the
+listing names.
 
-Images stay on their own registries. The catalog only stores listings, so it costs
-nothing to run.
+The catalog is published as a website on GitHub Pages and as a signed
+`catalog.json` that any tool can read. Images stay on their own registries; the
+catalog only stores listings, so it costs nothing to run.
 
 ## Layout
 
@@ -40,10 +40,16 @@ cosign verify-blob \
   catalog.json
 ```
 
-## For Escape Hatch
+## Using the catalog in a tool
 
-Each entry has an `escapeHatch` block. When `available` is true, Escape Hatch can
-build an installer with:
+`catalog.json` lists every entry with its image reference, how it is signed, and
+the result of the latest check (digest, signer, architectures, build date). Read
+it, verify the bundle above, and check each image's signature yourself before you
+use it.
+
+[Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
+has an `escapeHatch` block; when `available` is true, Escape Hatch can build an
+installer with:
 
 ```sh
 tunaos-media-helper build --image "<escapeHatch.imageRef>" --signed-by "<escapeHatch.signedBy>"
@@ -52,8 +58,8 @@ tunaos-media-helper build --image "<escapeHatch.imageRef>" --signed-by "<escapeH
 `imageRef` is pinned to the digest the catalog checked. The helper checks the
 signature again before it builds. Today the helper accepts only keyless
 signatures made by a workflow in the source repository on `main`, so listings
-signed with a key pair, or by a reusable workflow in another repository, show on
-the site but are not offered in Escape Hatch yet.
+signed with a key pair, or by a reusable workflow in another repository, are full
+listings in the catalog but are not offered in Escape Hatch yet.
 
 ## Run it locally
 

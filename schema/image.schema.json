@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tuna-os.github.io/bootables/schema/image.schema.json",
+  "title": "Bootables listing",
+  "description": "One bootc image listed in the Bootables catalog. Lives at images/<owner>/<id>/image.yml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "summary", "image", "tag", "source", "signature", "desktop", "base", "backend", "architectures", "maintainers"],
+  "properties": {
+    "id": {
+      "description": "Unique id, the same as the folder name. Lower case letters, digits and dashes.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "name": {"type": "string", "minLength": 2, "maxLength": 40},
+    "variant": {
+      "description": "Optional short label that sets this listing apart from others with the same name, such as 'GNOME' or 'NVIDIA'.",
+      "type": "string", "maxLength": 40
+    },
+    "summary": {"type": "string", "minLength": 10, "maxLength": 140},
+    "description": {
+      "description": "Optional longer text in Markdown, shown on the listing page. A README.md beside image.yml is used when this is absent.",
+      "type": "string", "maxLength": 4000
+    },
+    "image": {
+      "description": "Image repository without a tag, such as ghcr.io/owner/name.",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+$"
+    },
+    "tag": {
+      "description": "The tag people should install.",
+      "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "otherTags": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["tag", "label"],
+        "properties": {
+          "tag": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+          "label": {"type": "string", "maxLength": 40}
+        }
+      }
+    },
+    "source": {
+      "description": "The GitHub repository the image is built from, as owner/repo.",
+      "type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+    },
+    "signature": {
+      "description": "How the image is signed. Exactly one of keyless or key.",
+      "type": "object", "additionalProperties": false,
+      "oneOf": [{"required": ["keyless"]}, {"required": ["key"]}],
+      "properties": {
+        "keyless": {
+          "type": "object", "additionalProperties": false, "required": ["identityRegexp"],
+          "properties": {
+            "issuer": {"type": "string", "const": "https://token.actions.githubusercontent.com"},
+            "identityRegexp": {
+              "description": "Regular expression for the signing workflow, anchored with ^ and $, such as ^https://github\\.com/owner/repo/\\.github/workflows/build\\.yml@refs/heads/main$",
+              "type": "string", "pattern": "^\\^https://github\\\\\\.com/.+\\$$"
+            }
+          }
+        },
+        "key": {
+          "description": "URL of the cosign public key, on raw.githubusercontent.com in the source repository.",
+          "type": "string", "pattern": "^https://raw\\.githubusercontent\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/.+\\.pub$"
+        }
+      }
+    },
+    "desktop": {
+      "type": "string",
+      "enum": ["gnome", "kde", "xfce", "cosmic", "niri", "hyprland", "sway", "budgie", "cinnamon", "mate", "lxqt", "pantheon", "tuna", "gamescope", "other", "none"]
+    },
+    "desktopName": {"description": "Display name when desktop is other, or to override.", "type": "string", "maxLength": 40},
+    "base": {"description": "What the image is built on, such as 'Fedora 44' or 'GNOME OS'.", "type": "string", "maxLength": 60},
+    "backend": {"type": "string", "enum": ["ostree", "composefs"]},
+    "architectures": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "enum": ["amd64", "arm64", "ppc64le", "s390x", "riscv64"]}
+    },
+    "homepage": {"type": "string", "format": "uri", "pattern": "^https://"},
+    "documentation": {"type": "string", "format": "uri", "pattern": "^https://"},
+    "license": {"description": "SPDX expression for the image build files.", "type": "string", "maxLength": 80},
+    "keywords": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 30}},
+    "maintainers": {
+      "description": "GitHub handles who may update this listing. An empty list means the catalog team listed it and the image's own team can claim it.",
+      "type": "array", "maxItems": 10,
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"}
+    },
+    "screenshots": {
+      "description": "Files in the listing's screenshots/ folder, in display order. PNG, JPEG or WebP, at most 500 KB each.",
+      "type": "array", "maxItems": 5,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["file", "caption"],
+        "properties": {
+          "file": {"type": "string", "pattern": "^screenshots/[A-Za-z0-9._-]+\\.(png|jpg|jpeg|webp)$"},
+          "caption": {"type": "string", "maxLength": 120}
+        }
+      }
+    },
+    "icon": {"type": "string", "pattern": "^icon\\.(svg|png)$"},
+    "experimental": {"description": "True for images that are not ready for daily use.", "type": "boolean"},
+    "escapeHatch": {
+      "description": "Set to false to ask installer tools such as Escape Hatch not to offer this image. It stays listed on the site.",
+      "type": "boolean"
+    }
+  }
+}

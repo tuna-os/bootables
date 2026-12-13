@@ -1,0 +1,68 @@
+# Turns a "Submit an image" issue into a pull request with the new listing.
+# The issue text is untrusted: it is only read by scripts/bootables.py from a file,
+# never pasted into a shell command, and the PR still has to pass "checks" and a
+# maintainer's review.
+name: Submission from an issue
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: submission-${{ github.event.issue.number }}
+
+jobs:
+  to-pr:
+    if: contains(github.event.issue.labels.*.name, 'submission')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # BOT_TOKEN (optional) lets the new PR start its own checks; a PR opened
+          # with the built-in token does not trigger other workflows.
+          token: ${{ secrets.BOT_TOKEN || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r scripts/requirements.txt
+
+      - name: Write the listing
+        id: write
+        env:
+          BODY: ${{ github.event.issue.body }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          path=$(python3 scripts/bootables.py issue --body "$RUNNER_TEMP/body.md" --author "$AUTHOR" --number "$NUMBER")
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+          python3 scripts/bootables.py validate > "$RUNNER_TEMP/validate.txt" 2>&1 || true
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN || github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          LISTING: ${{ steps.write.outputs.path }}
+        run: |
+          branch="submission/issue-$NUMBER"
+          git config user.name "bootables-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add images/
+          git commit -m "Add listing from issue #$NUMBER" || exit 0
+          git push --force origin "$branch"
+          if ! gh pr view "$branch" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \
+              --title "Add listing from issue #$NUMBER" \
+              --body "Made from #$NUMBER. Closes #$NUMBER. Push screenshots to this branch, or add them in a follow-up PR."
+          fi
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "Thanks! I turned this into a pull request with \`$LISTING\`. A catalog maintainer will review it once its checks pass. You can add screenshots by pushing to the \`$branch\` branch."

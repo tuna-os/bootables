@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: bonito-gnome
+name: Bonito
+variant: GNOME
+summary: GNOME on Fedora. You get new versions of apps early.
+image: ghcr.io/tuna-os/bonito
+tag: gnome
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: Fedora 44
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

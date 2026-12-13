@@ -1,0 +1,27 @@
+# Listed by the Bootables team.
+id: ohio
+name: Ohio
+summary: Dakota with Tuna Desktop instead of GNOME Shell.
+image: ghcr.io/tuna-os/ohio
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: tuna-os/ohio
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/(ohio|bst-image-template)/\.github/workflows/[^@]+@refs/heads/[a-z]+$
+desktop: tuna
+desktopName: Tuna Desktop
+base: GNOME OS
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/ohio
+keywords:
+- tunaos
+- tuna desktop
+maintainers:
+- hanthor
+experimental: true

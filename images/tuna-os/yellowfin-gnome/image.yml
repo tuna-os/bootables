@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: yellowfin-gnome
+name: Yellowfin
+variant: GNOME
+summary: Modern GNOME desktop with long-term support. Stable and reliable.
+image: ghcr.io/tuna-os/yellowfin
+tag: gnome
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: AlmaLinux Kitten 10
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

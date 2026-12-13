@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: skipjack-gnome
+name: Skipjack
+variant: GNOME
+summary: GNOME on CentOS Stream 10, a preview of the next Red Hat Enterprise Linux.
+image: ghcr.io/tuna-os/skipjack
+tag: gnome
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: CentOS Stream 10
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

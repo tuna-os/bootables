@@ -1,0 +1,79 @@
+name: Submit an image
+description: List your bootc image. A bot turns this into a pull request for review.
+title: "Submit: "
+labels: [submission]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Prefer pull requests? Add `images/<owner>/<id>/image.yml` yourself; see [CONTRIBUTING.md](https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md).
+        You must be able to push to the source repository below. You'll be listed as the maintainer.
+  - type: input
+    id: name
+    attributes: {label: Name, placeholder: Bluefin}
+    validations: {required: true}
+  - type: input
+    id: variant
+    attributes: {label: Variant, description: "Optional, such as 'NVIDIA' or 'KDE'."}
+  - type: input
+    id: listing-id
+    attributes: {label: Listing id, description: "Lower case letters, digits and dashes.", placeholder: my-image-gnome}
+    validations: {required: true}
+  - type: input
+    id: summary
+    attributes: {label: Summary, description: "One sentence, at most 140 characters."}
+    validations: {required: true}
+  - type: input
+    id: image
+    attributes: {label: Image, description: "Full reference with the tag people should install.", placeholder: "ghcr.io/owner/name:stable"}
+    validations: {required: true}
+  - type: input
+    id: source
+    attributes: {label: Source repository, description: "GitHub repository it is built from, as owner/repo.", placeholder: owner/repo}
+    validations: {required: true}
+  - type: dropdown
+    id: signing
+    attributes:
+      label: How is it signed?
+      options:
+        - "Keyless (cosign sign in GitHub Actions)"
+        - "Key pair (cosign.pub in the repository)"
+    validations: {required: true}
+  - type: input
+    id: workflow
+    attributes: {label: Signing workflow, description: "For keyless: the workflow file that signs, on the main branch.", placeholder: .github/workflows/build.yml}
+  - type: input
+    id: key
+    attributes: {label: Public key URL, description: "For a key pair: raw.githubusercontent.com URL of cosign.pub."}
+  - type: dropdown
+    id: desktop
+    attributes:
+      label: Desktop
+      options: [gnome, kde, xfce, cosmic, niri, hyprland, sway, budgie, cinnamon, mate, lxqt, pantheon, gamescope, other, none]
+    validations: {required: true}
+  - type: input
+    id: base
+    attributes: {label: Base, placeholder: Fedora 44}
+    validations: {required: true}
+  - type: dropdown
+    id: backend
+    attributes: {label: Backend, options: [ostree, composefs]}
+    validations: {required: true}
+  - type: input
+    id: archs
+    attributes: {label: Architectures, description: "Comma separated.", value: amd64}
+    validations: {required: true}
+  - type: input
+    id: homepage
+    attributes: {label: Homepage, placeholder: "https://"}
+  - type: textarea
+    id: about
+    attributes: {label: About this image, description: "Shown on the listing page. Markdown is fine."}
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Before you submit
+      options:
+        - label: I can push to the source repository, and the image is public.
+          required: true
+        - label: I'll add screenshots (up to 5, 500 KB each) to the pull request the bot opens.

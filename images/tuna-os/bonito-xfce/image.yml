@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: bonito-xfce
+name: Bonito
+variant: XFCE
+summary: Light XFCE desktop on Fedora. Fast, and familiar if you come from Windows.
+image: ghcr.io/tuna-os/bonito
+tag: xfce
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: xfce
+base: Fedora 44
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

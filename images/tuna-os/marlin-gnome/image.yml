@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: marlin-gnome
+name: Marlin
+variant: GNOME
+summary: GNOME on Arch Linux, with a kernel tuned for speed. For experienced users.
+image: ghcr.io/tuna-os/marlin
+tag: gnome
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: Arch Linux
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

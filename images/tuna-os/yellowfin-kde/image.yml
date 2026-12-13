@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: yellowfin-kde
+name: Yellowfin
+variant: KDE Plasma
+summary: KDE Plasma desktop with long-term support.
+image: ghcr.io/tuna-os/yellowfin
+tag: kde
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: kde
+base: AlmaLinux Kitten 10
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

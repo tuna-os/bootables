@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: marlin-niri
+name: Marlin
+variant: Niri
+summary: Niri on Arch Linux, with a kernel tuned for speed. For keyboard users.
+image: ghcr.io/tuna-os/marlin
+tag: niri
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: niri
+base: Arch Linux
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

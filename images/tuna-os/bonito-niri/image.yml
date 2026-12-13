@@ -1,0 +1,22 @@
+# Listed by the Bootables team.
+id: bonito-niri
+name: Bonito
+variant: Niri
+summary: 'Niri on Fedora: windows sit side by side on a strip that you scroll.'
+image: ghcr.io/tuna-os/bonito
+tag: niri
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: niri
+base: Fedora 44
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor

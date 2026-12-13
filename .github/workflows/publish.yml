@@ -1,0 +1,64 @@
+# Checks every listing, builds the site and catalog.json, signs the catalog and
+# publishes it to GitHub Pages. Runs on every merge and once a night, so listings
+# whose image disappears or loses its signature are marked, then hidden after 30 days.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://tuna-os.github.io/bootables
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r scripts/requirements.txt
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Validate
+        run: python3 scripts/bootables.py validate
+
+      - name: Check every listing
+        run: python3 scripts/bootables.py check --out status.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        run: python3 scripts/bootables.py build --status status.json --previous "$SITE_URL/v1/catalog.json" --out _site
+
+      - name: Sign catalog.json
+        run: |
+          cosign sign-blob --yes --bundle _site/v1/catalog.json.sigstore.json _site/v1/catalog.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,18 @@
+name: Report an image
+description: Tell the catalog team about a listing that is broken, misleading or harmful.
+labels: [report]
+body:
+  - type: input
+    id: listing
+    attributes: {label: Listing id}
+    validations: {required: true}
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What's wrong?
+      options: [It doesn't install or boot, The listing is wrong or misleading, It looks malicious, I own this image and want to claim or remove it, Something else]
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes: {label: Details}
+    validations: {required: true}

@@ -1,0 +1,19 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bazzite
+name: Bazzite
+summary: A gaming desktop with Steam and game-ready drivers out of the box.
+image: ghcr.io/ublue-os/bazzite
+tag: stable
+source: ublue-os/bazzite
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bazzite/main/cosign.pub
+desktop: kde
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://bazzite.gg
+keywords:
+- gaming
+- steam
+maintainers: []

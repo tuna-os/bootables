@@ -1,0 +1,92 @@
+# Listing an image
+
+Anyone who builds a bootc image can list it. The process follows
+[Artifact Hub](https://artifacthub.io) and [Flathub](https://flathub.org):
+listings live in Git, a bot checks them, and a person reviews each new listing once.
+After that, its own maintainers update it without waiting for anyone.
+
+## What an image needs
+
+- Public on a container registry (GitHub Container Registry is the usual one).
+- The `containers.bootc=1` label, which bootc base images already set.
+- A cosign signature, either:
+  - **keyless**, from a GitHub Actions workflow in your repository
+    (`cosign sign --yes "$IMAGE@$DIGEST"` with `id-token: write`), or
+  - **a key pair**, with `cosign.pub` committed to your repository.
+- An amd64 build if you want it in Escape Hatch.
+
+## Two ways to submit
+
+**Pull request.** Fork this repository and add `images/<owner>/<id>/image.yml`,
+where `<owner>` is the GitHub owner of your source repository:
+
+```yaml
+id: my-image-gnome
+name: My Image
+variant: GNOME                # optional
+summary: One sentence about who it is for.
+image: ghcr.io/owner/my-image
+tag: stable
+source: owner/my-image
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/owner/my-image/\.github/workflows/build\.yml@refs/heads/main$
+  # or, for a key pair:
+  # key: https://raw.githubusercontent.com/owner/my-image/main/cosign.pub
+desktop: gnome
+base: Fedora 44
+backend: ostree               # or composefs
+architectures: [amd64]
+homepage: https://example.org
+maintainers: [your-github-handle]
+screenshots:
+  - file: screenshots/desktop.png
+    caption: The desktop after first boot
+```
+
+The full format is in [schema/image.schema.json](schema/image.schema.json).
+Add up to 5 screenshots (PNG, JPEG or WebP, 500 KB each) in `screenshots/`, and
+an optional `README.md` with a longer description.
+
+**Issue form.** Open a [Submit an image](../../issues/new?template=submit-image.yml)
+issue. The bot turns it into a pull request; push screenshots to that branch.
+
+## What the bot checks
+
+On every pull request, `PR checks` runs for each changed listing:
+
+1. The YAML matches the schema, the folder matches `owner/id`, and the id is unique.
+2. The signing identity or key belongs to the source repository's owner.
+3. The image and tag exist and are public.
+4. The image has `containers.bootc=1`, and the listed architectures are in it.
+5. `cosign verify` passes for the exact digest with the listed identity or key.
+   When it fails, the job says who actually signed the image, so you can fix the listing.
+6. Screenshots exist, are listed, and are small enough.
+
+## Review
+
+- **New listing:** a catalog maintainer checks that the submitter can speak for
+  the source repository (a member of its org, or its owner), that the name and
+  screenshots aren't misleading, and that the image is what it says. Then they merge.
+- **Update by a listed maintainer:** merges by itself once the checks pass.
+- **Anything else** (changes to the schema, scripts or site): a catalog maintainer reviews it.
+
+## After it's listed
+
+The catalog checks every listing each night. A listing whose image goes missing
+or loses its signature is marked "Failing checks" right away and hidden after 30
+days. An image not rebuilt in 120 days gets a "Not updated in 120 days" badge.
+
+## Listings made by the catalog team
+
+Some popular images were listed by the catalog team so the catalog isn't empty.
+Their `maintainers` list is empty. If you maintain one, open a pull request that
+adds yourself to `maintainers` (and screenshots, if you like), and a catalog
+maintainer will merge it after checking you can push to the source repository.
+
+## Removal
+
+Open a [Report an image](../../issues/new?template=report-image.yml) issue.
+Owners can remove their own listing with a pull request at any time. The catalog
+team removes listings that are malicious, misleading or abandoned.

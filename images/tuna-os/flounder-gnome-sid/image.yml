@@ -1,0 +1,23 @@
+# Listed by the Bootables team.
+id: flounder-gnome-sid
+name: Flounder
+variant: GNOME, sid
+summary: GNOME on Debian's development branch. New versions first, but things can break.
+image: ghcr.io/tuna-os/flounder
+tag: gnome-sid
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: Debian sid
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+maintainers:
+- hanthor
+experimental: true

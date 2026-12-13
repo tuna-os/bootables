@@ -1,0 +1,19 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bluefin
+name: Bluefin
+summary: A GNOME workstation for developers and everyday use, from Universal Blue.
+image: ghcr.io/ublue-os/bluefin
+tag: stable
+source: ublue-os/bluefin
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bluefin/main/cosign.pub
+desktop: gnome
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://projectbluefin.io
+keywords:
+- bluefin
+- developer
+maintainers: []

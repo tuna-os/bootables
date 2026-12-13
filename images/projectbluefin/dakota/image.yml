@@ -1,0 +1,21 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: dakota
+name: Dakota
+summary: 'The next version of Bluefin, built on GNOME OS. Experimental: not fully tested yet.'
+image: ghcr.io/projectbluefin/dakota
+tag: stable
+source: projectbluefin/dakota
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/projectbluefin/[^/]+/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: GNOME OS
+backend: composefs
+architectures:
+- amd64
+homepage: https://projectbluefin.io
+keywords:
+- bluefin
+maintainers: []
+experimental: true

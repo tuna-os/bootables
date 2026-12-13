@@ -1,0 +1,23 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: dakota-nvidia
+name: Dakota
+variant: NVIDIA
+summary: Dakota with the NVIDIA driver, for NVIDIA graphics cards. Experimental.
+image: ghcr.io/projectbluefin/dakota-nvidia
+tag: stable
+source: projectbluefin/dakota
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/projectbluefin/[^/]+/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: GNOME OS
+backend: composefs
+architectures:
+- amd64
+homepage: https://projectbluefin.io
+keywords:
+- bluefin
+- nvidia
+maintainers: []
+experimental: true

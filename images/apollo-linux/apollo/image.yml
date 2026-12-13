@@ -18,3 +18,7 @@ keywords:
 - arch
 maintainers: []
 experimental: true
+screenshots:
+  - url: https://raw.githubusercontent.com/apollo-linux/apollo/main/docs/landing-screenshot.png
+    caption: "The Apollo GNOME desktop"
+    credit: "Screenshot from the Apollo docs"

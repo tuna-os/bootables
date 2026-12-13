@@ -22,3 +22,7 @@ keywords:
 - tiling
 - developer
 maintainers: []
+screenshots:
+  - url: https://github.com/user-attachments/assets/73e4e017-893b-46fc-b6ce-351c176d444c
+    caption: "The Zirconium desktop on Niri"
+    credit: "Screenshot from the Zirconium README"

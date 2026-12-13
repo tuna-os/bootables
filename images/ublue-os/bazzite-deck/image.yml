@@ -19,3 +19,7 @@ keywords:
 - steam
 - handheld
 maintainers: []
+screenshots:
+  - url: https://raw.githubusercontent.com/ublue-os/bazzite/main/repo_content/gamemode.png
+    caption: "Steam Game Mode"
+    credit: "Screenshot from the Bazzite README"

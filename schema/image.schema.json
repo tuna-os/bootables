@@ -91,14 +91,26 @@
       "items": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"}
     },
     "screenshots": {
-      "description": "Files in the listing's screenshots/ folder, in display order. PNG, JPEG or WebP, at most 500 KB each.",
+      "description": "Screenshots in display order. Each is either a file in the listing's screenshots/ folder (PNG, JPEG or WebP, at most 500 KB) or an https link to a screenshot the project publishes itself, with credit. Linked screenshots are downloaded and resized when the site is built.",
       "type": "array", "maxItems": 5,
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["file", "caption"],
-        "properties": {
-          "file": {"type": "string", "pattern": "^screenshots/[A-Za-z0-9._-]+\\.(png|jpg|jpeg|webp)$"},
-          "caption": {"type": "string", "maxLength": 120}
-        }
+        "oneOf": [
+          {
+            "type": "object", "additionalProperties": false, "required": ["file", "caption"],
+            "properties": {
+              "file": {"type": "string", "pattern": "^screenshots/[A-Za-z0-9._-]+\\.(png|jpg|jpeg|webp)$"},
+              "caption": {"type": "string", "maxLength": 120}
+            }
+          },
+          {
+            "type": "object", "additionalProperties": false, "required": ["url", "caption", "credit"],
+            "properties": {
+              "url": {"type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 500},
+              "caption": {"type": "string", "maxLength": 120},
+              "credit": {"description": "Who made the screenshot, shown under it, for example \"Screenshot from the Bazzite README\".", "type": "string", "maxLength": 120}
+            }
+          }
+        ]
       }
     },
     "icon": {"type": "string", "pattern": "^icon\\.(svg|png)$"},

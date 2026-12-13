@@ -18,3 +18,7 @@ keywords:
 - tiling
 maintainers: []
 experimental: true
+screenshots:
+  - url: https://github.com/wayblueorg/wayblue/assets/129108030/9dc4d4a2-843a-4598-9717-2be88e23498b
+    caption: "The wayblue Sway desktop"
+    credit: "Screenshot from the wayblue README"

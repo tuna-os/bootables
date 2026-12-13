@@ -13,7 +13,8 @@ After that, its own maintainers update it without waiting for anyone.
   - **keyless**, from a GitHub Actions workflow in your repository
     (`cosign sign --yes "$IMAGE@$DIGEST"` with `id-token: write`), or
   - **a key pair**, with `cosign.pub` committed to your repository.
-- An amd64 build if you want it in Escape Hatch.
+- Any architecture bootc supports. Tools that make installers (Escape Hatch among
+  them) may need amd64.
 
 ## Two ways to submit
 

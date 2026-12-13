@@ -13,7 +13,7 @@
 <main class="wrap">
 <section class="hero">
 <h1>Bootable systems, signed by the people who build them</h1>
-<p>Browse bootc images you can switch to with one command, or put on a USB stick with Escape Hatch.</p>
+<p>A public catalog of bootc images. Find one you like, check who signed it, and switch to it with one command.</p>
 <div class="searchrow">
 <label for="q" class="visually-hidden" style="position:absolute;left:-9999px">Search images</label>
 <input id="q" type="search" placeholder="Search by name, desktop or base" autocomplete="off">
@@ -23,7 +23,7 @@
 </section>
 <div class="grid" id="grid" aria-live="polite"><p class="empty">Loading the catalog...</p></div>
 </main>
-<footer id="how"><div class="wrap"><p><strong>How signing works.</strong> Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p><p>Escape Hatch reads <a href="v1/catalog.json">v1/catalog.json</a> and checks the signature again before it makes an installer. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p></div></footer>
+<footer id="how"><div class="wrap"><p><strong>How signing works.</strong> Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p><p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p></div></footer>
 <script src="app.js"></script>
 <script>Bootables.browse()</script>
 </body>

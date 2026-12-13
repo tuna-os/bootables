@@ -100,7 +100,7 @@
     "icon": {"type": "string", "pattern": "^icon\\.(svg|png)$"},
     "experimental": {"description": "True for images that are not ready for daily use.", "type": "boolean"},
     "escapeHatch": {
-      "description": "Set to false to keep this image out of Escape Hatch while still listing it on the site.",
+      "description": "Set to false to ask installer tools such as Escape Hatch not to offer this image. It stays listed on the site.",
       "type": "boolean"
     }
   }

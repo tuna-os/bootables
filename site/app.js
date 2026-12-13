@@ -59,7 +59,6 @@
         filters.push({ label: desks[d], test: function (e) { return e.desktop === d; } });
       });
       filters.push({ label: "arm64", test: function (e) { return e.architectures.indexOf("arm64") >= 0; } });
-      filters.push({ label: "Works with Escape Hatch", test: function (e) { return e.escapeHatch && e.escapeHatch.available; } });
       var active = 0;
       function render() {
         var term = q.value.trim().toLowerCase();
@@ -105,6 +104,13 @@
     return "Signed by a GitHub Actions workflow in " + e.source.split("/")[0];
   }
 
+  function verifyCmd(e) {
+    var ref = e.check && e.check.digest ? e.image + "@" + e.check.digest : e.ref;
+    if (e.signature.key) return "cosign verify --key " + e.signature.key + " " + ref;
+    return "cosign verify --certificate-oidc-issuer " + e.signature.keyless.issuer +
+      " --certificate-identity-regexp '" + e.signature.keyless.identityRegexp + "' " + ref;
+  }
+
   function detail() {
     var main = document.getElementById("detail");
     var id = new URLSearchParams(location.search).get("id");
@@ -116,10 +122,8 @@
       document.title = title(e) + " - Bootables";
       var icon = el("div", { class: "icon" }, [e.icon ? el("img", { src: e.icon, alt: "" }) : null]);
       var actions = el("div", { class: "tags", style: "gap:10px" }, [
-        e.escapeHatch && e.escapeHatch.available
-          ? el("a", { class: "btn", href: "https://github.com/tuna-os/escape-hatch", text: "Make a USB installer" })
-          : null,
-        el("a", { class: "btn ghost", href: "#switch", text: "Switch from a bootc system" })
+        el("a", { class: "btn", href: "#switch", text: "How to install" }),
+        e.homepage ? el("a", { class: "btn ghost", href: e.homepage, text: "Homepage" }) : null
       ]);
       main.appendChild(el("div", { class: "head" }, [icon,
         el("div", { style: "flex:1 1 400px;min-width:0" }, [el("h1", { text: title(e) }), el("p", { text: e.summary }), badges(e)]),
@@ -143,9 +147,13 @@
         el("h2", { id: "switch", text: "Switch to it" }),
         el("p", { text: "On a computer that already runs a bootc system:" }),
         el("div", { class: "cmd" }, [el("code", { text: cmd }), copy]),
-        el("p", { class: "note", text: e.escapeHatch && e.escapeHatch.available
-          ? "On Windows, macOS or another Linux, Escape Hatch writes a USB installer and checks the signature before it starts."
-          : "Escape Hatch can't make an installer for this image yet: " + ((e.escapeHatch && e.escapeHatch.reason) || "not checked") + "." })
+        el("p", { class: "note", text: "Check the signature first with cosign, using the identity or key shown here." }),
+        el("div", { class: "cmd" }, [el("code", { text: verifyCmd(e) })]),
+        e.escapeHatch && e.escapeHatch.available
+          ? el("p", { class: "note" }, ["Not on a bootc system yet? ",
+              el("a", { href: "https://github.com/tuna-os/escape-hatch", text: "Escape Hatch" }),
+              " can write a USB installer for this image from Windows, macOS or Linux."])
+          : null
       ]);
       var ok = e.check && e.check.ok;
       var sig = el("div", { class: "sig" + (ok ? "" : " bad") }, [el("div", {}, [

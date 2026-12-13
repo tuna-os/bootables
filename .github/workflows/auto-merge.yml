@@ -1,24 +1,26 @@
 # Updates to a listing by one of its own maintainers merge by themselves once the
-# "checks" job passes. Everything else (new listings, changes outside images/)
-# waits for a catalog maintainer to review and merge it.
+# "PR checks" workflow passes. Everything else (new listings, changes outside
+# images/) waits for a catalog maintainer to review and merge it.
 #
-# This runs on pull_request_target so it can merge PRs from forks. It never runs
-# code from the pull request: it reads the file list from the API and the
-# maintainers from the main branch.
+# This runs on workflow_run, after PR checks finish, so it can merge PRs from
+# forks. It never runs code from the pull request: it reads the file list from
+# the API and the maintainers from the main branch, and it merges only the
+# exact commit that passed the checks.
 name: Auto-merge maintainer updates
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
+  workflow_run:
+    workflows: ["PR checks"]
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   policy:
-    if: github.event.pull_request.draft == false
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Check out main (not the pull request)
@@ -32,27 +34,47 @@ jobs:
 
       - run: pip install -r scripts/requirements.txt
 
-      - name: List changed files
+      - name: Find the pull request
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Fork pull requests are not listed on the workflow_run event, so
+          # match the open pull request whose head is the commit that passed.
+          gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.sha == \"${HEAD_SHA}\" and .draft == false and .base.ref == \"main\")
+                  | \"number=\(.number)\nauthor=\(.user.login)\"" | head -n 2 >> "$GITHUB_OUTPUT"
+
+      - name: List changed files
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
         run: gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" --jq '.[].filename' > changed.txt
 
       - name: Decide
+        if: steps.pr.outputs.number != ''
         id: policy
         env:
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR: ${{ steps.pr.outputs.author }}
         run: python3 scripts/bootables.py policy --author "$AUTHOR" --changed changed.txt --base-root .
 
-      - name: Turn on auto-merge
+      - name: Merge
         if: steps.policy.outputs.automerge == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
+          PR: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # sha makes the merge fail if anything was pushed after the checks ran.
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${PR}/merge" -f merge_method=squash -f sha="$HEAD_SHA"
+          # A merge made with this token does not start other workflows, so
+          # start Publish directly.
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
 
       - name: Ask for review
-        if: steps.policy.outputs.automerge != 'true'
+        if: steps.pr.outputs.number != '' && steps.policy.outputs.automerge != 'true'
         env:
           REASONS: ${{ steps.policy.outputs.reasons }}
         run: |

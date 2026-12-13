@@ -1,0 +1,69 @@
+# Families group listings on the site. Each family names the GitHub owners
+# whose listings belong to it (the folder names under images/). Listings from an
+# owner not named here get a family of their own, named after the owner.
+# The order here is the order on the home page.
+- id: universal-blue
+  name: Universal Blue
+  summary: Bluefin, Aurora, Bazzite and the base images they are built from.
+  homepage: https://universal-blue.org
+  owners: [ublue-os]
+- id: project-bluefin
+  name: Project Bluefin
+  summary: The next Bluefin, built on GNOME OS.
+  homepage: https://projectbluefin.io
+  owners: [projectbluefin]
+- id: tunaos
+  name: TunaOS
+  summary: One set of desktops on many bases, from AlmaLinux and CentOS to Debian, Ubuntu and Arch.
+  homepage: https://github.com/tuna-os/tunaOS
+  owners: [tuna-os]
+- id: secureblue
+  name: secureblue
+  summary: Fedora Atomic desktops hardened for security.
+  homepage: https://secureblue.dev
+  owners: [secureblue]
+- id: zirconium
+  name: Zirconium
+  summary: Niri desktops with Dank Material Shell, on Fedora or Freedesktop SDK.
+  homepage: https://github.com/zirconium-dev/zirconium
+  owners: [zirconium-dev]
+- id: wayblue
+  name: wayblue
+  summary: Fedora Atomic with a Wayland compositor of your choice.
+  homepage: https://github.com/wayblueorg/wayblue
+  owners: [wayblueorg]
+- id: almalinux
+  name: AlmaLinux Atomic
+  summary: AlmaLinux 10 desktops, and a base for your own Atomic AlmaLinux image.
+  homepage: https://github.com/AlmaLinux/atomic-desktop
+  owners: [almalinux]
+- id: bootcrew
+  name: bootcrew
+  summary: Small bootc base images for distributions that don't publish their own.
+  homepage: https://github.com/bootcrew/mono
+  owners: [bootcrew]
+- id: zena
+  name: Zena
+  summary: Niri with Dank Material Shell, systemd-homed and opt-in gaming.
+  homepage: https://zena-linux.github.io/
+  owners: [zena-linux]
+- id: blue95
+  name: Blue95
+  summary: A desktop that looks like the 1990s, on Fedora Atomic XFCE.
+  homepage: https://blues.win/95/docs
+  owners: [winblues]
+- id: apollo
+  name: Apollo
+  summary: GNOME on Arch Linux. Pre-alpha.
+  homepage: https://docs.getapollo.dev
+  owners: [apollo-linux]
+- id: amyos
+  name: Amy OS
+  summary: A minimal KDE Plasma desktop.
+  homepage: https://github.com/astrovm/amyos
+  owners: [astrovm]
+- id: t2-atomic
+  name: T2-Atomic
+  summary: Fedora Atomic for Intel Macs with the T2 chip.
+  homepage: https://github.com/kansei-os/t2-atomic
+  owners: [kansei-os]

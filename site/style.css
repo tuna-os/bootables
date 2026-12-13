@@ -41,3 +41,15 @@ dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;font
 .cmd button{height:36px;padding:0 12px;border-radius:8px;border:1px solid #4B5260;background:transparent;color:#F2F4F7;font:inherit;font-size:13px;cursor:pointer}
 .prose{color:var(--ink);white-space:pre-wrap}
 .note{font-size:13px;color:var(--muted)}
+
+.families{display:flex;flex-wrap:wrap;gap:6px 16px;margin:-8px 0 20px;font-size:14px}
+.family{scroll-margin-top:16px;padding-bottom:36px}
+.familyhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:14px}
+.familyhead h2{margin:0;font-size:22px}.familyhead p{margin:0;color:var(--muted);font-size:14px;flex:1 1 300px}
+.familyhead a{font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.cardlink{display:block;text-decoration:none;color:inherit}
+.variants{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.variant{font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink)}
+.variant:hover{border-color:var(--accent)}
+.variant.current{background:var(--accent);border-color:var(--accent);color:#fff}

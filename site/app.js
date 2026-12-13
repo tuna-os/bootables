@@ -48,10 +48,37 @@
     ]);
   }
 
+  // Listings that share a family and a name are one product; its other listings are variants.
+  function productKey(e) { return e.family.id + "/" + e.name; }
+
+  function lead(list) {
+    return list.filter(function (e) { return !e.variant; })[0] || list[0];
+  }
+
+  function productCard(list) {
+    var main = lead(list);
+    var kids = [el("h3", {}, [el("a", { href: "image.html?id=" + encodeURIComponent(main.id), text: main.name })]), el("p", { text: main.summary }), badges(main)];
+    if (list.length > 1) {
+      kids.push(el("div", { class: "variants" }, list.map(function (e) {
+        return el("a", { class: "variant", href: "image.html?id=" + encodeURIComponent(e.id), text: e.variant || "Standard" });
+      })));
+    }
+    return el("div", { class: "card" }, [
+      el("a", { class: "cardlink", href: "image.html?id=" + encodeURIComponent(main.id), "aria-label": title(main) }, [shot(main)]),
+      el("div", { class: "body" }, kids)
+    ]);
+  }
+
+  function familyId(f) { return "family-" + f.id; }
+
   function browse() {
-    var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips");
+    var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips"),
+        jump = document.getElementById("families");
     load().then(function (cat) {
       var entries = cat.entries.filter(function (e) { return !e.hidden; });
+      var families = (cat.families || []).filter(function (f) {
+        return entries.some(function (e) { return e.family.id === f.id; });
+      });
       var filters = [{ label: "All", test: function () { return true; } }];
       var desks = {};
       entries.forEach(function (e) { desks[e.desktop] = e.desktopName; });
@@ -65,16 +92,38 @@
         var shown = entries.filter(function (e) {
           if (!filters[active].test(e)) return false;
           if (!term) return true;
-          return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner].concat(e.keywords || [])
+          return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner, e.family.name].concat(e.keywords || [])
             .join(" ").toLowerCase().indexOf(term) >= 0;
         });
         grid.textContent = "";
+        jump.textContent = "";
         if (!shown.length) grid.appendChild(el("p", { class: "empty", text: "No images match." }));
-        shown.forEach(function (e) { grid.appendChild(card(e)); });
-        grid.appendChild(el("a", { class: "card", href: REPO + "/blob/main/CONTRIBUTING.md" }, [
-          el("div", { class: "shot", text: "+" }),
-          el("div", { class: "body" }, [el("h3", { text: "List your image" }), el("p", { text: "Open a pull request with an image.yml and a few screenshots." })])
-        ]));
+        families.forEach(function (f) {
+          var mine = shown.filter(function (e) { return e.family.id === f.id; });
+          if (!mine.length) return;
+          var products = {}, order = [];
+          mine.forEach(function (e) {
+            var k = productKey(e);
+            if (!products[k]) { products[k] = []; order.push(k); }
+            products[k].push(e);
+          });
+          // Products with the most variants first, then by name.
+          order.sort(function (a, b) { return products[b].length - products[a].length || (a < b ? -1 : 1); });
+          jump.appendChild(el("a", { href: "#" + familyId(f), text: f.name }));
+          var head = [el("h2", { text: f.name })];
+          if (f.summary) head.push(el("p", { text: f.summary }));
+          if (f.homepage) head.push(el("a", { href: f.homepage, text: "Project site" }));
+          grid.appendChild(el("section", { class: "family", id: familyId(f) }, [
+            el("div", { class: "familyhead" }, head),
+            el("div", { class: "cards" }, order.map(function (k) { return productCard(products[k]); }))
+          ]));
+        });
+        grid.appendChild(el("section", { class: "family" }, [el("div", { class: "cards" }, [
+          el("a", { class: "card", href: REPO + "/blob/main/CONTRIBUTING.md" }, [
+            el("div", { class: "shot", text: "+" }),
+            el("div", { class: "body" }, [el("h3", { text: "List your image" }), el("p", { text: "Open a pull request with an image.yml and a few screenshots." })])
+          ])
+        ])]));
       }
       filters.forEach(function (f, i) {
         var b = el("button", { class: "chip", type: "button", "aria-pressed": i === 0 ? "true" : "false", text: f.label });
@@ -119,16 +168,22 @@
     load().then(function (cat) {
       var e = cat.entries.filter(function (x) { return x.id === id; })[0];
       main.textContent = "";
-      main.appendChild(el("a", { href: "./", text: "Back to all images" }));
+      main.appendChild(el("a", { href: e && e.family ? "./#" + familyId(e.family) : "./",
+        text: e && e.family ? "Back to " + e.family.name : "Back to all images" }));
       if (!e) { main.appendChild(el("p", { class: "empty", text: "This image is not in the catalog." })); return; }
       document.title = title(e) + " - Bootables";
+      var siblings = cat.entries.filter(function (x) { return !x.hidden && x.family && e.family && productKey(x) === productKey(e); });
       var icon = el("div", { class: "icon" }, [e.icon ? el("img", { src: e.icon, alt: "" }) : null]);
       var actions = el("div", { class: "tags", style: "gap:10px" }, [
         el("a", { class: "btn", href: "#switch", text: "How to install" }),
         e.homepage ? el("a", { class: "btn ghost", href: e.homepage, text: "Homepage" }) : null
       ]);
       main.appendChild(el("div", { class: "head" }, [icon,
-        el("div", { style: "flex:1 1 400px;min-width:0" }, [el("h1", { text: title(e) }), el("p", { text: e.summary }), badges(e)]),
+        el("div", { style: "flex:1 1 400px;min-width:0" }, [el("h1", { text: title(e) }), el("p", { text: e.summary }), badges(e),
+          siblings.length > 1 ? el("div", { class: "variants" }, siblings.map(function (x) {
+            return x.id === e.id ? el("span", { class: "variant current", text: x.variant || "Standard" })
+              : el("a", { class: "variant", href: "image.html?id=" + encodeURIComponent(x.id), text: x.variant || "Standard" });
+          })) : null]),
         actions]));
       var shots = el("div", { class: "shots" });
       var list = e.screenshots && e.screenshots.length ? e.screenshots : [];

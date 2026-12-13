@@ -100,13 +100,15 @@
   }
 
   function signerText(e) {
-    if (e.signature.key) return "Signed with the key published in " + e.source;
+    if (e.signature.key) return "Signed with the key published in " + e.source +
+      (e.signature.transparencyLog === false ? " (not recorded in the public transparency log)" : "");
     return "Signed by a GitHub Actions workflow in " + e.source.split("/")[0];
   }
 
   function verifyCmd(e) {
     var ref = e.check && e.check.digest ? e.image + "@" + e.check.digest : e.ref;
-    if (e.signature.key) return "cosign verify --key " + e.signature.key + " " + ref;
+    if (e.signature.key) return "cosign verify --key " + e.signature.key +
+      (e.signature.transparencyLog === false ? " --insecure-ignore-tlog=true " : " ") + ref;
     return "cosign verify --certificate-oidc-issuer " + e.signature.keyless.issuer +
       " --certificate-identity-regexp '" + e.signature.keyless.identityRegexp + "' " + ref;
   }

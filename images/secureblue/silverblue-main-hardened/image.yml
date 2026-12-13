@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: silverblue-main-hardened
+name: secureblue Silverblue
+summary: A Fedora Atomic desktop hardened for security, with extra protections turned on by default.
+image: ghcr.io/secureblue/silverblue-main-hardened
+tag: latest
+source: secureblue/secureblue
+signature:
+  key: https://raw.githubusercontent.com/secureblue/secureblue/live/cosign.pub
+desktop: gnome
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://secureblue.dev
+keywords:
+- security
+- hardened
+maintainers: []

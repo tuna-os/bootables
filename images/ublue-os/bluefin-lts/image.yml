@@ -1,0 +1,24 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bluefin-lts
+name: Bluefin LTS
+summary: Bluefin on CentOS Stream 10, with long-term support and fewer changes.
+image: ghcr.io/ublue-os/bluefin
+tag: lts
+otherTags:
+- tag: lts-hwe
+  label: Newer hardware support
+source: ublue-os/bluefin-lts
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bluefin-lts/main/cosign.pub
+desktop: gnome
+base: CentOS Stream 10
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://projectbluefin.io
+keywords:
+- bluefin
+- lts
+- centos
+maintainers: []

@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: niri
+name: wayblue Niri
+summary: Fedora Atomic with the Niri Wayland compositor, set up with few opinions.
+image: ghcr.io/wayblueorg/niri
+tag: latest
+source: wayblueorg/wayblue
+signature:
+  key: https://raw.githubusercontent.com/wayblueorg/wayblue/live/cosign.pub
+desktop: niri
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/wayblueorg/wayblue
+keywords:
+- wayland
+- tiling
+maintainers: []
+experimental: true

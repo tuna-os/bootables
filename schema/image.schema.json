@@ -63,6 +63,10 @@
         "key": {
           "description": "URL of the cosign public key, on raw.githubusercontent.com in the source repository.",
           "type": "string", "pattern": "^https://raw\\.githubusercontent\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/.+\\.pub$"
+        },
+        "transparencyLog": {
+          "description": "Set to false only for key signatures that the project does not upload to the public Sigstore transparency log. The check then skips the log lookup.",
+          "type": "boolean"
         }
       }
     },

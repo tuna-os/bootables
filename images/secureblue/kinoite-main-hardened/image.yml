@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: kinoite-main-hardened
+name: secureblue Kinoite
+summary: A Fedora Atomic desktop hardened for security, with extra protections turned on by default.
+image: ghcr.io/secureblue/kinoite-main-hardened
+tag: latest
+source: secureblue/secureblue
+signature:
+  key: https://raw.githubusercontent.com/secureblue/secureblue/live/cosign.pub
+desktop: kde
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://secureblue.dev
+keywords:
+- security
+- hardened
+maintainers: []

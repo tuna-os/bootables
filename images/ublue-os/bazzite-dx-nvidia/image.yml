@@ -1,0 +1,25 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bazzite-dx-nvidia
+name: Bazzite
+variant: Developer, NVIDIA
+summary: Bazzite's developer edition for NVIDIA cards.
+image: ghcr.io/ublue-os/bazzite-dx-nvidia
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: ublue-os/bazzite
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bazzite/main/cosign.pub
+desktop: kde
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://bazzite.gg
+keywords:
+- gaming
+- steam
+- developer
+- nvidia
+maintainers: []

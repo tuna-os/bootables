@@ -1,0 +1,23 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bluefin-dx
+name: Bluefin
+variant: Developer
+summary: 'Bluefin with developer tools built in: containers, VS Code, virtual machines and more.'
+image: ghcr.io/ublue-os/bluefin-dx
+tag: stable
+otherTags:
+- tag: latest
+  label: Latest
+source: ublue-os/bluefin
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bluefin/main/cosign.pub
+desktop: gnome
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://projectbluefin.io
+keywords:
+- bluefin
+- developer
+maintainers: []

@@ -1,0 +1,26 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bazzite-deck-nvidia
+name: Bazzite Deck
+variant: NVIDIA
+summary: 'Bazzite Deck for NVIDIA cards: a console-like setup that starts straight into Steam.'
+image: ghcr.io/ublue-os/bazzite-deck-nvidia
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: ublue-os/bazzite
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bazzite/main/cosign.pub
+desktop: gamescope
+desktopName: Steam Game Mode
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://bazzite.gg
+keywords:
+- gaming
+- steam
+- handheld
+- nvidia
+maintainers: []

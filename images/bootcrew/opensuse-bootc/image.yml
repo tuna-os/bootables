@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: opensuse-bootc
+name: openSUSE bootc
+summary: A small openSUSE Tumbleweed base image that boots with bootc. Build your own image on top of it.
+image: ghcr.io/bootcrew/opensuse-bootc
+tag: latest
+source: bootcrew/mono
+signature:
+  key: https://raw.githubusercontent.com/bootcrew/mono/main/cosign.pub
+desktop: none
+base: openSUSE Tumbleweed
+backend: composefs
+architectures:
+- amd64
+- arm64
+homepage: https://github.com/bootcrew/mono
+keywords:
+- base image
+maintainers: []
+experimental: true

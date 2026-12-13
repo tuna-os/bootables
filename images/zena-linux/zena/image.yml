@@ -1,0 +1,18 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: zena
+name: Zena
+summary: A Niri desktop with Dank Material Shell, systemd-homed and opt-in gaming tools.
+image: ghcr.io/zena-linux/zena
+tag: latest
+source: Zena-Linux/Zena
+signature:
+  key: https://raw.githubusercontent.com/Zena-Linux/Zena/main/cosign.pub
+desktop: niri
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://zena-linux.github.io/
+keywords:
+- tiling
+maintainers: []

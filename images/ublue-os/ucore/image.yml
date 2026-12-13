@@ -1,0 +1,23 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: ucore
+name: uCore
+summary: Fedora CoreOS for servers, with ZFS, Docker, Podman and Cockpit-ready tools added.
+image: ghcr.io/ublue-os/ucore
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: ublue-os/ucore
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/ucore/main/cosign.pub
+desktop: none
+base: Fedora CoreOS
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://github.com/ublue-os/ucore
+keywords:
+- server
+- coreos
+maintainers: []

@@ -1,0 +1,18 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: blue95
+name: Blue95
+summary: A light XFCE desktop that looks and feels like a 1990s computer, on Fedora Atomic.
+image: ghcr.io/winblues/blue95
+tag: latest
+source: winblues/blue95
+signature:
+  key: https://raw.githubusercontent.com/winblues/blue95/main/cosign.pub
+desktop: xfce
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://blues.win/95/docs
+keywords:
+- retro
+maintainers: []

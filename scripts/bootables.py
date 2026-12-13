@@ -44,6 +44,46 @@ def listing_paths() -> list[Path]:
     return sorted(IMAGES.glob("*/*/image.yml"))
 
 
+FAMILY_KEYS = {"id", "name", "summary", "homepage", "owners"}
+
+
+def load_families() -> list[dict]:
+    path = ROOT / "families.yml"
+    if not path.is_file():
+        return []
+    return yaml.safe_load(path.read_text()) or []
+
+
+def family_problems(families) -> list[str]:
+    errs, ids, owners = [], set(), set()
+    if not isinstance(families, list):
+        return ["families.yml must be a list"]
+    for i, f in enumerate(families):
+        where = f"families.yml entry {i + 1}"
+        if not isinstance(f, dict) or not {"id", "name", "owners"} <= set(f) or set(f) - FAMILY_KEYS:
+            errs.append(f"{where}: needs id, name and owners, and may add summary and homepage")
+            continue
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", str(f["id"])):
+            errs.append(f"{where}: id must be lower case letters, digits and dashes")
+        if f["id"] in ids:
+            errs.append(f"{where}: id {f['id']} is used twice")
+        ids.add(f["id"])
+        for o in f["owners"] if isinstance(f["owners"], list) else []:
+            if o in owners:
+                errs.append(f"{where}: owner {o} is already in another family")
+            owners.add(o)
+        if "homepage" in f and not str(f["homepage"]).startswith("https://"):
+            errs.append(f"{where}: homepage must be an https address")
+    return errs
+
+
+def family_for(owner: str, families: list[dict]) -> dict:
+    for f in families:
+        if owner in f["owners"]:
+            return {k: f[k] for k in ("id", "name", "summary", "homepage") if k in f}
+    return {"id": "owner-" + owner.lower(), "name": owner}
+
+
 def load(path: Path) -> dict:
     with path.open() as f:
         data = yaml.safe_load(f)
@@ -125,6 +165,7 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
 def cmd_validate(args) -> int:
     errs: list[str] = []
     seen: dict[str, Path] = {}
+    errs.extend(family_problems(load_families()))
     paths = listing_paths()
     stray = [p for p in IMAGES.rglob("*") if p.is_file() and len(p.relative_to(IMAGES).parts) < 3]
     for p in stray:
@@ -348,6 +389,7 @@ def cmd_build(args) -> int:
     shutil.copy(ROOT / "schema" / "image.schema.json", out / "v1" / "image.schema.json")
     entries = []
     today = now_iso()
+    families = load_families()
     for p in listing_paths():
         data = load(p)
         st = status.get(data["id"])
@@ -356,6 +398,7 @@ def cmd_build(args) -> int:
                                   "desktop", "base", "backend", "architectures", "homepage", "documentation", "license",
                                   "keywords", "maintainers", "experimental") if k in data}
         e["owner"] = p.parent.parent.name
+        e["family"] = family_for(e["owner"], families)
         e["desktopName"] = data.get("desktopName") or DESKTOP_NAMES.get(data["desktop"], data["desktop"])
         e["ref"] = f"{data['image']}:{data['tag']}"
         e["claimed"] = bool(data.get("maintainers"))
@@ -404,7 +447,12 @@ def cmd_build(args) -> int:
                 why = "Escape Hatch can only check keyless signatures made on the source repository's main branch today"
             e["escapeHatch"]["reason"] = why
         entries.append(e)
-    catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "entries": entries}
+    order = {f["id"]: i for i, f in enumerate(families)}
+    fams = {}
+    for e in entries:
+        fams.setdefault(e["family"]["id"], e["family"])
+    fam_list = sorted(fams.values(), key=lambda f: (order.get(f["id"], len(order)), f["name"].lower()))
+    catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "families": fam_list, "entries": entries}
     (out / "v1" / "catalog.json").write_text(json.dumps(catalog, indent=1))
     (out / ".nojekyll").write_text("")
     visible = sum(not e["hidden"] for e in entries)

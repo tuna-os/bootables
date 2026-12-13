@@ -20,8 +20,9 @@
 <a class="btn" href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit your image</a>
 </div>
 <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+<nav class="families" id="families" aria-label="Families"></nav>
 </section>
-<div class="grid" id="grid" aria-live="polite"><p class="empty">Loading the catalog...</p></div>
+<div id="grid" aria-live="polite"><p class="empty">Loading the catalog...</p></div>
 </main>
 <footer id="how"><div class="wrap"><p><strong>How signing works.</strong> Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p><p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p></div></footer>
 <script src="app.js"></script>

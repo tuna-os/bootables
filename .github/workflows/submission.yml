@@ -28,7 +28,7 @@ jobs:
           # with the built-in token does not trigger other workflows.
           token: ${{ secrets.BOT_TOKEN || github.token }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 

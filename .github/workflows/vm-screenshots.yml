@@ -110,8 +110,11 @@ jobs:
             -serial file:/mnt/vm/serial.log &
           qemu=$!
           python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
-            --out shots --id "$ID" --owner "$OWNER" --ref "$REF"
+            --out shots --id "$ID" --owner "$OWNER" --ref "$REF" \
+            ${{ github.event_name == 'pull_request' && '--preview' || '' }}
           kill "$qemu" || true
+          echo "--- end of the serial console ---"
+          tail -n 40 /mnt/vm/serial.log || true
 
       - name: Keep the frames for debugging
         if: always()

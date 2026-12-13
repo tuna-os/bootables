@@ -148,6 +148,17 @@ def cmd_capture(args) -> int:
     if last is None:
         print("::warning::no frames were captured")
         return 0
+    if args.preview:
+        # Test runs print small previews into the log, since artifacts are not
+        # always easy to open from a pull request.
+        import base64
+        import io
+        for f in sorted(frames.glob("frame-*.png"))[:1] + [last]:
+            buf = io.BytesIO()
+            im = Image.open(f).convert("RGB")
+            im.thumbnail((640, 640))
+            im.save(buf, "JPEG", quality=60)
+            print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
     ok, why = looks_like_desktop(last)
     print(f"last frame: {why}")
     if not ok:
@@ -182,6 +193,7 @@ def main() -> int:
     c.add_argument("--ref", required=True)
     c.add_argument("--min-seconds", type=int, default=150)
     c.add_argument("--max-seconds", type=int, default=600)
+    c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
     args = ap.parse_args()
     return {"targets": cmd_targets, "capture": cmd_capture}[args.cmd](args)
 

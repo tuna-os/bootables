@@ -8,6 +8,7 @@ tag: latest
 source: apollo-linux/apollo
 signature:
   key: https://raw.githubusercontent.com/apollo-linux/apollo/main/cosign.pub
+  transparencyLog: false
 desktop: gnome
 base: Arch Linux
 backend: composefs

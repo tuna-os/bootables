@@ -13,6 +13,7 @@ After that, its own maintainers update it without waiting for anyone.
   - **keyless**, from a GitHub Actions workflow in your repository
     (`cosign sign --yes "$IMAGE@$DIGEST"` with `id-token: write`), or
   - **a key pair**, with `cosign.pub` committed to your repository.
+    If you sign without uploading to the public transparency log, add `transparencyLog: false` under `signature`.
 - Any architecture bootc supports. Tools that make installers (Escape Hatch among
   them) may need amd64.
 

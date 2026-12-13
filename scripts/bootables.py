@@ -84,6 +84,8 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
         errs.append(f"{rel(path)}: listing is under images/{folder_owner}/ but its source repository belongs to {src_owner}")
 
     sig = data["signature"]
+    if "transparencyLog" in sig and "key" not in sig:
+        errs.append(f"{rel(path)}: signature.transparencyLog only applies to key signatures")
     if "keyless" in sig:
         rx = sig["keyless"]["identityRegexp"]
         want = "^https://github\\.com/" + regex_literal(src_owner) + "/"
@@ -156,6 +158,8 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
     """Return (ok, signer subject or key, detail)."""
     if "key" in sig:
         base = ["cosign", "verify", "--key", sig["key"]]
+        if sig.get("transparencyLog") is False:
+            base.append("--insecure-ignore-tlog=true")
     else:
         base = ["cosign", "verify", "--certificate-oidc-issuer", ISSUER,
                 "--certificate-identity-regexp", sig["keyless"]["identityRegexp"]]

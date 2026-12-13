@@ -8,6 +8,7 @@ tag: latest
 source: zirconium-dev/zirconium
 signature:
   key: https://raw.githubusercontent.com/zirconium-dev/zirconium/main/cosign.pub
+  transparencyLog: false
 desktop: niri
 base: Fedora
 backend: ostree

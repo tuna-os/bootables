@@ -84,6 +84,8 @@ jobs:
           # The digest was already checked against the image's signature, so
           # the image's own signature policy is relaxed for the copy into the
           # disk (images such as secureblue reject unsigned local copies).
+          # Boot messages also go to the serial port, so a failed boot leaves
+          # a log; the screen stays the main console.
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /mnt/vm/policy.json
           extra=()
           if [ "$BACKEND" = composefs ]; then extra=(--composefs-backend); fi
@@ -97,6 +99,7 @@ jobs:
                  -v /var/lib/containers:/var/lib/containers -v /dev:/dev -v /mnt/vm:/output \
                  -v /mnt/vm/policy.json:/etc/containers/policy.json:ro \
                  "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+                 --karg console=ttyS0,115200 --karg console=tty0 \
                  "${extra[@]}" "${args[@]}" /output/disk.raw; then
               echo "installed${fs:+ with $fs}"
               exit 0

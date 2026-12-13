@@ -426,6 +426,7 @@ def fetch_linked_shot(url: str, dest: Path, fallback: str | None, cache: dict) -
     published site, if there is one. Returns None, or a reason it is missing."""
     if url in cache:
         if cache[url] is None:
+            dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(cache["_path:" + url], dest)
         return cache[url]
     why = None

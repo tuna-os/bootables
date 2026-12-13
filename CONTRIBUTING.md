@@ -63,8 +63,7 @@ screenshots:
 
 The site downloads linked screenshots each night and shrinks them to WebP. If a
 link stops working, it keeps the last copy it had. A variant with no screenshots
-of its own shows those of a sibling with the same name and desktop. Images that
-still have none are booted in a virtual machine once a week to take one.
+of its own shows those of a sibling with the same name and desktop.
 
 **Issue form.** Open a [Submit an image](../../issues/new?template=submit-image.yml)
 issue. The bot turns it into a pull request; push screenshots to that branch.

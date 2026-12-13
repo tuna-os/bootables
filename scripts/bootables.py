@@ -148,6 +148,7 @@ def skopeo_json(args: list[str]) -> dict:
     return json.loads(p.stdout)
 
 
+BUNDLE_FORMATS = ([], ["--new-bundle-format=false"])
 SUBJECT_RX = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/\.github/workflows/[^\s\"@]+@refs/[A-Za-z0-9_./-]+")
 
 
@@ -159,18 +160,22 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
         base = ["cosign", "verify", "--certificate-oidc-issuer", ISSUER,
                 "--certificate-identity-regexp", sig["keyless"]["identityRegexp"]]
     detail = ""
-    for extra in ([], ["--new-bundle-format"]):
+    # cosign v3 reads the new Sigstore bundle (an OCI referrer) by default;
+    # --new-bundle-format=false reads the older sha256-<digest>.sig tag.
+    details = []
+    for extra in BUNDLE_FORMATS:
         p = run([*base, *extra, ref])
         if p.returncode == 0:
             if "key" in sig:
                 return True, sig["key"], "verified with key"
             m = SUBJECT_RX.search(p.stdout + p.stderr)
-            return True, m.group(0) if m else None, "verified" + (" (new bundle format)" if extra else "")
-        detail = (p.stderr or p.stdout).strip().splitlines()[-1:] or ["cosign failed"]
-        detail = detail[0][:300]
+            return True, m.group(0) if m else None, "verified" + (" (older .sig format)" if extra else "")
+        lines = (p.stderr or p.stdout).strip().splitlines()
+        details.append((lines[-1] if lines else "cosign failed")[:300])
+    detail = " / ".join(dict.fromkeys(details))
     # Help the maintainer: who did sign it, if anyone?
     found = None
-    for extra in ([], ["--new-bundle-format"]):
+    for extra in BUNDLE_FORMATS:
         p = run(["cosign", "verify", "--certificate-oidc-issuer-regexp", ".*",
                  "--certificate-identity-regexp", ".*", *extra, ref])
         if p.returncode == 0:

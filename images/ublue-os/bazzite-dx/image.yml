@@ -1,0 +1,24 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bazzite-dx
+name: Bazzite
+variant: Developer
+summary: 'Bazzite with developer tools added: containers, VS Code and virtual machines.'
+image: ghcr.io/ublue-os/bazzite-dx
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: ublue-os/bazzite
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bazzite/main/cosign.pub
+desktop: kde
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://bazzite.gg
+keywords:
+- gaming
+- steam
+- developer
+maintainers: []

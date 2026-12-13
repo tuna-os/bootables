@@ -1,0 +1,21 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: zirconium-nvidia
+name: Zirconium
+variant: NVIDIA
+summary: Zirconium for NVIDIA GTX 16-series and RTX cards.
+image: ghcr.io/zirconium-dev/zirconium-nvidia
+tag: latest
+source: zirconium-dev/zirconium
+signature:
+  key: https://raw.githubusercontent.com/zirconium-dev/zirconium/main/cosign.pub
+desktop: niri
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://github.com/zirconium-dev/zirconium
+keywords:
+- tiling
+- nvidia
+maintainers: []

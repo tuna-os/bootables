@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: debian-bootc
+name: Debian bootc
+summary: A small Debian base image that boots with bootc. Build your own image on top of it.
+image: ghcr.io/bootcrew/debian-bootc
+tag: latest
+source: bootcrew/mono
+signature:
+  key: https://raw.githubusercontent.com/bootcrew/mono/main/cosign.pub
+desktop: none
+base: Debian
+backend: composefs
+architectures:
+- amd64
+- arm64
+homepage: https://github.com/bootcrew/mono
+keywords:
+- base image
+maintainers: []
+experimental: true

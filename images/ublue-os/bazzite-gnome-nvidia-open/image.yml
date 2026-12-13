@@ -1,0 +1,24 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: bazzite-gnome-nvidia-open
+name: Bazzite
+variant: GNOME, NVIDIA Open
+summary: Bazzite GNOME for NVIDIA RTX 20-series, GTX 16-series and newer, with the open driver.
+image: ghcr.io/ublue-os/bazzite-gnome-nvidia-open
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: ublue-os/bazzite
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/bazzite/main/cosign.pub
+desktop: gnome
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://bazzite.gg
+keywords:
+- gaming
+- steam
+- nvidia
+maintainers: []

@@ -1,0 +1,18 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: kinoite-main
+name: Kinoite Main
+summary: Fedora Kinoite with codecs and common hardware support added. A base for your own image.
+image: ghcr.io/ublue-os/kinoite-main
+tag: latest
+source: ublue-os/main
+signature:
+  key: https://raw.githubusercontent.com/ublue-os/main/main/cosign.pub
+desktop: kde
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://universal-blue.org
+keywords:
+- base image
+maintainers: []

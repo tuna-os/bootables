@@ -1,5 +1,7 @@
 # Bootables
 
+Browse the catalog at **https://tuna-os.github.io/bootables/**.
+
 A public catalog of bootc images, signed by the people who build them.
 
 Anyone who builds a bootc image can list it here with a small YAML file and a few

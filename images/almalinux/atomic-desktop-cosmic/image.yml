@@ -1,0 +1,21 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: atomic-desktop-cosmic
+name: AlmaLinux Atomic
+variant: COSMIC
+summary: AlmaLinux 10 with a basic desktop, and a good base for your own Atomic AlmaLinux image.
+image: quay.io/almalinuxorg/atomic-desktop-cosmic
+tag: latest
+source: AlmaLinux/atomic-desktop
+signature:
+  key: https://raw.githubusercontent.com/AlmaLinux/atomic-desktop/main/cosign.pub
+desktop: cosmic
+base: AlmaLinux 10
+backend: ostree
+architectures:
+- amd64
+- arm64
+homepage: https://github.com/AlmaLinux/atomic-desktop
+keywords:
+- almalinux
+- base image
+maintainers: []

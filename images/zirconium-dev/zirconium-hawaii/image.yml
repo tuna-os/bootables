@@ -1,0 +1,22 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: zirconium-hawaii
+name: Zirconium Hawaii
+summary: Zirconium built on Freedesktop SDK, like GNOME OS. No official installer yet.
+image: ghcr.io/zirconium-dev/zirconium-hawaii
+tag: stable
+otherTags:
+- tag: testing
+  label: Testing
+source: zirconium-dev/zirconium-hawaii
+signature:
+  key: https://raw.githubusercontent.com/zirconium-dev/zirconium-hawaii/testing/cosign.pub
+desktop: niri
+base: Freedesktop SDK
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/zirconium-dev/zirconium-hawaii
+keywords:
+- tiling
+maintainers: []
+experimental: true

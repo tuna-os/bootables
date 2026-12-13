@@ -1,0 +1,21 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: river
+name: wayblue river
+summary: Fedora Atomic with the river Wayland compositor, set up with few opinions.
+image: ghcr.io/wayblueorg/river
+tag: latest
+source: wayblueorg/wayblue
+signature:
+  key: https://raw.githubusercontent.com/wayblueorg/wayblue/live/cosign.pub
+desktop: other
+desktopName: river
+base: Fedora
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/wayblueorg/wayblue
+keywords:
+- wayland
+- tiling
+maintainers: []
+experimental: true

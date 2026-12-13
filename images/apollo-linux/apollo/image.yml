@@ -1,0 +1,19 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: apollo
+name: Apollo
+summary: An easy, privacy-respecting GNOME desktop on Arch Linux. Pre-alpha, so expect missing pieces.
+image: ghcr.io/apollo-linux/apollo
+tag: latest
+source: apollo-linux/apollo
+signature:
+  key: https://raw.githubusercontent.com/apollo-linux/apollo/main/cosign.pub
+desktop: gnome
+base: Arch Linux
+backend: composefs
+architectures:
+- amd64
+homepage: https://docs.getapollo.dev
+keywords:
+- arch
+maintainers: []
+experimental: true

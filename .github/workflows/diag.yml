@@ -1,0 +1,12 @@
+# Temporary: checks whether the auto-merge workflow's permissions are allowed.
+name: Diag permissions
+on:
+  pull_request:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "started with contents and pull-requests write"

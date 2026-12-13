@@ -144,7 +144,7 @@ def run(cmd: list[str], timeout: int = 300) -> subprocess.CompletedProcess:
 
 
 def skopeo_json(args: list[str]) -> dict:
-    p = run(["skopeo", "inspect", "--retry-times", "3", *args])
+    p = run(["skopeo", "inspect", "--no-tags", "--retry-times", "3", *args])
     if p.returncode != 0:
         raise RuntimeError((p.stderr or p.stdout).strip().splitlines()[-1] if (p.stderr or p.stdout).strip() else "skopeo failed")
     return json.loads(p.stdout)

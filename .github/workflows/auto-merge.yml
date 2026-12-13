@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out main (not the pull request)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 

@@ -21,7 +21,7 @@ jobs:
     if: contains(github.event.issue.labels.*.name, 'submission')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           # BOT_TOKEN (optional) lets the new PR start its own checks; a PR opened

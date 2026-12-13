@@ -35,7 +35,7 @@ def cmd_targets(args) -> int:
         cat = json.load(r)
     out = []
     for e in cat.get("entries", []):
-        if args.only and e["id"] != args.only:
+        if args.only and e["id"] not in args.only.replace(",", " ").split():
             continue
         check = e.get("check") or {}
         if e.get("hidden") or not check.get("ok") or not check.get("digest"):
@@ -46,6 +46,7 @@ def cmd_targets(args) -> int:
         if e.get("screenshotsFrom") or any(not is_vm_shot(s) for s in shots):
             continue
         out.append({"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{check['digest']}",
+                    "backend": e.get("backend", "ostree"),
                     "_key": ((e.get("family") or {}).get("id"), e["name"], e["desktop"]),
                     "_rank": (bool(e.get("variant")), "nvidia" in (e.get("variant") or "").lower(),
                               len(e.get("variant") or ""), e["id"])})
@@ -56,6 +57,10 @@ def cmd_targets(args) -> int:
         if x["_key"] not in best or x["_rank"] < best[x["_key"]]["_rank"]:
             best[x["_key"]] = x
     out = [{k: v for k, v in x.items() if not k.startswith("_")} for x in best.values()]
+    if args.sample:
+        # One image per backend, so a test run covers both install paths.
+        seen: set = set()
+        out = [x for x in out if not (x["backend"] in seen or seen.add(x["backend"]))]
     if args.limit:
         out = out[: args.limit]
     print(f"matrix={json.dumps(out)}")
@@ -184,6 +189,7 @@ def main() -> int:
     t.add_argument("--catalog", required=True)
     t.add_argument("--only", default="")
     t.add_argument("--limit", type=int, default=0)
+    t.add_argument("--sample", action="store_true", help="keep one image per backend")
     c = sub.add_parser("capture")
     c.add_argument("--qmp", required=True)
     c.add_argument("--frames", required=True)

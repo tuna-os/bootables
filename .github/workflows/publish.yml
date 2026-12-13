@@ -52,7 +52,7 @@ jobs:
         run: |
           cosign sign-blob --yes --bundle _site/v1/catalog.json.sigstore.json _site/v1/catalog.json
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 

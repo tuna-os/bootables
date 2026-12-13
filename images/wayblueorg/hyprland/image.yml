@@ -18,3 +18,7 @@ keywords:
 - tiling
 maintainers: []
 experimental: true
+screenshots:
+  - url: https://github.com/wayblueorg/wayblue/assets/129108030/dc1422fd-efd5-4ec1-8a2d-e1a3887fe8b8
+    caption: "The wayblue Hyprland desktop"
+    credit: "Screenshot from the wayblue README"

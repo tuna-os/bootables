@@ -53,3 +53,7 @@ dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;font
 .variant{font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink)}
 .variant:hover{border-color:var(--accent)}
 .variant.current{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.shot{margin:0;position:relative}
+.shots .main img{object-fit:contain}
+.shot figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65));text-align:left}
+.shots .shot:not(.main) figcaption{display:none}

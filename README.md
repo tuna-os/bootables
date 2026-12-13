@@ -19,7 +19,7 @@ catalog only stores listings, so it costs nothing to run.
 | Path | What it is |
 | --- | --- |
 | `images/<owner>/<id>/image.yml` | One listing. `<owner>` is the GitHub owner of the source repository. |
-| `images/<owner>/<id>/screenshots/` | Up to 5 screenshots, 500 KB each. |
+| `images/<owner>/<id>/screenshots/` | Up to 5 screenshots, 500 KB each, or links to the project's own screenshots. |
 | `images/<owner>/<id>/README.md` | Optional longer description. |
 | `families.yml` | Groups owners into families for the home page, such as Universal Blue or TunaOS. |
 | `schema/image.schema.json` | The listing format. |

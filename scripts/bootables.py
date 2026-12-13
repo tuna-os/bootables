@@ -141,6 +141,8 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
             errs.append(f"{rel(path)}: signature.key must be a file in a {src_owner} repository")
 
     for shot in data.get("screenshots", []):
+        if "url" in shot:
+            continue
         f = path.parent / shot["file"]
         if not f.is_file():
             errs.append(f"{rel(path)}: screenshot {shot['file']} is missing")
@@ -155,7 +157,7 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
             errs.append(f"{rel(path)}: unexpected file {child.name} in the listing folder")
     shots_dir = path.parent / "screenshots"
     if shots_dir.is_dir():
-        listed = {s["file"].split("/", 1)[1] for s in data.get("screenshots", [])}
+        listed = {s["file"].split("/", 1)[1] for s in data.get("screenshots", []) if "file" in s}
         for f in shots_dir.iterdir():
             if f.name not in listed:
                 errs.append(f"{rel(path)}: screenshots/{f.name} is not listed in image.yml")
@@ -283,6 +285,12 @@ def check_listing(path: Path) -> dict:
                 res["warnings"].append(f"the image was last built {age} days ago")
         except ValueError:
             pass
+    for s in data.get("screenshots", []):
+        if "url" in s:
+            try:
+                download_image(s["url"])
+            except Exception as exc:  # noqa: BLE001
+                res["warnings"].append(f"screenshot {s['url']} could not be downloaded: {exc}")
     res["ok"] = not res["problems"]
     return res
 
@@ -369,6 +377,75 @@ DESKTOP_NAMES = {"gnome": "GNOME", "kde": "KDE Plasma", "xfce": "XFCE", "cosmic"
                  "other": "Other", "none": "No desktop"}
 
 
+# ---------------------------------------------------------------- linked screenshots
+
+SHOT_MAX_BYTES = 8 * 1024 * 1024
+SHOT_MAX_WIDTH = 1600
+
+
+def download_image(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        if not r.geturl().startswith("https://"):
+            raise ValueError("redirected away from https")
+        ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype and not (ctype.startswith("image/") or ctype == "application/octet-stream"):
+            raise ValueError(f"not an image ({ctype})")
+        body = r.read(SHOT_MAX_BYTES + 1)
+    if len(body) > SHOT_MAX_BYTES:
+        raise ValueError("over 8 MB")
+    return body
+
+
+def to_webp(body: bytes, dest: Path) -> None:
+    """Re-encode a downloaded screenshot as WebP, at most 1600 pixels wide."""
+    import io
+    import warnings
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        im = Image.open(io.BytesIO(body))
+        if im.format not in ("PNG", "JPEG", "WEBP", "GIF"):
+            raise ValueError(f"unsupported format {im.format}")
+        im.seek(0)
+        im = im.convert("RGB")
+    if im.width > SHOT_MAX_WIDTH:
+        im = im.resize((SHOT_MAX_WIDTH, round(im.height * SHOT_MAX_WIDTH / im.width)), Image.LANCZOS)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dest, "WEBP", quality=82, method=6)
+
+
+def shot_name(url: str) -> str:
+    import hashlib
+    return "linked-" + hashlib.sha256(url.encode()).hexdigest()[:12] + ".webp"
+
+
+def fetch_linked_shot(url: str, dest: Path, fallback: str | None, cache: dict) -> str | None:
+    """Download a linked screenshot into dest. On failure reuse the copy on the
+    published site, if there is one. Returns None, or a reason it is missing."""
+    if url in cache:
+        if cache[url] is None:
+            shutil.copy(cache["_path:" + url], dest)
+        return cache[url]
+    why = None
+    try:
+        to_webp(download_image(url), dest)
+    except Exception as exc:  # noqa: BLE001
+        why = f"{url}: {exc}"
+        if fallback:
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(download_image(fallback))
+                why = None
+                print(f"::warning::{url} could not be downloaded ({exc}); kept the copy already on the site")
+            except Exception:  # noqa: BLE001
+                pass
+    cache[url] = why
+    cache["_path:" + url] = dest
+    return why
+
+
 def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
     """Escape Hatch's helper accepts --signed-by OWNER/REPO for a keyless signature made by a workflow
     in that repository on main. Only offer listings it can check today."""
@@ -390,6 +467,8 @@ def cmd_build(args) -> int:
     entries = []
     today = now_iso()
     families = load_families()
+    site_root = args.previous.rsplit("/v1/", 1)[0] if args.previous and "/v1/" in args.previous else None
+    shot_cache: dict = {}
     for p in listing_paths():
         data = load(p)
         st = status.get(data["id"])
@@ -405,12 +484,25 @@ def cmd_build(args) -> int:
         readme = p.parent / "README.md"
         e["description"] = data.get("description") or (readme.read_text()[:4000] if readme.is_file() else "")
         dest = out / "images" / e["owner"] / data["id"]
-        assets = [s["file"] for s in data.get("screenshots", [])] + ([data["icon"]] if "icon" in data else [])
+        assets = [s["file"] for s in data.get("screenshots", []) if "file" in s] + ([data["icon"]] if "icon" in data else [])
         for a in assets:
             (dest / a).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(p.parent / a, dest / a)
-        e["screenshots"] = [{"url": f"images/{e['owner']}/{data['id']}/{s['file']}", "caption": s["caption"]}
-                            for s in data.get("screenshots", [])]
+        e["screenshots"] = []
+        old_shots = {s.get("source"): s["url"] for s in old.get("screenshots", []) if s.get("source")}
+        for s in data.get("screenshots", []):
+            if "file" in s:
+                e["screenshots"].append({"url": f"images/{e['owner']}/{data['id']}/{s['file']}", "caption": s["caption"]})
+                continue
+            local = f"images/{e['owner']}/{data['id']}/{shot_name(s['url'])}"
+            fallback = f"{site_root}/{old_shots[s['url']]}" if site_root and s["url"] in old_shots else None
+            if args.no_download:
+                continue
+            why = fetch_linked_shot(s["url"], out / local, fallback, shot_cache)
+            if why:
+                print(f"::warning::{rel(p)}: screenshot not shown, {why}")
+                continue
+            e["screenshots"].append({"url": local, "caption": s["caption"], "credit": s["credit"], "source": s["url"]})
         if "icon" in data:
             e["icon"] = f"images/{e['owner']}/{data['id']}/{data['icon']}"
         if st:
@@ -447,6 +539,18 @@ def cmd_build(args) -> int:
                 why = "Escape Hatch can only check keyless signatures made on the source repository's main branch today"
             e["escapeHatch"]["reason"] = why
         entries.append(e)
+    # A variant with no screenshots of its own borrows them from a sibling of the
+    # same product with the same desktop, so a GNOME variant never shows KDE.
+    by_product: dict = {}
+    for e in entries:
+        by_product.setdefault((e["family"]["id"], e["name"], e["desktop"]), []).append(e)
+    for group in by_product.values():
+        donor = next((x for x in sorted(group, key=lambda x: bool(x.get("variant"))) if x["screenshots"]), None)
+        for e in group:
+            if not e["screenshots"] and donor:
+                e["screenshots"] = [dict(s) for s in donor["screenshots"]]
+                e["screenshotsFrom"] = donor["id"]
+                e["screenshotsFromName"] = f"{donor['name']} {donor['variant']}" if donor.get("variant") else donor["name"]
     order = {f["id"]: i for i, f in enumerate(families)}
     fams = {}
     for e in entries:
@@ -538,6 +642,7 @@ def main() -> int:
     b.add_argument("--status")
     b.add_argument("--previous", help="URL of the last published catalog.json")
     b.add_argument("--out", default="_site")
+    b.add_argument("--no-download", action="store_true", help="skip linked screenshots (offline builds)")
     i = sub.add_parser("issue")
     i.add_argument("--body", required=True)
     i.add_argument("--author", required=True)

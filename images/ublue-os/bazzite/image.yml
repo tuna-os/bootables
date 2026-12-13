@@ -17,3 +17,13 @@ keywords:
 - gaming
 - steam
 maintainers: []
+screenshots:
+  - url: https://raw.githubusercontent.com/ublue-os/bazzite/main/repo_content/desktop1.png
+    caption: "KDE Plasma with the Vapor theme"
+    credit: "Screenshot from the Bazzite README"
+  - url: https://raw.githubusercontent.com/ublue-os/bazzite/main/repo_content/desktop2.png
+    caption: "KDE Plasma with the VGUI2 theme"
+    credit: "Screenshot from the Bazzite README"
+  - url: https://raw.githubusercontent.com/ublue-os/bazzite/main/repo_content/waydroid.png
+    caption: "Android apps through Waydroid"
+    credit: "Screenshot from the Bazzite README"

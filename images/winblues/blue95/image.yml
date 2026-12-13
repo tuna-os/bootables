@@ -16,3 +16,13 @@ homepage: https://blues.win/95/docs
 keywords:
 - retro
 maintainers: []
+screenshots:
+  - url: https://blue95.neocities.org/screenshot-winamp.png
+    caption: "Blue95 with a classic media player"
+    credit: "Screenshot from the Blue95 project"
+  - url: https://blue95.neocities.org/screenshot-web.png
+    caption: "Browsing the web"
+    credit: "Screenshot from the Blue95 project"
+  - url: https://blue95.neocities.org/screenshot-code.png
+    caption: "Writing code"
+    credit: "Screenshot from the Blue95 project"

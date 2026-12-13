@@ -17,3 +17,7 @@ keywords:
 - bluefin
 - developer
 maintainers: []
+screenshots:
+  - url: https://github.com/user-attachments/assets/e7d2a0af-b011-459a-8ab7-c26d3ba50ae5
+    caption: "The Bluefin desktop"
+    credit: "Screenshot from the Bluefin README"

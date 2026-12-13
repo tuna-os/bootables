@@ -28,9 +28,17 @@
     if (e.screenshots && e.screenshots.length) {
       s.appendChild(el("img", { src: e.screenshots[0].url, alt: e.screenshots[0].caption, loading: "lazy" }));
     } else {
-      s.textContent = "No screenshot yet";
+      s.textContent = e.desktop === "none" ? "No desktop" : "No screenshot yet";
     }
     return s;
+  }
+
+  function shotNote(e, s) {
+    var bits = [];
+    if (s.caption) bits.push(s.caption);
+    if (s.credit) bits.push(s.credit);
+    if (e.screenshotsFrom) bits.push("Taken on " + (e.screenshotsFromName || "a sibling image") + ", which has the same desktop");
+    return bits.join(". ");
   }
 
   function badges(e) {
@@ -187,9 +195,12 @@
         actions]));
       var shots = el("div", { class: "shots" });
       var list = e.screenshots && e.screenshots.length ? e.screenshots : [];
-      if (!list.length) shots.appendChild(el("div", { class: "shot main", text: "No screenshots yet" }));
+      if (!list.length) shots.appendChild(el("div", { class: "shot main", text: e.desktop === "none" ? "No desktop: this image is for servers or building on" : "No screenshots yet" }));
       list.forEach(function (s, i) {
-        shots.appendChild(el("div", { class: "shot" + (i === 0 ? " main" : "") }, [el("img", { src: s.url, alt: s.caption, loading: "lazy" })]));
+        shots.appendChild(el("figure", { class: "shot" + (i === 0 ? " main" : "") }, [
+          el("img", { src: s.url, alt: s.caption, loading: "lazy" }),
+          el("figcaption", { text: shotNote(e, s) })
+        ]));
       });
       main.appendChild(shots);
 

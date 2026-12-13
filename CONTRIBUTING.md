@@ -51,6 +51,21 @@ The full format is in [schema/image.schema.json](schema/image.schema.json).
 Add up to 5 screenshots (PNG, JPEG or WebP, 500 KB each) in `screenshots/`, and
 an optional `README.md` with a longer description.
 
+If your project already publishes screenshots, you can link them instead of
+copying them, with a credit line that the site shows under them:
+
+```yaml
+screenshots:
+  - url: https://raw.githubusercontent.com/you/your-image/main/docs/desktop.png
+    caption: The desktop after first boot
+    credit: Screenshot from the project README
+```
+
+The site downloads linked screenshots each night and shrinks them to WebP. If a
+link stops working, it keeps the last copy it had. A variant with no screenshots
+of its own shows those of a sibling with the same name and desktop. Images that
+still have none are booted in a virtual machine once a week to take one.
+
 **Issue form.** Open a [Submit an image](../../issues/new?template=submit-image.yml)
 issue. The bot turns it into a pull request; push screenshots to that branch.
 

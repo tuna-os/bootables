@@ -16,3 +16,7 @@ homepage: https://getaurora.dev
 keywords:
 - aurora
 maintainers: []
+screenshots:
+  - url: https://github.com/user-attachments/assets/269bda65-665a-4232-96e5-b165ab846e9a
+    caption: "The Aurora desktop"
+    credit: "Screenshot from the Aurora README"

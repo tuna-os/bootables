@@ -20,3 +20,7 @@ keywords:
 - nvidia
 - cuda
 maintainers: []
+screenshots:
+  - url: https://github.com/user-attachments/assets/2e160934-44e6-4aee-b2b8-accb3bcf0a41
+    caption: "Bluefin GDX uses the Bluefin LTS desktop"
+    credit: "Screenshot from the Bluefin LTS README"

@@ -65,11 +65,18 @@ def cmd_credentials(args) -> int:
     import base64
     creds = {
         "sysusers.extra": f'u {USER} 1000 "Bootables demo" /home/{USER} /bin/bash\n',
-        f"passwd.plaintext-password.{USER}": PASSWORD,
+        # systemd-sysusers only takes a password credential for root, so a
+        # small unit sets the demo password before the login screen starts.
+        "systemd.extra-unit.bootables-demo-password.service": (
+            "[Unit]\nDescription=Set the Bootables demo password\n"
+            "After=systemd-sysusers.service\nBefore=display-manager.service systemd-user-sessions.service\n"
+            "[Service]\nType=oneshot\n"
+            f"ExecStart=/bin/sh -c \"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
         "tmpfiles.extra": (f"d /home/{USER} 0700 {USER} {USER} -\n"
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
                            f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
     }
+    wants = ["bootables-demo-password.service"]
     if args.debug:
         # Test runs write what happened to the demo account to the serial log.
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
@@ -80,7 +87,8 @@ def cmd_credentials(args) -> int:
             "[Unit]\nDescription=Bootables debug report\nAfter=display-manager.service\n"
             "[Service]\nType=oneshot\n"
             f"ExecStart=/bin/sh -c \"sleep 420; {{ echo BOOTABLES-DEBUG-START; {report}; echo BOOTABLES-DEBUG-END; }} > /dev/ttyS0 2>&1\"\n")
-        creds["systemd.unit-dropin.multi-user.target"] = "[Unit]\nWants=bootables-debug.service\n"
+        wants.append("bootables-debug.service")
+    creds["systemd.unit-dropin.multi-user.target"] = f"[Unit]\nWants={' '.join(wants)}\n"
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     opts = []

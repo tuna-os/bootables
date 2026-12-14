@@ -48,6 +48,9 @@ jobs:
   shoot:
     needs: targets
     if: needs.targets.outputs.count != '0'
+    # Not ubuntu-26.04: there bootc reads no type for the new root partition
+    # ("root partition 3 has type <none>", "Listing device /dev/loop0p3: EOF"),
+    # so Dakota, Ohio, Zirconium Hawaii and Blue95 never install (run 49193281818).
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:

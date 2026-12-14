@@ -658,7 +658,8 @@ def cmd_build(args) -> int:
         e["hidden"] = bool(failing and days_failing >= HIDE_AFTER_DAYS) or e["check"] is None
         e["stale"] = bool(e["check"] and (e["check"].get("ageDays") or 0) > STALE_AFTER_DAYS)
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
-        eh_signer = escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache) if e["check"] and e["check"]["ok"] else None
+        eh_signer = (escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache)
+                     if data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"] else None)
         eh_ok = (data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and "amd64" in data["architectures"]
                  and signed_by is not None and not e["hidden"])
         target = eh_targets.get(f"{data['image']}:{data['tag']}") if not e["hidden"] and data.get("escapeHatch", True) else None

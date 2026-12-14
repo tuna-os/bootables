@@ -337,7 +337,9 @@
     return picked.map(function (c) { return c.list; });
   }
 
-  function browse() {
+  // The main page lists desktop images; servers.html lists the images with no desktop.
+  function browse(opts) {
+    var servers = !!(opts && opts.view === "servers");
     chrome();
     var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips"),
         jump = document.getElementById("families"), count = document.getElementById("count");
@@ -345,18 +347,19 @@
     var start = new URLSearchParams(location.search).get("q");
     if (start) q.value = start;
     load().then(function (cat) {
-      var entries = cat.entries.filter(function (e) { return !e.hidden; });
+      var entries = cat.entries.filter(function (e) { return !e.hidden && (e.desktop === "none") === servers; });
       var families = (cat.families || []).filter(function (f) {
         return entries.some(function (e) { return e.family && e.family.id === f.id; });
       });
       var groups = groupProducts(entries);
 
-      var used = featuredArea(document.getElementById("featured"), groups);
+      var featured = document.getElementById("featured");
+      var used = featured ? featuredArea(featured, groups) : [];
       var wall = document.getElementById("ehwall");
-      groups.filter(function (g) { return firstShot(g); }).slice(0, 9).forEach(function (g) {
+      if (wall) groups.filter(function (g) { return firstShot(g); }).slice(0, 9).forEach(function (g) {
         wall.appendChild(el("img", { src: firstShot(g).url, alt: "", loading: "lazy", decoding: "async" }));
       });
-      var spots = document.getElementById("spots");
+      var spots = document.getElementById("spots") || el("div", {});
       groups.filter(function (g) { return used.indexOf(g) < 0; })
         .sort(function (a, b) { return (firstShot(b) ? 1 : 0) - (firstShot(a) ? 1 : 0); }).slice(0, 2).forEach(function (g) {
           var m = lead(g);
@@ -367,7 +370,7 @@
         });
       if (!spots.children.length) spots.hidden = true;
 
-      var stats = document.getElementById("stats");
+      var stats = document.getElementById("stats") || el("div", {});
       var ehCount = entries.filter(function (e) { return ehInfo(e).mode !== "none"; }).length;
       [[entries.length, entries.length === 1 ? "image" : "images"], [families.length, families.length === 1 ? "family" : "families"],
         [ehCount, "install with Escape Hatch"]].forEach(function (s) {
@@ -382,14 +385,14 @@
         return b || "Other";
       }
       var facets = [
-        { key: "desktop", label: "Desktop", any: "Any desktop", value: function (e) { return [e.desktop]; },
+        servers ? null : { key: "desktop", label: "Desktop", any: "Any desktop", value: function (e) { return [e.desktop]; },
           name: function (v) { var m = entries.filter(function (e) { return e.desktop === v; })[0];
             return v === "other" ? "Other" : (m && m.desktopName) || v; } },
         { key: "base", label: "Base", any: "Any base", value: function (e) { return [baseFamily(e)]; },
           name: function (v) { return v; } },
         { key: "hardware", label: "Hardware", any: "Any hardware", value: function (e) { return e.hardware || []; },
           name: function (v) { return HW[v] || v; }, order: Object.keys(HW) }
-      ];
+      ].filter(Boolean);
       var params = new URLSearchParams(location.search);
       var picked = {};
       var ehOnly = params.get("eh") === "1";

@@ -64,6 +64,17 @@ signatures made by a workflow in the source repository on `main`, so listings
 signed with a key pair, or by a reusable workflow in another repository, are full
 listings in the catalog but are not offered in Escape Hatch yet.
 
+`escapeHatch.signer` names the signer the way the next helper does
+([escape-hatch#236](https://github.com/tuna-os/escape-hatch/issues/236)): a keyless
+signer as `OWNER/REPO` or `OWNER/REPO@BRANCH`, or a cosign key as
+`OWNER/REPO@BRANCH:PATH` with its `keySha256`, taken from the key file when the
+listing last passed its check. `signer.args` holds the helper flags, so with that
+helper every listing on ghcr.io or quay.io that passed its check can be built with:
+
+```sh
+tunaos-media-helper build --image "<escapeHatch.imageRef>" <escapeHatch.signer.args...>
+```
+
 ## Run it locally
 
 ```sh

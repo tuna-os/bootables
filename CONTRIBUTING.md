@@ -62,10 +62,14 @@ screenshots:
 ```
 
 The site downloads linked screenshots each night and shrinks them to WebP. If a
-link stops working, it keeps the last copy it had. A variant with no screenshots
-of its own shows those of a sibling with the same name and desktop. Images that
-still have none are booted in a virtual machine once a week, and the site shows
-what they show on first boot until you add screenshots of your own.
+link stops working, it keeps the last copy it had.
+
+Every image with a desktop is also booted in a virtual machine once a week. The
+VM signs in to a demo account (user `demo`, password `bootables`, handed in
+through systemd credentials, so the installed image is not changed) and the
+site shows the first screen, the signed-in desktop and what the Super key opens,
+after any screenshots you give. A variant with no screenshots at all shows
+those of a sibling with the same name and desktop.
 
 **Issue form.** Open a [Submit an image](../../issues/new?template=submit-image.yml)
 issue. The bot turns it into a pull request; push screenshots to that branch.

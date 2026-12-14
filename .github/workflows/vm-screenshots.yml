@@ -1,7 +1,8 @@
-# Boots catalog images that have no screenshots in a virtual machine once a
-# week and keeps a screenshot of what they show. Screenshots go to the
-# vm-screenshots branch, which the Publish workflow reads. Images with
-# screenshots of their own, or a sibling with the same desktop, are skipped.
+# Boots every catalog image that has a desktop in a virtual machine once a
+# week, signs in to a demo account and keeps a few screenshots: the first
+# screen, the desktop, and what the Super key opens. Screenshots go to the
+# vm-screenshots branch, which the Publish workflow reads and shows after any
+# screenshots the project gave.
 name: VM screenshots
 
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: Listing ids to boot, separated by commas (leave blank for every image that needs a screenshot)
+        description: Listing ids to boot, separated by commas (leave blank for every image with a desktop)
         required: false
         default: ""
   pull_request:
@@ -40,7 +41,7 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           # A pull request that changes this workflow boots one image per
-          # backend (ostree and composefs) to test it.
+          # desktop and backend to test it.
           SAMPLE: ${{ github.event_name == 'pull_request' && '--sample' || '' }}
         run: python3 scripts/vmshot.py targets --catalog "$SITE_URL/v1/catalog.json" --only "$ONLY" $SAMPLE >> "$GITHUB_OUTPUT"
 
@@ -51,7 +52,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 10
       matrix:
         include: ${{ fromJSON(needs.targets.outputs.matrix) }}
     name: ${{ matrix.owner }}/${{ matrix.id }}
@@ -108,11 +109,14 @@ jobs:
           echo "::warning::$OWNER/$ID: bootc install to-disk failed with every filesystem tried"
           exit 1
 
-      - name: Boot it and take a screenshot
+      - name: Boot it, sign in and take screenshots
         run: |
           sudo podman rmi -f "$REF" >/dev/null || true
           cp /usr/share/OVMF/OVMF_VARS_4M.fd /mnt/vm/vars.fd
-          qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
+          # A demo account comes in through systemd credentials, so the disk
+          # image is exactly what bootc installed.
+          creds=$(python3 scripts/vmshot.py credentials --out /mnt/vm/creds ${{ github.event_name == 'pull_request' && '--debug' || '' }})
+          qemu-system-x86_64 $creds -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
             -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
             -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
@@ -124,6 +128,11 @@ jobs:
           python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
             --out shots --id "$ID" --owner "$OWNER" --ref "$REF" \
             ${{ github.event_name == 'pull_request' && '--preview' || '' }}
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            # Give the debug report time to reach the serial log.
+            for i in $(seq 1 60); do grep -q BOOTABLES-DEBUG-END /mnt/vm/serial.log && break; sleep 5; done
+            sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
+          fi
           kill "$qemu" || true
           echo "--- end of the serial console ---"
           tail -n 40 /mnt/vm/serial.log || true
@@ -173,6 +182,12 @@ jobs:
             git -C branch remote add origin "$url"
             printf '# VM screenshots\n\nScreenshots taken by the VM screenshots workflow. The Publish workflow reads this branch.\n' > branch/README.md
           fi
+          # A fresh set replaces an image's old screenshots; images that
+          # failed this time keep the ones they had.
+          for d in new/*/*/; do
+            rel=${d#new/}; rel=${rel%/}
+            rm -rf "branch/$rel" "branch/$rel.webp" "branch/$rel.json"
+          done
           cp -r new/. branch/
           cd branch
           git add -A

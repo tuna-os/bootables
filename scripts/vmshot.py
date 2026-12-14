@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""Take screenshots of catalog images that have none, by booting them in a VM.
+"""Take screenshots of catalog images by booting them in a VM.
 
 Used by .github/workflows/vm-screenshots.yml:
 
-  vmshot.py targets --catalog URL [--only ID] [--limit N]
+  vmshot.py targets --catalog URL [--only ID] [--limit N] [--sample]
       Print a GitHub Actions matrix of images to boot: visible, passing checks,
-      amd64, with a desktop, and with no screenshots of their own (or only ones
-      this workflow took before).
+      amd64 and with a desktop.
+
+  vmshot.py credentials --out DIR
+      Write the QEMU options that hand the VM a demo account (user demo,
+      password bootables) through systemd credentials, so nothing in the disk
+      image itself is changed.
 
   vmshot.py capture --qmp SOCKET --frames DIR --out DIR --id ID --owner OWNER --ref REF
-      Take a frame every 15 seconds until the screen settles, then keep the
-      last frame if it looks like a desktop rather than a text console.
+      Wait for the first screen to settle and keep it, sign in to the demo
+      account with the keyboard and keep the desktop, then press the Super key
+      and keep what that shows. Text consoles, blank screens and repeats of the
+      screen before are left out.
 """
 from __future__ import annotations
 
@@ -23,11 +29,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-VM_CREDIT_PREFIX = "Taken automatically by Bootables"
-
-
-def is_vm_shot(s: dict) -> bool:
-    return str(s.get("credit", "")).startswith(VM_CREDIT_PREFIX)
+USER, PASSWORD = "demo", "bootables"
 
 
 def cmd_targets(args) -> int:
@@ -42,29 +44,59 @@ def cmd_targets(args) -> int:
             continue
         if e.get("desktop") == "none" or "amd64" not in e.get("architectures", []):
             continue
-        shots = e.get("screenshots") or []
-        if e.get("screenshotsFrom") or any(not is_vm_shot(s) for s in shots):
-            continue
         out.append({"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{check['digest']}",
-                    "backend": e.get("backend", "ostree"),
-                    "_key": ((e.get("family") or {}).get("id"), e["name"], e["desktop"]),
-                    "_rank": (bool(e.get("variant")), "nvidia" in (e.get("variant") or "").lower(),
-                              len(e.get("variant") or ""), e["id"])})
-    # Variants of one product with the same desktop look the same, and the site
-    # shares a screenshot between them, so boot only one: the plainest.
-    best: dict = {}
-    for x in out:
-        if x["_key"] not in best or x["_rank"] < best[x["_key"]]["_rank"]:
-            best[x["_key"]] = x
-    out = [{k: v for k, v in x.items() if not k.startswith("_")} for x in best.values()]
+                    "backend": e.get("backend", "ostree"), "desktop": e["desktop"]})
+    out.sort(key=lambda x: (x["owner"], x["id"]))
     if args.sample:
-        # One image per backend, so a test run covers both install paths.
+        # One image per desktop and per backend, so a test run covers the
+        # different login screens and both install paths.
         seen: set = set()
-        out = [x for x in out if not (x["backend"] in seen or seen.add(x["backend"]))]
+        out = [x for x in out if not ((x["desktop"], x["backend"]) in seen or seen.add((x["desktop"], x["backend"])))]
     if args.limit:
         out = out[: args.limit]
     print(f"matrix={json.dumps(out)}")
     print(f"count={len(out)}")
+    return 0
+
+
+def cmd_credentials(args) -> int:
+    """systemd reads credentials from SMBIOS type 11 strings in a VM. These make
+    a demo account on first boot and skip GNOME's first-run setup for it."""
+    import base64
+    creds = {
+        "sysusers.extra": f'u {USER} 1000 "Bootables demo" /home/{USER} /bin/bash\n',
+        # systemd-sysusers only takes a password credential for root, so a
+        # small unit sets the demo password before the login screen starts.
+        "systemd.extra-unit.bootables-demo-password.service": (
+            "[Unit]\nDescription=Set the Bootables demo password\n"
+            "After=systemd-sysusers.service\nBefore=display-manager.service systemd-user-sessions.service\n"
+            "[Service]\nType=oneshot\n"
+            f"ExecStart=/bin/sh -c \"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
+        "tmpfiles.extra": (f"d /home/{USER} 0700 {USER} {USER} -\n"
+                           f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
+                           f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
+    }
+    wants = ["bootables-demo-password.service"]
+    if args.debug:
+        # Test runs write what happened to the demo account to the serial log.
+        report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
+                  "readlink -f /etc/systemd/system/display-manager.service; "
+                  "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
+                  "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80")
+        creds["systemd.extra-unit.bootables-debug.service"] = (
+            "[Unit]\nDescription=Bootables debug report\nAfter=display-manager.service\n"
+            "[Service]\nType=oneshot\n"
+            f"ExecStart=/bin/sh -c \"sleep 420; {{ echo BOOTABLES-DEBUG-START; {report}; echo BOOTABLES-DEBUG-END; }} > /dev/ttyS0 2>&1\"\n")
+        wants.append("bootables-debug.service")
+    creds["systemd.unit-dropin.multi-user.target"] = f"[Unit]\nWants={' '.join(wants)}\n"
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    opts = []
+    for i, (name, value) in enumerate(creds.items()):
+        f = out / f"cred-{i}.txt"
+        f.write_text(f"io.systemd.credential.binary:{name}={base64.b64encode(value.encode()).decode()}")
+        opts += ["-smbios", f"type=11,path={f.resolve()}"]
+    print(" ".join(opts))
     return 0
 
 
@@ -134,62 +166,149 @@ def looks_like_desktop(path: Path) -> tuple[bool, str]:
     return True, f"{len(colours)} colours, {dark:.0%} dark, {busy:.1%} detail"
 
 
+KEYS = {c: c for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
+KEYS.update({"\n": "ret", " ": "spc"})
+
+
+def type_text(qmp: QMP, text: str) -> None:
+    for c in text:
+        qmp.call("send-key", keys=[{"type": "qcode", "data": KEYS[c]}])
+        time.sleep(0.15)
+
+
+def chord(qmp: QMP, *keys: str) -> None:
+    qmp.call("send-key", keys=[{"type": "qcode", "data": k} for k in keys])
+    time.sleep(0.15)
+
+
+def press(qmp: QMP, key: str) -> None:
+    qmp.call("send-key", keys=[{"type": "qcode", "data": key}])
+
+
+class Camera:
+    """Takes a frame every few seconds and waits for the screen to settle."""
+
+    def __init__(self, qmp: QMP, frames: Path):
+        self.qmp, self.frames, self.n = qmp, frames, 0
+        frames.mkdir(parents=True, exist_ok=True)
+
+    def frame(self) -> Path:
+        self.n += 1
+        f = self.frames / f"frame-{self.n:03d}.png"
+        self.qmp.call("screendump", filename=str(f.resolve()), format="png")
+        return f
+
+    def settle(self, every: int, calm_needed: int, min_seconds: float, max_seconds: float, label: str) -> Path | None:
+        start = time.monotonic()
+        prev, last, calm = None, None, 0
+        while time.monotonic() - start < max_seconds:
+            time.sleep(every)
+            try:
+                f = self.frame()
+            except RuntimeError as exc:
+                print(f"screendump failed: {exc}")
+                return last
+            cur = small(f)
+            d = difference(prev, cur) if prev is not None else 255.0
+            elapsed = time.monotonic() - start
+            print(f"{label}: {elapsed:5.0f}s frame {self.n}: change {d:.2f}")
+            calm = calm + 1 if d < 1.0 else 0
+            prev, last = cur, f
+            if elapsed >= min_seconds and calm >= calm_needed:
+                break
+        return last
+
+
 def cmd_capture(args) -> int:
     from PIL import Image
-    frames = Path(args.frames)
-    frames.mkdir(parents=True, exist_ok=True)
     qmp = QMP(args.qmp)
-    start = time.monotonic()
-    prev = None
-    calm = 0
-    last = None
-    n = 0
-    while time.monotonic() - start < args.max_seconds:
-        time.sleep(15)
-        n += 1
-        f = frames / f"frame-{n:03d}.png"
+    cam = Camera(qmp, Path(args.frames))
+    taken: list[tuple[str, Path]] = []
+
+    def consider(path: Path | None, caption: str) -> None:
+        if path is None:
+            return
+        ok, why = looks_like_desktop(path)
+        print(f"{caption}: {why}")
+        if not ok:
+            print(f"::notice::{args.owner}/{args.id}: left out '{caption}' because {why}")
+            return
+        if taken and difference(small(taken[-1][1]), small(path)) < 2.0:
+            print(f"::notice::{args.owner}/{args.id}: left out '{caption}' because it looks the same as the one before")
+            return
+        taken.append((caption, path))
+
+    first = cam.settle(15, 3, args.min_seconds, args.max_seconds, "first boot")
+    consider(first, "First screen after booting")
+    if first is not None:
+        # Sign in with the keyboard. Typing the user name and then the
+        # password works on most login screens: on one that asks for the user
+        # first (GDM, tuigreet) both go where they belong; on one that shows
+        # a password box (SDDM, LightDM, COSMIC) the user name fails as a
+        # password and the second try gets in.
         try:
-            qmp.call("screendump", filename=str(f.resolve()), format="png")
+            press(qmp, "esc")
+            time.sleep(2)
+            type_text(qmp, USER + "\n")
+            time.sleep(6)
+            type_text(qmp, PASSWORD + "\n")
+            signed_in = cam.settle(10, 3, 45, 240, "signed in")
+            # Some login screens are a form with separate boxes and nothing
+            # focused (several SDDM themes). If the screen hasn't moved on,
+            # fill the boxes with Tab between them.
+            for start in ([], ["tab"], ["tab", "tab"]):
+                if signed_in is None or difference(small(first), small(signed_in)) >= 2.0:
+                    break
+                print("still at the login screen, trying the boxes one by one")
+                press(qmp, "esc")
+                time.sleep(1)
+                for key in start:
+                    press(qmp, key)
+                    time.sleep(0.5)
+                chord(qmp, "ctrl", "a")
+                type_text(qmp, USER)
+                press(qmp, "tab")
+                time.sleep(0.5)
+                chord(qmp, "ctrl", "a")
+                type_text(qmp, PASSWORD + "\n")
+                signed_in = cam.settle(10, 3, 45, 240, "signed in")
+            # Close a welcome or tour window if one opened.
+            press(qmp, "esc")
+            time.sleep(3)
+            consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
+            press(qmp, "meta_l")
+            time.sleep(3)
+            consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")
         except RuntimeError as exc:
-            print(f"screendump failed: {exc}")
-            break
-        cur = small(f)
-        d = difference(prev, cur) if prev is not None else 255.0
-        elapsed = time.monotonic() - start
-        print(f"{elapsed:5.0f}s frame {n}: change {d:.2f}")
-        calm = calm + 1 if d < 1.0 else 0
-        prev, last = cur, f
-        if elapsed >= args.min_seconds and calm >= 3:
-            break
-    if last is None:
-        print("::warning::no frames were captured")
-        return 0
+            print(f"signing in failed: {exc}")
     if args.preview:
         # Test runs print small previews into the log, since artifacts are not
         # always easy to open from a pull request.
         import base64
         import io
-        for f in sorted(frames.glob("frame-*.png"))[:1] + [last]:
+        for caption, f in taken:
             buf = io.BytesIO()
             im = Image.open(f).convert("RGB")
             im.thumbnail((640, 640))
             im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
-    ok, why = looks_like_desktop(last)
-    print(f"last frame: {why}")
-    if not ok:
-        print(f"::warning::{args.owner}/{args.id}: not keeping the screenshot because {why}")
+    if not taken:
+        print(f"::warning::{args.owner}/{args.id}: no screenshot looked like a desktop")
         return 0
-    out = Path(args.out) / args.owner
+    out = Path(args.out) / args.owner / args.id
     out.mkdir(parents=True, exist_ok=True)
-    im = Image.open(last).convert("RGB")
-    if im.width > 1600:
-        im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)
-    im.save(out / f"{args.id}.webp", "WEBP", quality=82, method=6)
+    shots = []
+    for i, (caption, f) in enumerate(taken, 1):
+        im = Image.open(f).convert("RGB")
+        if im.width > 1600:
+            im = im.resize((1600, round(im.height * 1600 / im.width)), Image.LANCZOS)
+        name = f"{i}.webp"
+        im.save(out / name, "WEBP", quality=82, method=6)
+        shots.append({"file": name, "caption": caption})
     meta = {"id": args.id, "owner": args.owner, "ref": args.ref,
-            "takenAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    (out / f"{args.id}.json").write_text(json.dumps(meta, indent=1) + "\n")
-    print(f"kept {out / (args.id + '.webp')}")
+            "takenAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "shots": shots}
+    (out / "shots.json").write_text(json.dumps(meta, indent=1) + "\n")
+    print(f"kept {len(shots)} screenshots in {out}")
     return 0
 
 
@@ -200,7 +319,10 @@ def main() -> int:
     t.add_argument("--catalog", required=True)
     t.add_argument("--only", default="")
     t.add_argument("--limit", type=int, default=0)
-    t.add_argument("--sample", action="store_true", help="keep one image per backend")
+    t.add_argument("--sample", action="store_true", help="keep one image per desktop and backend")
+    k = sub.add_parser("credentials")
+    k.add_argument("--out", required=True)
+    k.add_argument("--debug", action="store_true", help="also report on the demo account in the serial log")
     c = sub.add_parser("capture")
     c.add_argument("--qmp", required=True)
     c.add_argument("--frames", required=True)
@@ -212,7 +334,7 @@ def main() -> int:
     c.add_argument("--max-seconds", type=int, default=600)
     c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
     args = ap.parse_args()
-    return {"targets": cmd_targets, "capture": cmd_capture}[args.cmd](args)
+    return {"targets": cmd_targets, "credentials": cmd_credentials, "capture": cmd_capture}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -456,6 +456,35 @@ def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+def vm_screenshots(folder: str | None, owner: str, listing_id: str, out: Path) -> list:
+    """Screenshots the VM screenshots workflow took of a listing, copied into the
+    site. They come after any screenshots the project gave."""
+    if not folder:
+        return []
+    base = Path(folder) / owner
+    shots = []
+    if (base / listing_id / "shots.json").is_file():
+        meta = json.loads((base / listing_id / "shots.json").read_text())
+        files = [(base / listing_id / s["file"], s["file"], s["caption"]) for s in meta.get("shots", [])]
+    elif (base / f"{listing_id}.webp").is_file():
+        # The first version of the workflow kept one screenshot per image.
+        meta_file = base / f"{listing_id}.json"
+        meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
+        files = [(base / f"{listing_id}.webp", "1.webp", "First screen after booting")]
+    else:
+        return []
+    when = (meta.get("takenAt") or "")[:10]
+    for src, name, caption in files:
+        if not src.is_file() or "/" in name or name.startswith("."):
+            continue
+        local = f"images/{owner}/{listing_id}/vm-{name}"
+        (out / local).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src, out / local)
+        shots.append({"url": local, "caption": f"{caption} (virtual machine)",
+                      "credit": f"Taken automatically by Bootables{' on ' + when if when else ''}"})
+    return shots
+
+
 def cmd_build(args) -> int:
     status = json.loads(Path(args.status).read_text()) if args.status and Path(args.status).is_file() else {}
     prev = fetch_previous(args.previous)
@@ -504,15 +533,7 @@ def cmd_build(args) -> int:
                 print(f"::warning::{rel(p)}: screenshot not shown, {why}")
                 continue
             e["screenshots"].append({"url": local, "caption": s["caption"], "credit": s["credit"], "source": s["url"]})
-        vm = Path(args.vm_shots) / e["owner"] / f"{data['id']}.webp" if args.vm_shots else None
-        if not e["screenshots"] and vm and vm.is_file():
-            meta = json.loads(vm.with_suffix(".json").read_text()) if vm.with_suffix(".json").is_file() else {}
-            local = f"images/{e['owner']}/{data['id']}/vm.webp"
-            (out / local).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(vm, out / local)
-            when = (meta.get("takenAt") or "")[:10]
-            e["screenshots"].append({"url": local, "caption": "First boot in a virtual machine",
-                                     "credit": f"Taken automatically by Bootables{' on ' + when if when else ''}"})
+        e["screenshots"] += vm_screenshots(args.vm_shots, e["owner"], data["id"], out)
         if "icon" in data:
             e["icon"] = f"images/{e['owner']}/{data['id']}/{data['icon']}"
         if st:

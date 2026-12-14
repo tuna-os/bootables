@@ -81,6 +81,11 @@
       "type": "array", "minItems": 1, "uniqueItems": true,
       "items": {"type": "string", "enum": ["amd64", "arm64", "ppc64le", "s390x", "riscv64"]}
     },
+    "hardware": {
+      "description": "Hardware the image is made for. Leave it out to let the catalog work it out from the variant, keywords, desktop and architectures; an empty list means general PCs only.",
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "enum": ["nvidia", "handheld", "apple", "arm", "server"]}
+    },
     "homepage": {"type": "string", "format": "uri", "pattern": "^https://"},
     "documentation": {"type": "string", "format": "uri", "pattern": "^https://"},
     "license": {"description": "SPDX expression for the image build files.", "type": "string", "maxLength": 80},

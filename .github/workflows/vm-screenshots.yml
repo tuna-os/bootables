@@ -15,11 +15,11 @@ on:
         required: false
         default: ""
       display:
-        description: "Virtual screen: plain, or 3D through Mesa's software renderer (sdl-gl or egl-headless)"
+        description: "Virtual screen: auto (plain, then 3D when plain shows no desktop), plain, or 3D through Mesa's software renderer (sdl-gl or egl-headless)"
         required: false
-        default: plain
+        default: auto
         type: choice
-        options: [plain, sdl-gl, egl-headless]
+        options: [auto, plain, sdl-gl, egl-headless]
       debug:
         description: Print the debug report from inside the VM, as pull requests do
         required: false
@@ -75,7 +75,7 @@ jobs:
       ID: ${{ matrix.id }}
       OWNER: ${{ matrix.owner }}
       BACKEND: ${{ matrix.backend }}
-      DISPLAY_MODE: ${{ inputs.display || 'plain' }}
+      DISPLAY_MODE: ${{ inputs.display || 'auto' }}
       DEBUG_REPORT: ${{ (github.event_name == 'pull_request' || inputs.debug) && 'true' || '' }}
     steps:
       - uses: actions/checkout@v7
@@ -87,7 +87,8 @@ jobs:
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3-pil
           if [ "$DISPLAY_MODE" != plain ]; then
             # 3D for the guest comes from virgl on Mesa's software renderer:
-            # the runners have no GPU.
+            # the runners have no GPU. xdotool finds QEMU's window on the
+            # virtual X screen.
             sudo apt-get install -y -qq qemu-system-gui libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb xdotool
           fi
           if [ -n "$DEBUG_REPORT" ]; then sudo apt-get install -y -qq tesseract-ocr; fi
@@ -156,49 +157,68 @@ jobs:
           # A demo account comes in through systemd credentials, so the disk
           # image is exactly what bootc installed.
           creds=$(python3 scripts/vmshot.py credentials --out /mnt/vm/creds ${DEBUG_REPORT:+--debug})
-          case "$DISPLAY_MODE" in
-            sdl-gl)
-              Xvfb :99 -screen 0 2560x1440x24 &
-              export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99
-              sleep 2
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on) ;;
-            egl-headless)
-              export LIBGL_ALWAYS_SOFTWARE=1
-              node=$(ls /dev/dri/renderD* | head -1)
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display "egl-headless,rendernode=$node") ;;
-            *)
-              screen=(-device virtio-vga,xres=1600,yres=900 -display none) ;;
-          esac
-          qemu-system-x86_64 $creds -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
-            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
-            -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
-            -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
-            "${screen[@]}" \
-            -nic user,model=virtio-net-pci \
-            -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
-            -serial file:/mnt/vm/serial.log &
-          qemu=$!
-          python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
-            --out shots --id "$ID" --owner "$OWNER" --ref "$REF" \
-            ${{ github.event_name == 'pull_request' && '--preview' || '' }}
-          if [ -n "$DEBUG_REPORT" ]; then
-            # Give the debug report time to reach the serial log.
-            for i in $(seq 1 60); do grep -q BOOTABLES-DEBUG-END /mnt/vm/serial.log && break; sleep 5; done
-            sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
+          shoot() {
+            local mode=$1 screen
+            rm -rf /mnt/vm/frames /mnt/vm/serial.log
+            case "$mode" in
+              sdl-gl)
+                # 3D through virgl on Mesa's software renderer, shown in an
+                # SDL window on a virtual X screen. QEMU can't dump a 3D
+                # screen, so vmshot reads the frames from X.
+                pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
+                screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
+                export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99 ;;
+              egl-headless)
+                node=$(ls /dev/dri/renderD* | head -1)
+                screen=(-device virtio-vga-gl,xres=1600,yres=900 -display "egl-headless,rendernode=$node")
+                export LIBGL_ALWAYS_SOFTWARE=1 ;;
+              *)
+                screen=(-device virtio-vga,xres=1600,yres=900 -display none)
+                unset VMSHOT_X11_DISPLAY ;;
+            esac
+            echo "booting with a $mode screen"
+            qemu-system-x86_64 $creds -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
+              -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+              -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
+              -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
+              "${screen[@]}" \
+              -nic user,model=virtio-net-pci \
+              -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
+              -serial file:/mnt/vm/serial.log &
+            local qemu=$!
+            python3 scripts/vmshot.py capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
+              --out shots --id "$ID" --owner "$OWNER" --ref "$REF" \
+              ${{ github.event_name == 'pull_request' && '--preview' || '' }} || true
+            if [ -n "$DEBUG_REPORT" ]; then
+              # Give the debug report time to reach the serial log.
+              for i in $(seq 1 60); do grep -q BOOTABLES-DEBUG-END /mnt/vm/serial.log && break; sleep 5; done
+              sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
+            fi
+            kill "$qemu" || true
+            wait "$qemu" || true
+            if [ -n "$DEBUG_REPORT" ]; then
+              # What the screen said at the start and the end, read as text.
+              for f in /mnt/vm/frames/frame-005.png "$(ls /mnt/vm/frames/*.png | tail -1)"; do
+                [ -f "$f" ] || continue
+                echo "--- text on $(basename "$f") ---"
+                tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -60 || true
+              done
+            fi
+            echo "--- end of the serial console ---"
+            tail -n 40 /mnt/vm/serial.log || true
+          }
+          got_desktop() { compgen -G "shots/$OWNER/$ID/*.webp" >/dev/null; }
+          if [ "$DISPLAY_MODE" = auto ]; then
+            shoot plain
+            # Some desktops (niri, for one) show nothing on a plain virtual
+            # screen, so try again with a 3D one.
+            if ! got_desktop; then
+              echo "::notice::$OWNER/$ID: no desktop on a plain screen, trying a 3D screen"
+              shoot sdl-gl
+            fi
+          else
+            shoot "$DISPLAY_MODE"
           fi
-          kill "$qemu" || true
-          if [ -n "$DEBUG_REPORT" ]; then
-            # What the screen said at the start and the end, read as text.
-            for f in /mnt/vm/frames/frame-005.png "$(ls /mnt/vm/frames/*.png | tail -1)"; do
-              [ -f "$f" ] || continue
-              echo "--- text on $(basename "$f") ---"
-              tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -60 || true
-            done
-            echo "--- serial log: $(wc -l < /mnt/vm/serial.log) lines ---"
-            tr -d '\r' < /mnt/vm/serial.log | grep -v '^\s*$' | tail -120 || true
-          fi
-          echo "--- end of the serial console ---"
-          tail -n 40 /mnt/vm/serial.log || true
 
       - name: Keep the frames for debugging
         if: always()

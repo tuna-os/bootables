@@ -89,8 +89,14 @@ jobs:
           # a log; the screen stays the main console.
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /mnt/vm/policy.json
           extra=()
-          if [ "$BACKEND" = composefs ]; then extra=(--composefs-backend); fi
-          for fs in "" xfs ext4 btrfs; do
+          filesystems=("" xfs ext4 btrfs)
+          # composefs does not work on XFS, so composefs images always get
+          # btrfs or ext4, whatever their own install settings pick.
+          if [ "$BACKEND" = composefs ]; then
+            extra=(--composefs-backend)
+            filesystems=(btrfs ext4)
+          fi
+          for fs in "${filesystems[@]}"; do
             rm -f /mnt/vm/disk.raw
             truncate -s 40G /mnt/vm/disk.raw
             args=()

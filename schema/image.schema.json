@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tuna-os.github.io/bootables/schema/image.schema.json",
+  "$id": "https://bootables.org/schema/image.schema.json",
   "title": "Bootables listing",
   "description": "One bootc image listed in the Bootables catalog. Lives at images/<owner>/<id>/image.yml.",
   "type": "object",

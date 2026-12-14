@@ -20,7 +20,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SITE_URL: https://tuna-os.github.io/bootables
+  SITE_URL: https://bootables.org
+  # GitHub Pages still serves the site; bootables.org proxies to it. Scripts read the
+  # last catalog from here, which Cloudflare's bot checks don't stand in front of.
+  PAGES_URL: https://tuna-os.github.io/bootables
 
 jobs:
   build:
@@ -46,7 +49,7 @@ jobs:
         run: git clone -q --depth 1 --branch vm-screenshots "https://github.com/${{ github.repository }}.git" vm-shots || mkdir -p vm-shots
 
       - name: Build
-        run: python3 scripts/bootables.py build --status status.json --previous "$SITE_URL/v1/catalog.json" --vm-shots vm-shots --out _site
+        run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --out _site
 
       - name: Sign catalog.json
         run: |

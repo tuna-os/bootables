@@ -1,6 +1,6 @@
 # Bootables
 
-Browse the catalog at **https://tuna-os.github.io/bootables/**.
+Browse the catalog at **https://bootables.org/**.
 
 A public catalog of bootc images, signed by the people who build them.
 
@@ -29,9 +29,9 @@ catalog only stores listings, so it costs nothing to run.
 
 ## Published files
 
-- `https://tuna-os.github.io/bootables/` - the website
-- `https://tuna-os.github.io/bootables/v1/catalog.json` - every listing with its latest check
-- `https://tuna-os.github.io/bootables/v1/catalog.json.sigstore.json` - cosign bundle for catalog.json, signed by `publish.yml` on `main`
+- `https://bootables.org/` - the website
+- `https://bootables.org/v1/catalog.json` - every listing with its latest check
+- `https://bootables.org/v1/catalog.json.sigstore.json` - cosign bundle for catalog.json, signed by `publish.yml` on `main`
 
 Verify the catalog with:
 

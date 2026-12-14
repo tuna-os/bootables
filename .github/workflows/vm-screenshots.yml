@@ -38,7 +38,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITE_URL: https://tuna-os.github.io/bootables
+  SITE_URL: https://bootables.org
+  # GitHub Pages still serves the site; bootables.org proxies to it. Scripts read the
+  # last catalog from here, which Cloudflare's bot checks don't stand in front of.
+  PAGES_URL: https://tuna-os.github.io/bootables
 
 jobs:
   targets:
@@ -54,7 +57,7 @@ jobs:
           # A pull request that changes this workflow boots one image per
           # desktop and backend to test it.
           SAMPLE: ${{ github.event_name == 'pull_request' && '--sample' || '' }}
-        run: python3 scripts/vmshot.py targets --catalog "$SITE_URL/v1/catalog.json" --only "$ONLY" $SAMPLE >> "$GITHUB_OUTPUT"
+        run: python3 scripts/vmshot.py targets --catalog "$PAGES_URL/v1/catalog.json" --only "$ONLY" $SAMPLE >> "$GITHUB_OUTPUT"
 
   shoot:
     needs: targets

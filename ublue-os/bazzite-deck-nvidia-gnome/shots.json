@@ -1,0 +1,16 @@
+{
+ "id": "bazzite-deck-nvidia-gnome",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia-gnome@sha256:79965466291625bb768247e0890c1dbd639241143f525fc11f6846121133733b",
+ "takenAt": "2026-12-14T02:42:51Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "2.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

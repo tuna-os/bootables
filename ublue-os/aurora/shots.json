@@ -1,0 +1,16 @@
+{
+ "id": "aurora",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/aurora@sha256:3bd7cdf44c7353619be534db03d382fe2da2bc144e06db97ae6dcdb76c8916b2",
+ "takenAt": "2026-12-14T02:30:27Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

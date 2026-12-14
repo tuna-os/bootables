@@ -1,0 +1,16 @@
+{
+ "id": "bazzite-deck",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bazzite-deck@sha256:b263130142f77d409b06e4c4f7543e56ad3d97bbb4c43de1e909551a37b47d04",
+ "takenAt": "2026-12-14T02:43:08Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "2.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

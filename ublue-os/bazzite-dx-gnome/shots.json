@@ -1,0 +1,20 @@
+{
+ "id": "bazzite-dx-gnome",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bazzite-dx-gnome@sha256:1af49ac8b25b285f0e26bba9d7ad2222016937a8fbe687f00f23bffbfc3586a3",
+ "takenAt": "2026-12-14T02:52:18Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "t2-atomic-silverblue",
+ "owner": "kansei-os",
+ "ref": "ghcr.io/kansei-os/t2-atomic-silverblue@sha256:4f5e4dcf1e5700d15347cf04c7dd5100b39ee0e19091f657654f42093dd3f899",
+ "takenAt": "2026-12-14T01:52:36Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

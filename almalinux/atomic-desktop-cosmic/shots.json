@@ -1,0 +1,16 @@
+{
+ "id": "atomic-desktop-cosmic",
+ "owner": "almalinux",
+ "ref": "quay.io/almalinuxorg/atomic-desktop-cosmic@sha256:72e1c2b7630d65fa23870619914e55c2070e1e35d9fd5a9bb3f4d2354bfef43a",
+ "takenAt": "2026-12-14T01:56:34Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

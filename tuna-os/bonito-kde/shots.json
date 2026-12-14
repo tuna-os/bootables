@@ -1,0 +1,20 @@
+{
+ "id": "bonito-kde",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/bonito@sha256:1c556a61fe89cff4e88d99a565cd8de3b5087232d9b8220964cfe004dceebceb",
+ "takenAt": "2026-12-14T02:18:17Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

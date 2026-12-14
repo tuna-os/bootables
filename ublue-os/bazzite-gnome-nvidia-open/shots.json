@@ -1,0 +1,20 @@
+{
+ "id": "bazzite-gnome-nvidia-open",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia-open@sha256:09dd5e04e17d16075dbcaeac4b87df54fd09b7ceb920748c717402512f3bf7cf",
+ "takenAt": "2026-12-14T02:54:23Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "bluefin-nvidia-open",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bluefin-nvidia-open@sha256:bf57eecabb98dcdcab79510489a9ec19d81c27ad8fad7fd15f3b05b8e34f934b",
+ "takenAt": "2026-12-14T03:07:02Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

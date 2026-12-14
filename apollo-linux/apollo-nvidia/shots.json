@@ -1,0 +1,20 @@
+{
+ "id": "apollo-nvidia",
+ "owner": "apollo-linux",
+ "ref": "ghcr.io/apollo-linux/apollo-nvidia@sha256:9f4c27b41e9fc5acbe7bacb21a959fa717e6f8681f1ca5206d0dc2415a9f34da",
+ "takenAt": "2026-12-14T01:54:58Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

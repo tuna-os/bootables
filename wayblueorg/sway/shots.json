@@ -1,0 +1,16 @@
+{
+ "id": "sway",
+ "owner": "wayblueorg",
+ "ref": "ghcr.io/wayblueorg/sway@sha256:01f53e706edce62a1f1173a385cedaa8899fd3a2cb149bd23491d316b55bf215",
+ "takenAt": "2026-12-14T03:25:27Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

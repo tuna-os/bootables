@@ -1,0 +1,20 @@
+{
+ "id": "t2-atomic-bluefin",
+ "owner": "kansei-os",
+ "ref": "ghcr.io/kansei-os/t2-atomic-bluefin@sha256:506d921b9db3d7830945b93c369c46684f1f49c12a86560f3be376270936e05c",
+ "takenAt": "2026-12-14T01:55:34Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

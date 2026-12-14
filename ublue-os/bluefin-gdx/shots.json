@@ -1,0 +1,20 @@
+{
+ "id": "bluefin-gdx",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bluefin-gdx@sha256:7530e1e0f46b23d5ce1f49a518806be5a9445dd9c86da2d5456f00c2673cf949",
+ "takenAt": "2026-12-14T03:07:09Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

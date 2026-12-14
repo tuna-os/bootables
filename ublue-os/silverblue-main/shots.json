@@ -1,0 +1,20 @@
+{
+ "id": "silverblue-main",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/silverblue-main@sha256:68f3fd744adebbb3e8daeb3b42cffbd6eecc679ae6ef6d57afc50994a5bfd064",
+ "takenAt": "2026-12-14T03:12:11Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

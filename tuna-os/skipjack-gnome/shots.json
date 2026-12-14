@@ -1,0 +1,20 @@
+{
+ "id": "skipjack-gnome",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/skipjack@sha256:37419a6acd04863416bc20fbe77ae6e76650e2003d6304f26d6cc9a52badfaa1",
+ "takenAt": "2026-12-14T02:24:36Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

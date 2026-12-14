@@ -1,0 +1,20 @@
+{
+ "id": "atomic-desktop-gnome",
+ "owner": "almalinux",
+ "ref": "quay.io/almalinuxorg/atomic-desktop-gnome@sha256:1f8bd47e8a2601e285a452af8fa4341aa643055606fcba4a01c3387b2862741b",
+ "takenAt": "2026-12-14T01:51:02Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

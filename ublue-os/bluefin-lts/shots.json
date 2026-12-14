@@ -1,0 +1,20 @@
+{
+ "id": "bluefin-lts",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bluefin@sha256:6ba3969ac75e03c306934a63708611fca0291b04f493ff1c8bef8e0a82346484",
+ "takenAt": "2026-12-14T03:06:48Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

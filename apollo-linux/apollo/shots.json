@@ -1,0 +1,20 @@
+{
+ "id": "apollo",
+ "owner": "apollo-linux",
+ "ref": "ghcr.io/apollo-linux/apollo@sha256:7de8477a141c7fa7b717796bf0f8acdbc9ba9b784603089e0ae908c5628bb80d",
+ "takenAt": "2026-12-14T01:54:52Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

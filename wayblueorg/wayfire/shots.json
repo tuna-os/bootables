@@ -1,0 +1,20 @@
+{
+ "id": "wayfire",
+ "owner": "wayblueorg",
+ "ref": "ghcr.io/wayblueorg/wayfire@sha256:44cc3ea734e99e2807ba8a09e8e2c756e521960b571e11198e9a03ad1ec4e6de",
+ "takenAt": "2026-12-14T03:28:36Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

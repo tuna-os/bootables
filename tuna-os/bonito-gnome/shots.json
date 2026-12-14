@@ -1,0 +1,20 @@
+{
+ "id": "bonito-gnome",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/bonito@sha256:bd12dc8752d8a1d55c9fb613e59508aea95fd5e7b295e3dd30f8a49f3f06b7ae",
+ "takenAt": "2026-12-14T02:13:07Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

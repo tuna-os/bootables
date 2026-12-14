@@ -1,0 +1,20 @@
+{
+ "id": "yellowfin-gnome",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/yellowfin@sha256:0ddf693672834ddcee7170d340acf1887d0f566703701f6bbaab7390df521557",
+ "takenAt": "2026-12-14T02:25:32Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "bazzite-gnome-nvidia",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia@sha256:fdd20a774bc7a7051b59524e93e1408e6623e757291ec33db683ed2e936a40d5",
+ "takenAt": "2026-12-14T03:03:30Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

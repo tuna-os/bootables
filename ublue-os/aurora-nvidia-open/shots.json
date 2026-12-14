@@ -1,0 +1,16 @@
+{
+ "id": "aurora-nvidia-open",
+ "owner": "ublue-os",
+ "ref": "ghcr.io/ublue-os/aurora-nvidia-open@sha256:6e16cf04f757bb7515afdd644b003758b6c7e42f2d0425ffb702aeca6da7c280",
+ "takenAt": "2026-12-14T02:32:48Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "marlin-gnome",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/marlin@sha256:e83e97b7c127dfbc4e73610b544fbdce3e6092f29048aa3d26d7b7469eba53f3",
+ "takenAt": "2026-12-14T02:16:03Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

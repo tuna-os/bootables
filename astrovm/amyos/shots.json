@@ -1,0 +1,20 @@
+{
+ "id": "amyos",
+ "owner": "astrovm",
+ "ref": "ghcr.io/astrovm/amyos@sha256:85cf8a1a8fbbfdf6c63b322e95dbc3669008810926faea9ccf012a4c533685df",
+ "takenAt": "2026-12-14T01:57:27Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

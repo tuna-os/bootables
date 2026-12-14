@@ -1,0 +1,12 @@
+{
+ "id": "bonito-xfce",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/bonito@sha256:fd8232356ab23c607595c3a3db3ac75d36a50a5d697fb69ea9ebe40e20681199",
+ "takenAt": "2026-12-14T02:19:24Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

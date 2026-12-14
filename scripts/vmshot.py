@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import socket
 import sys
 import time
@@ -198,7 +199,14 @@ class Camera:
     def frame(self) -> Path:
         self.n += 1
         f = self.frames / f"frame-{self.n:03d}.png"
-        self.qmp.call("screendump", filename=str(f.resolve()), format="png")
+        x = os.environ.get("VMSHOT_X11_DISPLAY")
+        if x:
+            # A 3D screen (virgl) has no surface QEMU can dump, so the frame
+            # is read from the X server that shows QEMU's window instead.
+            from PIL import ImageGrab
+            ImageGrab.grab(bbox=(0, 0, 1600, 900), xdisplay=x).save(f)
+        else:
+            self.qmp.call("screendump", filename=str(f.resolve()), format="png")
         return f
 
     def settle(self, every: int, calm_needed: int, min_seconds: float, max_seconds: float, label: str) -> Path | None:

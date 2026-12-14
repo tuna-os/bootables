@@ -112,6 +112,8 @@ jobs:
           # The digest was already checked against the image's signature, so
           # the image's own signature policy is relaxed for the copy into the
           # disk (images such as secureblue reject unsigned local copies).
+          # systemd.firstboot=off: some images (Zirconium) would otherwise stop
+          # at a text prompt for the time zone and never start their desktop.
           # Boot messages also go to the serial port, so a failed boot leaves
           # a log; the screen stays the main console.
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /mnt/vm/policy.json
@@ -138,6 +140,7 @@ jobs:
                  -v /mnt/vm/policy.json:/etc/containers/policy.json:ro \
                  "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
                  --karg console=ttyS0,115200 --karg console=tty0 \
+                 --karg systemd.firstboot=off \
                  "${extra[@]}" "${args[@]}" /output/disk.raw; then
               echo "installed${fs:+ with $fs}"
               exit 0
@@ -156,7 +159,7 @@ jobs:
           case "$DISPLAY_MODE" in
             sdl-gl)
               Xvfb :99 -screen 0 1920x1080x24 &
-              export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+              export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99
               sleep 2
               screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on) ;;
             egl-headless)

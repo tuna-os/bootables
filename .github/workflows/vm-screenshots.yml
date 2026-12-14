@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITE_URL: https://tuna-os.github.io/bootables
+  SITE_URL: https://bootables.org
 
 jobs:
   targets:

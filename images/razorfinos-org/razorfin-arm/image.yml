@@ -1,0 +1,26 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: razorfin-arm
+name: Razorfin
+variant: ARM
+summary: Razorfin for 64-bit ARM computers, with FEX-Emu to run x86 games and apps.
+image: ghcr.io/razorfinos-org/razorfin-arm
+tag: stable
+otherTags:
+- tag: latest
+  label: Latest
+- tag: testing
+  label: Testing
+source: RazorfinOS-org/Razorfin-ARM
+signature:
+  key: https://raw.githubusercontent.com/RazorfinOS-org/Razorfin-ARM/main/cosign.pub
+desktop: cosmic
+base: Fedora COSMIC Atomic 44
+backend: ostree
+architectures:
+- arm64
+homepage: https://razorfin.org
+keywords:
+- gaming
+- arm
+- fex
+maintainers: []

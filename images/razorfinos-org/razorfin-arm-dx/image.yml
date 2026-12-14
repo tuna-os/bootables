@@ -1,0 +1,26 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: razorfin-arm-dx
+name: Razorfin
+variant: ARM Developer
+summary: Razorfin ARM with developer tools added.
+image: ghcr.io/razorfinos-org/razorfin-arm-dx
+tag: stable
+otherTags:
+- tag: latest
+  label: Latest
+- tag: testing
+  label: Testing
+source: RazorfinOS-org/Razorfin-ARM
+signature:
+  key: https://raw.githubusercontent.com/RazorfinOS-org/Razorfin-ARM/main/cosign.pub
+desktop: cosmic
+base: Fedora COSMIC Atomic 44
+backend: ostree
+architectures:
+- arm64
+homepage: https://razorfin.org
+keywords:
+- gaming
+- arm
+- developer
+maintainers: []

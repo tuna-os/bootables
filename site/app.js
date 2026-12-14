@@ -1,17 +1,116 @@
 // Bootables site: plain JavaScript, no dependencies. Reads v1/catalog.json.
+// The page layout, featured carousel, screenshot gallery and top bar behaviour
+// follow FlatPark (https://github.com/flatpark/flatpark), MIT License,
+// Copyright (c) 2026 FlatPark; see THIRD-PARTY-NOTICES.txt. This file is a
+// rewrite in plain JavaScript, not a copy of FlatPark's code.
 (function () {
   "use strict";
   var REPO = "https://github.com/tuna-os/bootables";
+  var EH_DOWNLOAD = "https://github.com/tuna-os/escape-hatch/releases/latest";
 
+  // ------------------------------------------------------------ helpers
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
     Object.keys(attrs || {}).forEach(function (k) {
-      if (k === "text") n.textContent = attrs[k];
-      else if (k === "class") n.className = attrs[k];
-      else n.setAttribute(k, attrs[k]);
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") n.textContent = v;
+      else if (k === "class") n.className = v;
+      else n.setAttribute(k, v === true ? "" : v);
     });
-    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
     return n;
+  }
+
+  // Simple line icons drawn for this site (24px grid, stroked).
+  var ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    menu: '<path d="M4 8h16M4 16h16"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" fill="currentColor" stroke="none"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>',
+    "arrow-left": '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+    "arrow-up-right": '<path d="M7 17 17 7M8 7h9v9"/>',
+    "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+    "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>',
+    code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+    shield: '<path d="M12 21.5s7.5-3.6 7.5-9.5V5.2L12 2.5 4.5 5.2V12c0 5.9 7.5 9.5 7.5 9.5z"/><path d="m9 12 2 2 4-4"/>',
+    alert: '<path d="M10.3 4 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+    terminal: '<path d="m5 17 5-5-5-5M12 18h7"/>',
+    usb: '<path d="M12 3v13M9 6l3-3 3 3M7 10v2l5 3 5-3v-2"/><circle cx="12" cy="19" r="2"/><rect x="5.5" y="8" width="3" height="2" rx=".5"/><circle cx="17" cy="9" r="1.2"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    github: '<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/>'
+  };
+
+  function fillIcon(span) {
+    if (span.firstChild) return;
+    var paths = ICONS[span.getAttribute("data-icon")];
+    if (!paths) return;
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" focusable="false">' + paths + "</svg>";
+  }
+
+  function icon(name) {
+    var span = document.createElement("span");
+    span.setAttribute("data-icon", name);
+    fillIcon(span);
+    return span;
+  }
+
+  function fillIcons(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll("[data-icon]"), fillIcon);
+  }
+
+  var live;
+  function announce(text) {
+    if (!live) {
+      live = el("div", { class: "visually-hidden", role: "status", "aria-live": "polite" });
+      document.body.appendChild(live);
+    }
+    live.textContent = "";
+    setTimeout(function () { live.textContent = text; }, 30);
+  }
+
+  function copyText(text, btn) {
+    function done() {
+      var label = btn.querySelector("[data-label]");
+      var old = label ? label.textContent : null;
+      if (label) label.textContent = "Copied";
+      announce("Copied to the clipboard");
+      setTimeout(function () { if (label) label.textContent = old; }, 1800);
+    }
+    function fallback() {
+      var t = el("textarea", { readonly: true, style: "position:fixed;top:-100px;opacity:0" });
+      t.value = text;
+      document.body.appendChild(t);
+      t.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      document.body.removeChild(t);
+      if (ok) done(); else announce("Could not copy. Select the text and copy it yourself.");
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  function copyButton(text, label) {
+    var b = el("button", { type: "button", class: "copy", "aria-label": label ? "Copy " + label : "Copy" },
+      [icon("copy"), el("span", { "data-label": true, text: "Copy" })]);
+    b.addEventListener("click", function () { copyText(text, b); });
+    return b;
+  }
+
+  function cmdBlock(text, label) {
+    return el("div", { class: "cmd" }, [el("code", { text: text, tabindex: "0" }), copyButton(text, label)]);
   }
 
   function load() {
@@ -22,119 +121,314 @@
   }
 
   function title(e) { return e.variant ? e.name + " " + e.variant : e.name; }
-
-  function shot(e, cls) {
-    var s = el("div", { class: "shot" + (cls ? " " + cls : "") });
-    if (e.screenshots && e.screenshots.length) {
-      s.appendChild(el("img", { src: e.screenshots[0].url, alt: e.screenshots[0].caption, loading: "lazy" }));
-    } else {
-      s.textContent = e.desktop === "none" ? "No desktop" : "No screenshot yet";
-    }
-    return s;
-  }
-
-  function shotNote(e, s) {
-    var bits = [];
-    if (s.caption) bits.push(s.caption);
-    if (s.credit) bits.push(s.credit);
-    if (e.screenshotsFrom) bits.push("Taken on " + (e.screenshotsFromName || "a sibling image") + ", which has the same desktop");
-    return bits.join(". ");
-  }
-
-  function badges(e) {
-    var t = [el("span", { class: "tag", text: e.desktopName }), el("span", { class: "tag", text: e.base })];
-    if (e.experimental) t.push(el("span", { class: "tag warn", text: "Experimental" }));
-    if (e.stale) t.push(el("span", { class: "tag warn", text: "Not updated in 120 days" }));
-    if (e.check && !e.check.ok) t.push(el("span", { class: "tag warn", text: "Failing checks" }));
-    return el("div", { class: "tags" }, t);
-  }
-
-  function card(e) {
-    return el("a", { class: "card", href: "image.html?id=" + encodeURIComponent(e.id) }, [
-      shot(e),
-      el("div", { class: "body" }, [el("h3", { text: title(e) }), el("p", { text: e.summary }), badges(e)])
-    ]);
-  }
-
+  function page(e) { return "image.html?id=" + encodeURIComponent(e.id); }
+  function familyId(f) { return "family-" + f.id; }
   // Listings that share a family and a name are one product; its other listings are variants.
-  function productKey(e) { return e.family.id + "/" + e.name; }
+  function productKey(e) { return (e.family ? e.family.id : e.owner) + "/" + e.name; }
+  function lead(list) { return list.filter(function (e) { return !e.variant; })[0] || list[0]; }
+  function firstShot(list) {
+    for (var i = 0; i < list.length; i++) if (list[i].screenshots && list[i].screenshots.length) return list[i].screenshots[0];
+    return null;
+  }
+  function initials(name) {
+    var words = (name || "?").split(/[^A-Za-z0-9]+/).filter(Boolean);
+    if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+    var w = words[0] || "?";
+    return w[0].toUpperCase() + (w[1] || "").toLowerCase();
+  }
+  // How Escape Hatch can install a listing: "link" (a deep link opens the app on it),
+  // "custom" (the app's custom image option) or "none".
+  function ehInfo(e) {
+    var eh = e.escapeHatch || {};
+    return { eh: eh, mode: eh.link ? "link" : eh.available ? "custom" : "none", download: eh.download || EH_DOWNLOAD };
+  }
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  var GLOW = { gnome: "#4a86e8", kde: "#3daee9", niri: "#9a6ae0", cosmic: "#48b9c7", xfce: "#2ea078", gamescope: "#e0526a",
+    sway: "#e0a03c", hyprland: "#5ac8e0", tuna: "#2f7fe0" };
 
-  function lead(list) {
-    return list.filter(function (e) { return !e.variant; })[0] || list[0];
+  // A screenshot thumbnail where FlatPark shows an app icon; initials when there is none.
+  function thumb(shot, name, cls) {
+    return el("div", { class: "thumb" + (cls ? " " + cls : ""), "aria-hidden": "true" },
+      [shot ? el("img", { src: shot.url, alt: "", loading: "lazy", decoding: "async" }) : initials(name)]);
   }
 
+  function flags(e) {
+    var f = [];
+    if (e.experimental) f.push(el("span", { class: "flag warn", text: "Experimental" }));
+    if (e.stale) f.push(el("span", { class: "flag warn", text: "Not updated in 120 days" }));
+    if (e.check && !e.check.ok) f.push(el("span", { class: "flag warn", text: "Failing checks" }));
+    return f.length ? el("div", { class: "flags" }, f) : null;
+  }
+
+  function scrollToHash() {
+    var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (t) t.scrollIntoView();
+  }
+
+  // ---------------------------------------------------- page chrome
+  function chrome() {
+    fillIcons();
+    var bar = document.querySelector("[data-topbar]");
+    var root = document.documentElement;
+    var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    function isDark() { return root.classList.contains("dark") || (!root.classList.contains("light") && !!(mq && mq.matches)); }
+    // The toggle remembers a choice only when it differs from the system's.
+    Array.prototype.forEach.call(document.querySelectorAll("[data-theme-toggle]"), function (b) {
+      b.addEventListener("click", function () {
+        var dark = !isDark(), osDark = !!(mq && mq.matches);
+        root.classList.remove("dark", "light");
+        if (dark !== osDark) root.classList.add(dark ? "dark" : "light");
+        try {
+          if (dark === osDark) localStorage.removeItem("theme");
+          else localStorage.setItem("theme", dark ? "dark" : "light");
+        } catch (err) { /* storage blocked: the choice lasts for this page only */ }
+      });
+    });
+    if (!bar) return;
+    var menuBtn = bar.querySelector("[data-menu-toggle]");
+    function setMenu(open) {
+      if (open) bar.setAttribute("data-menu-open", ""); else bar.removeAttribute("data-menu-open");
+      if (menuBtn) menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (menuBtn) menuBtn.addEventListener("click", function () { setMenu(!bar.hasAttribute("data-menu-open")); });
+    var input = bar.querySelector("[data-search]");
+    var openBtn = bar.querySelector("[data-search-open]");
+    var closeBtn = bar.querySelector("[data-search-close]");
+    function mobileSearch() { return openBtn && getComputedStyle(openBtn).display !== "none"; }
+    if (openBtn) openBtn.addEventListener("click", function () { setMenu(false); bar.setAttribute("data-search-open", ""); input.focus(); });
+    if (closeBtn) closeBtn.addEventListener("click", function () { bar.removeAttribute("data-search-open"); openBtn.focus(); });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        if (bar.hasAttribute("data-menu-open")) { setMenu(false); menuBtn.focus(); }
+        if (bar.hasAttribute("data-search-open") && mobileSearch()) { bar.removeAttribute("data-search-open"); openBtn.focus(); }
+      }
+      if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        var t = ev.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        ev.preventDefault();
+        if (mobileSearch()) bar.setAttribute("data-search-open", "");
+        input.focus();
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#drawer a"), function (a) {
+      a.addEventListener("click", function () { setMenu(false); });
+    });
+  }
+
+  // Slides stacked in one grid cell with dots and arrows; used by the home
+  // page's featured area and the listing's screenshots.
+  function slider(host, slides, opts) {
+    var n = slides.length, cur = 0, dots = [];
+    function go(i) {
+      cur = (i + n) % n;
+      slides.forEach(function (s, j) {
+        s.classList.toggle("is-active", j === cur);
+        if (j === cur) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true");
+        Array.prototype.forEach.call(s.querySelectorAll("a,button"), function (f) { f.tabIndex = j === cur ? 0 : -1; });
+      });
+      dots.forEach(function (d, j) { d.setAttribute("aria-current", j === cur ? "true" : "false"); });
+      if (opts.onchange) opts.onchange(cur);
+    }
+    if (n > 1) {
+      var dotBox = el("div", { class: opts.dotClass, role: "group", "aria-label": opts.label });
+      slides.forEach(function (s, i) {
+        var d = el("button", { type: "button", "aria-label": opts.dotLabel(i) }, opts.dotClass === "dots" ? [el("span")] : []);
+        d.addEventListener("click", function () { go(i); });
+        dots.push(d);
+        dotBox.appendChild(d);
+      });
+      var prev = el("button", { type: "button", class: "arrow prev", "aria-label": "Previous" }, [icon("chevron-left")]);
+      var next = el("button", { type: "button", class: "arrow next", "aria-label": "Next" }, [icon("chevron-right")]);
+      prev.addEventListener("click", function () { go(cur - 1); });
+      next.addEventListener("click", function () { go(cur + 1); });
+      var arrows = opts.arrowHost || host;
+      arrows.appendChild(prev);
+      arrows.appendChild(next);
+      (opts.dotHost || host).appendChild(dotBox);
+      (opts.keyHost || host).addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+        var inSlide = slides.some(function (s) { return s.contains(document.activeElement); });
+        go(cur + (ev.key === "ArrowLeft" ? -1 : 1));
+        ev.preventDefault();
+        // Keep focus on the slide that is now showing.
+        var f = inSlide && slides[cur].querySelector("a,button");
+        if (f) f.focus();
+      });
+      // A horizontal swipe on a touch screen moves one slide.
+      var x0 = null;
+      host.addEventListener("touchstart", function (ev) { x0 = ev.touches[0].clientX; }, { passive: true });
+      host.addEventListener("touchend", function (ev) {
+        if (x0 === null) return;
+        var dx = ev.changedTouches[0].clientX - x0;
+        x0 = null;
+        if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1));
+      });
+    }
+    go(0);
+  }
+
+  // ------------------------------------------------------------ browse
   function productCard(list) {
     var main = lead(list);
-    var kids = [el("h3", {}, [el("a", { href: "image.html?id=" + encodeURIComponent(main.id), text: main.name })]), el("p", { text: main.summary }), badges(main)];
+    var meta = [main.desktopName, main.base].filter(Boolean).join(" · ");
+    var kids = [
+      el("h4", {}, [el("a", { href: page(main), text: main.name })]),
+      main.summary ? el("p", { class: "sum", text: main.summary }) : null,
+      meta ? el("p", { class: "meta", text: meta }) : null,
+      flags(main)
+    ];
     if (list.length > 1) {
-      kids.push(el("div", { class: "variants" }, list.map(function (e) {
-        return el("a", { class: "variant", href: "image.html?id=" + encodeURIComponent(e.id), text: e.variant || "Standard" });
+      kids.push(el("div", { class: "variants", role: "group", "aria-label": "Variants of " + main.name }, list.map(function (e) {
+        return el("a", { class: "variant", href: page(e), text: e.variant || "Standard", "aria-label": title(e) });
       })));
     }
-    return el("div", { class: "card" }, [
-      el("a", { class: "cardlink", href: "image.html?id=" + encodeURIComponent(main.id), "aria-label": title(main) }, [shot(main)]),
-      el("div", { class: "body" }, kids)
-    ]);
+    return el("div", { class: "card" }, [thumb(firstShot([main].concat(list)), main.name), el("div", { class: "body" }, kids)]);
   }
 
-  function familyId(f) { return "family-" + f.id; }
+  function groupProducts(entries) {
+    var products = {}, order = [];
+    entries.forEach(function (e) {
+      var k = productKey(e);
+      if (!products[k]) { products[k] = []; order.push(k); }
+      products[k].push(e);
+    });
+    return order.map(function (k) { return products[k]; });
+  }
+
+  function featuredArea(host, groups) {
+    // Products with screenshots; those Escape Hatch opens directly come first, one per family before repeats.
+    var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
+      var withLink = g.filter(function (e) { return ehInfo(e).mode === "link"; })[0];
+      var m = withLink || lead(g);
+      return { list: g, main: m, score: (withLink ? 4 : 0) + (ehInfo(m).mode !== "none" ? 2 : 0) + Math.min(3, (m.screenshots || []).length) };
+    }).sort(function (a, b) { return b.score - a.score; });
+    var picked = [], fams = {};
+    cands.forEach(function (c) {
+      var f = c.main.family ? c.main.family.id : c.main.owner;
+      if (!fams[f] && picked.length < 5) { fams[f] = 1; picked.push(c); }
+    });
+    cands.forEach(function (c) { if (picked.length < 5 && picked.indexOf(c) < 0) picked.push(c); });
+    host.textContent = "";
+    if (!picked.length) {
+      host.classList.add("none");
+      host.appendChild(el("p", { text: "Screenshots will show here once listings add them." }));
+      return [];
+    }
+    var slides = picked.map(function (c, i) {
+      var e = c.main, shot = firstShot([e].concat(c.list));
+      return el("div", { class: "slide", role: "group", "aria-roledescription": "slide", "aria-label": (i + 1) + " of " + picked.length,
+        style: "--glow:" + (GLOW[e.desktop] || "#4a7cf0") }, [
+        el("a", { class: "cover", href: page(e), "aria-label": title(e) }),
+        el("div", {}, [
+          el("span", { class: "eyebrow", text: e.family ? e.family.name : "Featured" }),
+          el("h2", { text: title(e) }),
+          e.summary ? el("p", { text: e.summary }) : null,
+          el("div", { class: "fmeta" }, [
+            e.desktopName ? el("span", { text: e.desktopName }) : null,
+            e.base ? el("span", { text: e.base }) : null,
+            ehInfo(e).mode !== "none" ? el("span", { class: "eh", text: "Installs with Escape Hatch" }) : null
+          ])
+        ]),
+        el("div", { class: "frame" }, [el("img", { src: shot.url, alt: "", loading: i ? "lazy" : "eager", decoding: "async" })])
+      ]);
+    });
+    host.appendChild(el("div", { class: "slides" }, slides));
+    slider(host, slides, { dotClass: "dots", label: "Choose a featured image", dotLabel: function (i) { return "Show " + title(picked[i].main); } });
+    return picked.map(function (c) { return c.list; });
+  }
 
   function browse() {
+    chrome();
     var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips"),
-        jump = document.getElementById("families");
+        jump = document.getElementById("families"), count = document.getElementById("count");
+    var form = document.querySelector("[data-search-form]");
+    var start = new URLSearchParams(location.search).get("q");
+    if (start) q.value = start;
     load().then(function (cat) {
       var entries = cat.entries.filter(function (e) { return !e.hidden; });
       var families = (cat.families || []).filter(function (f) {
-        return entries.some(function (e) { return e.family.id === f.id; });
+        return entries.some(function (e) { return e.family && e.family.id === f.id; });
       });
+      var groups = groupProducts(entries);
+
+      var used = featuredArea(document.getElementById("featured"), groups);
+      var wall = document.getElementById("ehwall");
+      groups.filter(function (g) { return firstShot(g); }).slice(0, 9).forEach(function (g) {
+        wall.appendChild(el("img", { src: firstShot(g).url, alt: "", loading: "lazy", decoding: "async" }));
+      });
+      var spots = document.getElementById("spots");
+      groups.filter(function (g) { return used.indexOf(g) < 0; })
+        .sort(function (a, b) { return (firstShot(b) ? 1 : 0) - (firstShot(a) ? 1 : 0); }).slice(0, 2).forEach(function (g) {
+          var m = lead(g);
+          spots.appendChild(el("a", { class: "spot", href: page(m) }, [
+            thumb(firstShot(g), m.name),
+            el("div", {}, [el("div", { class: "name", text: m.name }), el("div", { class: "sub", text: m.summary || m.desktopName })])
+          ]));
+        });
+      if (!spots.children.length) spots.hidden = true;
+
+      var stats = document.getElementById("stats");
+      var ehCount = entries.filter(function (e) { return ehInfo(e).mode !== "none"; }).length;
+      [[entries.length, entries.length === 1 ? "image" : "images"], [families.length, families.length === 1 ? "family" : "families"],
+        [ehCount, "install with Escape Hatch"]].forEach(function (s) {
+        stats.appendChild(el("div", { class: "stat" }, [el("div", {}, [el("b", { text: String(s[0]) }), el("span", { text: s[1] })])]));
+      });
+
       var filters = [{ label: "All", test: function () { return true; } }];
+      if (ehCount) filters.push({ label: "Escape Hatch", test: function (e) { return ehInfo(e).mode !== "none"; } });
       var desks = {};
-      entries.forEach(function (e) { desks[e.desktop] = e.desktopName; });
-      Object.keys(desks).sort().forEach(function (d) {
+      entries.forEach(function (e) { desks[e.desktop] = e.desktop === "other" ? "Other" : e.desktopName || e.desktop; });
+      Object.keys(desks).sort(function (a, b) { return desks[a].localeCompare(desks[b]); }).forEach(function (d) {
         filters.push({ label: desks[d], test: function (e) { return e.desktop === d; } });
       });
-      filters.push({ label: "arm64", test: function (e) { return e.architectures.indexOf("arm64") >= 0; } });
+      filters.push({ label: "arm64", test: function (e) { return (e.architectures || []).indexOf("arm64") >= 0; } });
       var active = 0;
+
       function render() {
         var term = q.value.trim().toLowerCase();
         var shown = entries.filter(function (e) {
           if (!filters[active].test(e)) return false;
           if (!term) return true;
-          return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner, e.family.name].concat(e.keywords || [])
+          return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner, e.family && e.family.name].concat(e.keywords || [])
             .join(" ").toLowerCase().indexOf(term) >= 0;
         });
         grid.textContent = "";
         jump.textContent = "";
-        if (!shown.length) grid.appendChild(el("p", { class: "empty", text: "No images match." }));
-        families.forEach(function (f) {
-          var mine = shown.filter(function (e) { return e.family.id === f.id; });
+        count.textContent = shown.length + (shown.length === 1 ? " image" : " images");
+        if (!shown.length) {
+          grid.appendChild(el("div", { class: "empty" }, [el("strong", { text: "No images match." }), "Try another word or filter."]));
+        }
+        var allFams = families.slice();
+        shown.forEach(function (e) {
+          if (e.family && !allFams.some(function (f) { return f.id === e.family.id; })) allFams.push(e.family);
+        });
+        allFams.forEach(function (f) {
+          var mine = shown.filter(function (e) { return e.family && e.family.id === f.id; });
           if (!mine.length) return;
-          var products = {}, order = [];
-          mine.forEach(function (e) {
-            var k = productKey(e);
-            if (!products[k]) { products[k] = []; order.push(k); }
-            products[k].push(e);
-          });
+          var prods = groupProducts(mine);
           // Products with the most variants first, then by name.
-          order.sort(function (a, b) { return products[b].length - products[a].length || (a < b ? -1 : 1); });
-          jump.appendChild(el("a", { href: "#" + familyId(f), text: f.name }));
-          var head = [el("h2", { text: f.name })];
+          prods.sort(function (a, b) { return b.length - a.length || (a[0].name < b[0].name ? -1 : 1); });
+          jump.appendChild(el("a", { class: "chiplink", href: "#" + familyId(f), text: f.name }));
+          var head = [el("h3", { text: f.name })];
           if (f.summary) head.push(el("p", { text: f.summary }));
-          if (f.homepage) head.push(el("a", { href: f.homepage, text: "Project site" }));
-          grid.appendChild(el("section", { class: "family", id: familyId(f) }, [
+          if (f.homepage) head.push(el("a", { href: f.homepage }, ["Project site", icon("arrow-up-right")]));
+          grid.appendChild(el("section", { class: "family", id: familyId(f), "aria-label": f.name }, [
             el("div", { class: "familyhead" }, head),
-            el("div", { class: "cards" }, order.map(function (k) { return productCard(products[k]); }))
+            el("div", { class: "cards" }, prods.map(productCard))
           ]));
         });
-        grid.appendChild(el("section", { class: "family" }, [el("div", { class: "cards" }, [
-          el("a", { class: "card", href: REPO + "/blob/main/CONTRIBUTING.md" }, [
-            el("div", { class: "shot", text: "+" }),
-            el("div", { class: "body" }, [el("h3", { text: "List your image" }), el("p", { text: "Open a pull request with an image.yml and a few screenshots." })])
+        grid.appendChild(el("section", { class: "family", "aria-label": "Add an image" }, [el("div", { class: "cards" }, [
+          el("div", { class: "card add" }, [
+            el("div", { class: "thumb", "aria-hidden": "true", text: "+" }),
+            el("div", { class: "body" }, [
+              el("h4", {}, [el("a", { href: REPO + "/blob/main/CONTRIBUTING.md", text: "List your image" })]),
+              el("p", { class: "sum", text: "Open a pull request with an image.yml and a few screenshots." })
+            ])
           ])
         ])]));
       }
       filters.forEach(function (f, i) {
-        var b = el("button", { class: "chip", type: "button", "aria-pressed": i === 0 ? "true" : "false", text: f.label });
+        var b = el("button", { class: "seg", type: "button", "aria-pressed": i === 0 ? "true" : "false", text: f.label });
         b.addEventListener("click", function () {
           active = i;
           Array.prototype.forEach.call(chips.children, function (c, j) { c.setAttribute("aria-pressed", j === i ? "true" : "false"); });
@@ -142,14 +436,27 @@
         });
         chips.appendChild(b);
       });
-      q.addEventListener("input", render);
+      q.addEventListener("input", function () {
+        render();
+        var u = new URL(location.href);
+        if (q.value.trim()) u.searchParams.set("q", q.value.trim()); else u.searchParams.delete("q");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      });
+      if (form) form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        document.getElementById("images").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       render();
-    }).catch(function () {
+      if (start) document.getElementById("images").scrollIntoView();
+      else scrollToHash();
+    }).catch(function (err) {
+      if (window.console) console.error(err);
       grid.textContent = "";
-      grid.appendChild(el("p", { class: "empty", text: "The catalog could not be loaded. Try again in a minute." }));
+      grid.appendChild(el("div", { class: "empty" }, [el("strong", { text: "The catalog could not be loaded." }), "Try again in a minute."]));
     });
   }
 
+  // ------------------------------------------------------------ listing
   function fmtDate(s) {
     if (!s) return "unknown";
     var d = new Date(s);
@@ -170,84 +477,280 @@
       " --certificate-identity-regexp '" + e.signature.keyless.identityRegexp + "' " + ref;
   }
 
+  // Caption, credit and, for borrowed screenshots, the sibling they were taken on.
+  function shotNote(e, s) {
+    var kids = [];
+    if (s.caption) kids.push(s.caption);
+    var small = [];
+    if (s.credit) small.push(s.credit + ".");
+    if (e.screenshotsFrom) {
+      small.push((small.length ? " " : "") + "Taken on ");
+      small.push(el("a", { href: "image.html?id=" + encodeURIComponent(e.screenshotsFrom), text: e.screenshotsFromName || "a sibling image" }));
+      small.push(", which has the same desktop.");
+    }
+    if (small.length) kids.push(el("span", { class: "credit" }, small));
+    return kids;
+  }
+
+  function fill(node, kids) {
+    node.textContent = "";
+    kids.forEach(function (k) { node.appendChild(typeof k === "string" ? document.createTextNode(k) : k); });
+  }
+
+  function gallery(e) {
+    var list = e.screenshots || [];
+    var box = el("div", { class: "gallery has-arrows" });
+    var stage = el("div", { style: "position:relative" });
+    var view = el("div", { class: "viewport" });
+    stage.appendChild(view);
+    box.appendChild(stage);
+    if (!list.length) {
+      view.appendChild(el("div", { class: "none", text: e.desktop === "none" ? "No desktop: this image is for servers or building on." : "No screenshots yet." }));
+      return box;
+    }
+    var caption = el("p", { class: "caption" });
+    var lb = lightbox(e, list);
+    var figs = list.map(function (s, i) {
+      var open = el("button", { type: "button", class: "open", "aria-label": "View screenshot " + (i + 1) + " larger" + (s.caption ? ": " + s.caption : "") },
+        [el("img", { src: s.url, alt: s.caption || "Screenshot " + (i + 1) + " of " + title(e), loading: i ? "lazy" : "eager", decoding: "async" })]);
+      open.addEventListener("click", function () { lb.open(i); });
+      return el("figure", {}, [open]);
+    });
+    figs.forEach(function (f) { view.appendChild(f); });
+    var dotHost = el("div");
+    box.appendChild(dotHost);
+    box.appendChild(caption);
+    slider(view, figs, {
+      dotClass: "shotdots", dotHost: dotHost, arrowHost: stage, keyHost: box, label: "Choose a screenshot",
+      dotLabel: function (i) { return "Screenshot " + (i + 1); },
+      onchange: function (i) { fill(caption, shotNote(e, list[i])); }
+    });
+    box.appendChild(lb.node);
+    return box;
+  }
+
+  function lightbox(e, list) {
+    var img = el("img", { alt: "" }), cap2 = el("figcaption"), counter = el("span", { class: "count" });
+    var cur = 0;
+    var close = el("button", { type: "button", class: "lbbtn close", "aria-label": "Close" }, [icon("x")]);
+    var prev = el("button", { type: "button", class: "lbbtn lbprev", "aria-label": "Previous screenshot" }, [icon("chevron-left")]);
+    var next = el("button", { type: "button", class: "lbbtn lbnext", "aria-label": "Next screenshot" }, [icon("chevron-right")]);
+    var d = el("dialog", { class: "lightbox", "aria-label": "Screenshots of " + title(e) }, [
+      el("div", { class: "lbbar" }, [counter, close]), list.length > 1 ? prev : null, list.length > 1 ? next : null,
+      el("figure", {}, [img, cap2])
+    ]);
+    function show(i) {
+      cur = (i + list.length) % list.length;
+      img.src = list[cur].url;
+      img.alt = list[cur].caption || "Screenshot " + (cur + 1) + " of " + title(e);
+      fill(cap2, shotNote(e, list[cur]));
+      counter.textContent = (cur + 1) + " / " + list.length;
+    }
+    close.addEventListener("click", function () { d.close(); });
+    prev.addEventListener("click", function () { show(cur - 1); });
+    next.addEventListener("click", function () { show(cur + 1); });
+    d.addEventListener("click", function (ev) { if (ev.target === d) d.close(); });
+    d.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowLeft") show(cur - 1);
+      if (ev.key === "ArrowRight") show(cur + 1);
+    });
+    return {
+      node: d,
+      open: function (i) {
+        if (!d.showModal) { window.open(list[i].url, "_blank"); return; }
+        show(i);
+        d.showModal();
+      }
+    };
+  }
+
+  function notices(e) {
+    var n = [];
+    function add(cls, ic, text) { n.push(el("div", { class: "notice" + (cls ? " " + cls : "") }, [icon(ic), el("p", { text: text })])); }
+    if (e.hidden) add("", "alert", e.check ? "This image is hidden from the catalog because its checks have failed for 30 days or more. It may no longer exist, or its signature may no longer match its listing."
+      : "This image is hidden from the catalog until its first nightly check passes.");
+    if (e.stale) add("", "alert", "Not updated in 120 days: the newest build of this image is more than 120 days old.");
+    if (e.experimental) add("info", "info", "Experimental: its maintainers say this image is still being worked on and may break.");
+    return n.length ? el("div", { class: "notices" }, n) : null;
+  }
+
+  // The header's install button, FlatPark-style: Escape Hatch first, with the
+  // download link always beside it because a custom-scheme link does nothing
+  // when the app is not installed.
+  function installHero(e, x) {
+    var cmd = "sudo bootc switch " + e.ref;
+    var row = el("div", { class: "actionrow" });
+    var hint;
+    if (x.mode === "link") {
+      row.appendChild(el("a", { class: "install", href: x.eh.link }, [icon("usb"), "Install with Escape Hatch"]));
+      hint = el("p", { class: "ehhint" }, ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
+        " for Windows, macOS or Linux, then press Install again."]);
+    } else if (x.mode === "custom") {
+      row.appendChild(el("a", { class: "install", href: x.download }, [icon("usb"), "Install with Escape Hatch"]));
+      hint = el("p", { class: "ehhint" }, ["Download Escape Hatch for Windows, macOS or Linux, then add this image as a custom image. ",
+        el("a", { href: "#install", text: "See how" })]);
+    } else {
+      var b = el("button", { type: "button", class: "install" }, [icon("copy"), el("span", { "data-label": true, text: "Copy install command" })]);
+      b.addEventListener("click", function () { copyText(cmd, b); });
+      row.appendChild(b);
+      hint = el("p", { class: "ehhint" }, [x.eh.reason ? "Not in Escape Hatch: " + cap(x.eh.reason) + ". " : "",
+        "Run the command on a computer that already runs a bootc system. ", el("a", { href: "#switch", text: "See the command" })]);
+    }
+    row.appendChild(el("a", { class: "textlink", href: "https://github.com/" + e.source }, [icon("code"), "Source"]));
+    if (e.homepage) row.appendChild(el("a", { class: "textlink", href: e.homepage }, [icon("arrow-up-right"), "Homepage"]));
+    var context = el("div", { class: "context" }, x.mode === "none" ? [
+      el("span", {}, [icon("laptop"), (e.architectures || []).join(", ")]),
+      el("a", { href: "#verify" }, [icon("shield"), "Check the signature"])
+    ] : [
+      el("span", {}, [icon("laptop"), "Writes a USB installer from Windows, macOS or Linux"]),
+      el("a", { href: "#switch" }, [icon("terminal"), "Already running a bootc system?"])
+    ]);
+    return [row, hint, context];
+  }
+
+  function installSection(e, x) {
+    var cmd = "sudo bootc switch " + e.ref;
+    var kids = [el("h2", { id: "install", text: "Install" })];
+    function refs() {
+      return el("div", { class: "refs" }, [
+        el("div", {}, [el("div", { class: "reflabel", text: "Image reference" }), cmdBlock(x.eh.imageRef, "image reference")]),
+        el("div", {}, [el("div", { class: "reflabel", text: "Signer" }), cmdBlock(x.eh.signedBy, "signer")])
+      ]);
+    }
+    var mark = el("span", { class: "mark" }, [icon("usb")]);
+    if (x.mode === "link") {
+      kids.push(el("div", { class: "installbox" }, [
+        el("div", { class: "ehtitle" }, [mark, "Install with Escape Hatch"]),
+        el("p", { text: "Escape Hatch writes a USB installer for " + title(e) + " from Windows, macOS or Linux, or moves this computer over to it. " +
+          "The button opens the app on this image; if nothing happens, download Escape Hatch first." }),
+        el("div", { class: "actions" }, [
+          el("a", { class: "btn", href: x.eh.link }, [icon("usb"), "Open in Escape Hatch"]),
+          el("a", { class: "btn ghost", href: x.download }, [icon("download"), "Download Escape Hatch"])
+        ]),
+        x.eh.available ? el("p", { text: "You can also add it in Escape Hatch as a custom image, with this reference and signer:" }) : null,
+        x.eh.available ? refs() : null
+      ]));
+    } else if (x.mode === "custom") {
+      kids.push(el("div", { class: "installbox" }, [
+        el("div", { class: "ehtitle" }, [mark, "Install with Escape Hatch"]),
+        el("p", { text: "Open Escape Hatch and choose a custom image. Paste this image reference, and enter " + x.eh.signedBy + " as the signer." }),
+        refs(),
+        el("div", { class: "actions" }, [el("a", { class: "btn", href: x.download }, [icon("download"), "Download Escape Hatch"])]),
+        el("p", { class: "note", text: "Escape Hatch writes a USB installer from Windows, macOS or Linux, or moves this computer over to the image." })
+      ]));
+    }
+    kids.push(el("div", { class: "sub" }, [
+      el("h3", { id: "switch", text: x.mode === "none" ? "Switch from a bootc system" : "Already running a bootc system?" }),
+      el("p", { text: "On a computer that already runs a bootc system, switch to this image, then reboot:" }),
+      cmdBlock(cmd, "switch command")
+    ]));
+    kids.push(el("div", { class: "sub" }, [
+      el("h3", { id: "verify", text: "Check the signature" }),
+      el("p", { text: "Check the signature first with cosign, using the identity or key shown here." }),
+      cmdBlock(verifyCmd(e), "cosign command")
+    ]));
+    return el("section", { "aria-labelledby": "install" }, kids);
+  }
+
+  function rail(e, related) {
+    var ok = e.check && e.check.ok;
+    var sig = el("div", { class: "sig" + (ok ? "" : " bad") }, [icon(ok ? "shield" : "alert"), el("div", {}, [
+      el("strong", { text: ok ? signerText(e) : "The latest check did not pass" }),
+      ok ? "Last checked " + fmtDate(e.check.checkedAt) + "." : ((e.check && e.check.problems && e.check.problems.join(" ")) || "Not checked yet.")
+    ])]);
+    var facts = [["Image", e.image], ["Tag", e.tag]];
+    (e.otherTags || []).forEach(function (t) { facts.push([t.label, e.image + ":" + t.tag]); });
+    facts.push(["Desktop", e.desktopName], ["Base", e.base], ["Backend", e.backend], ["Arch", (e.architectures || []).join(", ")]);
+    if (e.check && e.check.created) facts.push(["Last build", fmtDate(e.check.created)]);
+    if (e.license) facts.push(["License", e.license]);
+    facts.push(["Maintainers", e.maintainers && e.maintainers.length ? e.maintainers.map(function (m) { return "@" + m; }).join(", ") : "Listed by the catalog team"]);
+    var dl = el("dl", { class: "facts" }, facts.filter(function (f) { return f[1]; }).map(function (f) {
+      return el("div", {}, [el("dt", { text: f[0] }), el("dd", { text: f[1] })]);
+    }));
+    var links = el("div", { class: "links" }, [
+      el("a", { href: "https://github.com/" + e.source }, ["Source repository", icon("arrow-up-right")]),
+      e.homepage ? el("a", { href: e.homepage }, ["Homepage", icon("arrow-up-right")]) : null,
+      el("a", { href: REPO + "/tree/main/images/" + e.owner + "/" + e.id }, ["Edit this listing", icon("arrow-up-right")]),
+      el("a", { href: REPO + "/issues/new?template=report-image.yml&title=" + encodeURIComponent("Report: " + e.id) }, ["Report this image", icon("arrow-up-right")])
+    ]);
+    var kids = [sig, el("div", { class: "panel2" }, [el("h2", { text: "Details" }), dl, links]),
+      el("p", { class: "note", text: "Built and hosted by its maintainers. This catalog checks who signed it, not what is inside it." })];
+    if (related.length) {
+      kids.push(el("div", { class: "related" }, [
+        el("h2", { text: "More from " + e.family.name }),
+        el("div", { class: "list" }, related.map(function (g) {
+          var m = lead(g);
+          return el("a", { href: page(m) }, [thumb(firstShot(g), m.name, "small"),
+            el("div", { class: "rtext" }, [el("div", { class: "rname", text: m.name }), el("div", { class: "rsub", text: m.summary || m.desktopName })])]);
+        }))
+      ]));
+    }
+    return el("aside", { "aria-label": "Details" }, kids);
+  }
+
   function detail() {
+    chrome();
     var main = document.getElementById("detail");
     var id = new URLSearchParams(location.search).get("id");
     load().then(function (cat) {
       var e = cat.entries.filter(function (x) { return x.id === id; })[0];
       main.textContent = "";
-      main.appendChild(el("a", { href: e && e.family ? "./#" + familyId(e.family) : "./",
-        text: e && e.family ? "Back to " + e.family.name : "Back to all images" }));
-      if (!e) { main.appendChild(el("p", { class: "empty", text: "This image is not in the catalog." })); return; }
+      main.appendChild(el("a", { class: "back", href: e && e.family ? "./#" + familyId(e.family) : "./" },
+        [icon("arrow-left"), e && e.family ? "Back to " + e.family.name : "Back to all images"]));
+      if (!e) {
+        main.appendChild(el("div", { class: "empty" }, [el("strong", { text: "This image is not in the catalog." }), el("a", { href: "./", text: "Browse all images" })]));
+        return;
+      }
       document.title = title(e) + " - Bootables";
-      var siblings = cat.entries.filter(function (x) { return !x.hidden && x.family && e.family && productKey(x) === productKey(e); });
-      var icon = el("div", { class: "icon" }, [e.icon ? el("img", { src: e.icon, alt: "" }) : null]);
-      var actions = el("div", { class: "tags", style: "gap:10px" }, [
-        el("a", { class: "btn", href: "#switch", text: "How to install" }),
-        e.homepage ? el("a", { class: "btn ghost", href: e.homepage, text: "Homepage" }) : null
-      ]);
-      main.appendChild(el("div", { class: "head" }, [icon,
-        el("div", { style: "flex:1 1 400px;min-width:0" }, [el("h1", { text: title(e) }), el("p", { text: e.summary }), badges(e),
-          siblings.length > 1 ? el("div", { class: "variants" }, siblings.map(function (x) {
-            return x.id === e.id ? el("span", { class: "variant current", text: x.variant || "Standard" })
-              : el("a", { class: "variant", href: "image.html?id=" + encodeURIComponent(x.id), text: x.variant || "Standard" });
-          })) : null]),
-        actions]));
-      var shots = el("div", { class: "shots" });
-      var list = e.screenshots && e.screenshots.length ? e.screenshots : [];
-      if (!list.length) shots.appendChild(el("div", { class: "shot main", text: e.desktop === "none" ? "No desktop: this image is for servers or building on" : "No screenshots yet" }));
-      list.forEach(function (s, i) {
-        shots.appendChild(el("figure", { class: "shot" + (i === 0 ? " main" : "") }, [
-          el("img", { src: s.url, alt: s.caption, loading: "lazy" }),
-          el("figcaption", { text: shotNote(e, s) })
-        ]));
-      });
-      main.appendChild(shots);
+      var x = ehInfo(e);
+      var siblings = cat.entries.filter(function (s) { return (!s.hidden || s.id === e.id) && productKey(s) === productKey(e); });
+      var related = groupProducts(cat.entries.filter(function (s) {
+        return !s.hidden && e.family && s.family && s.family.id === e.family.id && productKey(s) !== productKey(e);
+      })).slice(0, 4);
+      var n = notices(e);
+      if (n) main.appendChild(n);
 
-      var cmd = "sudo bootc switch " + e.ref;
-      var copy = el("button", { type: "button", text: "Copy" });
-      copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(cmd).then(function () { copy.textContent = "Copied"; });
-      });
-      var about = el("section", {}, [
-        el("h2", { text: "About this image" }),
-        el("p", { class: "prose", text: e.description || e.summary }),
-        el("h2", { id: "switch", text: "Switch to it" }),
-        el("p", { text: "On a computer that already runs a bootc system:" }),
-        el("div", { class: "cmd" }, [el("code", { text: cmd }), copy]),
-        el("p", { class: "note", text: "Check the signature first with cosign, using the identity or key shown here." }),
-        el("div", { class: "cmd" }, [el("code", { text: verifyCmd(e) })]),
-        e.escapeHatch && e.escapeHatch.available
-          ? el("p", { class: "note" }, ["Not on a bootc system yet? ",
-              el("a", { href: "https://github.com/tuna-os/escape-hatch", text: "Escape Hatch" }),
-              " can write a USB installer for this image from Windows, macOS or Linux."])
-          : null
-      ]);
       var ok = e.check && e.check.ok;
-      var sig = el("div", { class: "sig" + (ok ? "" : " bad") }, [el("div", {}, [
-        el("strong", { text: ok ? signerText(e) : "The latest check did not pass" }), el("br"),
-        ok ? "Last checked " + fmtDate(e.check.checkedAt) + "." : ((e.check && e.check.problems.join(" ")) || "Not checked yet.")
-      ])]);
-      var facts = [["Image", e.image], ["Tag", e.tag]];
-      (e.otherTags || []).forEach(function (t) { facts.push([t.label, e.image + ":" + t.tag]); });
-      facts.push(["Desktop", e.desktopName], ["Base", e.base], ["Backend", e.backend], ["Arch", e.architectures.join(", ")]);
-      if (e.check && e.check.created) facts.push(["Last build", fmtDate(e.check.created)]);
-      if (e.license) facts.push(["License", e.license]);
-      facts.push(["Maintainers", e.maintainers.length ? e.maintainers.map(function (m) { return "@" + m; }).join(", ") : "Listed by the catalog team"]);
-      var dl = el("dl");
-      facts.forEach(function (f) { dl.appendChild(el("dt", { text: f[0] })); dl.appendChild(el("dd", { text: f[1] })); });
-      var links = el("div", { style: "display:flex;flex-direction:column;gap:6px;font-size:14px;border-top:1px solid var(--line);padding-top:12px" }, [
-        el("a", { href: "https://github.com/" + e.source, text: "Source repository" }),
-        e.homepage ? el("a", { href: e.homepage, text: "Homepage" }) : null,
-        el("a", { href: REPO + "/tree/main/images/" + e.owner + "/" + e.id, text: "Edit this listing" }),
-        el("a", { href: REPO + "/issues/new?template=report-image.yml&title=" + encodeURIComponent("Report: " + e.id), text: "Report this image" })
+      var by = el("div", { class: "by" }, [
+        e.family ? el("a", { href: "./#" + familyId(e.family), text: e.family.name }) : el("span", { text: e.owner }),
+        ok ? el("span", { class: "badge", title: "The nightly check found a valid signature" }, [icon("shield"), "Signature checked"])
+          : el("span", { class: "badge warn" }, [icon("alert"), e.check ? "Failing checks" : "Not checked yet"])
       ]);
-      var aside = el("aside", { class: "facts" }, [sig, dl, links,
-        el("p", { class: "note", text: "Built and hosted by its maintainers. This catalog checks who signed it, not what is inside." })]);
-      main.appendChild(el("div", { class: "cols" }, [about, aside]));
-    }).catch(function () {
+      var quiet = [];
+      if (e.experimental) quiet.push("Experimental");
+      if (e.stale) quiet.push("Not updated in 120 days");
+      if (e.hidden) quiet.push("Hidden from the catalog");
+      var stats = [["Desktop", e.desktopName], ["Base", e.base], ["Architectures", (e.architectures || []).join(", ")]];
+      if (e.check && e.check.created) stats.push(["Last build", fmtDate(e.check.created)]);
+      function tile(cls) {
+        return el("div", { class: "tile" + (cls ? " " + cls : ""), "aria-hidden": "true" }, [e.icon ? el("img", { src: e.icon, alt: "" }) : initials(e.name)]);
+      }
+      var left = el("div", { class: "left" }, [
+        el("div", { class: "titlerow" }, [tile("smallicon"), el("div", {}, [
+          el("h1", { text: title(e) }),
+          by,
+          quiet.length ? el("div", { class: "quiet" }, [quiet.join(" · ")]) : null
+        ])]),
+        siblings.length > 1 ? el("div", { class: "variants", role: "group", "aria-label": "Variants" }, siblings.map(function (s) {
+          return s.id === e.id ? el("span", { class: "variant current", "aria-current": "page", text: s.variant || "Standard" })
+            : el("a", { class: "variant", href: page(s), text: s.variant || "Standard", "aria-label": title(s) });
+        })) : null,
+        el("div", { class: "statstrip" }, stats.filter(function (s) { return s[1]; }).map(function (s) {
+          return el("div", {}, [el("div", { title: s[1] }, [el("b", { text: s[1] }), el("span", { text: s[0] })])]);
+        }))
+      ].concat(installHero(e, x)));
+      main.appendChild(el("section", { class: "hero", "aria-label": "Overview" }, [left, el("div", { class: "bigicon" }, [tile("")])]));
+
+      var about = [el("h2", { text: "About this image" }), el("p", { class: "lead", text: e.summary || title(e) })];
+      var desc = (e.description || "").trim();
+      if (desc && desc !== e.summary) about.push(el("p", { class: "prose", text: desc }));
+      var body = el("div", { class: "main" }, [gallery(e), el("section", { "aria-label": "About this image" }, about), installSection(e, x)]);
+      main.appendChild(el("div", { class: "body2" }, [body, rail(e, related)]));
+      scrollToHash();
+    }).catch(function (err) {
+      if (window.console) console.error(err);
       main.textContent = "";
-      main.appendChild(el("p", { class: "empty", text: "The catalog could not be loaded. Try again in a minute." }));
+      main.appendChild(el("div", { class: "empty" }, [el("strong", { text: "The catalog could not be loaded." }), "Try again in a minute."]));
     });
   }
 

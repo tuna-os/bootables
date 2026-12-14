@@ -1,0 +1,12 @@
+{
+ "id": "zirconium-hawaii",
+ "owner": "zirconium-dev",
+ "ref": "ghcr.io/zirconium-dev/zirconium-hawaii@sha256:9ccd99f585ffe03d434ababe86045e9ad428ca042ae3c4e0a450d8cd5b7a8ef9",
+ "takenAt": "2026-12-14T09:55:51Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  }
+ ]
+}

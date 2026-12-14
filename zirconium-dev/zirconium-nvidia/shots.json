@@ -1,0 +1,12 @@
+{
+ "id": "zirconium-nvidia",
+ "owner": "zirconium-dev",
+ "ref": "ghcr.io/zirconium-dev/zirconium-nvidia@sha256:7b02a3911e676c2f09ea7adefe5e5aa61d56ee29db00be75413e35ce7322e2c2",
+ "takenAt": "2026-12-14T09:59:36Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "zirconium",
+ "owner": "zirconium-dev",
+ "ref": "ghcr.io/zirconium-dev/zirconium@sha256:52c77f3c7d980b4383c924b03a7b90af1b8a5c32d6f778d128788b0db29d2471",
+ "takenAt": "2026-12-14T09:56:08Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  }
+ ]
+}

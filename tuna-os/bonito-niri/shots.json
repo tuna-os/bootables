@@ -2,7 +2,7 @@
  "id": "bonito-niri",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/bonito@sha256:b5f481024d6812085d04dafad332ebd7d2b47ab3560666ba47b28ca1fe618c83",
- "takenAt": "2026-12-14T09:39:58Z",
+ "takenAt": "2026-12-14T09:55:04Z",
  "shots": [
   {
    "file": "1.webp",

@@ -1,0 +1,16 @@
+// Serves the built site (_site, made by publish.yml) from Cloudflare Workers
+// static assets at bootables.org. No Worker script runs: every request is a
+// static file. Deployed by the "cloudflare" job in .github/workflows/publish.yml.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bootables",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site"
+  },
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "bootables.org", "custom_domain": true },
+    { "pattern": "www.bootables.org", "custom_domain": true }
+  ]
+}

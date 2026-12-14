@@ -56,6 +56,12 @@ jobs:
         with:
           path: _site
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: _site
+          retention-days: 7
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -65,3 +71,43 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Also serves the same site from Cloudflare Workers static assets at
+  # bootables.org (see wrangler.jsonc). Skipped until the repository has the
+  # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
+  cloudflare:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - name: Note missing secrets
+        if: env.HAS_CLOUDFLARE != 'true'
+        run: echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set, so the Cloudflare deploy was skipped."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_CLOUDFLARE == 'true'
+
+      - uses: actions/download-artifact@v8
+        if: env.HAS_CLOUDFLARE == 'true'
+        with:
+          name: site
+          path: _site
+
+      # Same open CORS that GitHub Pages sends, so other sites and apps can
+      # read catalog.json.
+      - name: Add headers
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: |
+          printf '/*\n  Access-Control-Allow-Origin: *\n' > _site/_headers
+
+      - name: Deploy
+        if: env.HAS_CLOUDFLARE == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4 deploy

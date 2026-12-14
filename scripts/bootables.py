@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -484,6 +485,43 @@ def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+ESCAPE_HATCH_HOSTS = ("ghcr.io", "quay.io")
+KEY_URL_RX = re.compile(r"^https://raw\.githubusercontent\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/(?:refs/heads/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.][A-Za-z0-9_./-]*)$")
+KEYLESS_RX = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/\.github/workflows/[^@]+@refs/heads/([A-Za-z0-9_.-]+)$")
+
+
+def escape_hatch_signer(data: dict, signer: str | None, key_cache: dict) -> dict | None:
+    """The signer as Escape Hatch's helper names it (tuna-os/escape-hatch#236): a keyless signature by
+    a workflow on one branch of a repository, or a cosign key file in a repository, pinned by its SHA-256.
+    The helper flags are in `args`. None when the signature can't be named that way."""
+    if data["image"].split("/")[0] not in ESCAPE_HATCH_HOSTS:
+        return None
+    if "keyless" in data["signature"]:
+        m = KEYLESS_RX.match(signer or "")
+        if not m:
+            return None
+        repo, branch = m.groups()
+        name = repo if branch == "main" else f"{repo}@{branch}"
+        return {"keyless": name, "args": ["--signed-by", name]}
+    m = KEY_URL_RX.match(data["signature"]["key"])
+    if not m or ".." in m.group(4).split("/"):
+        return None
+    owner, repo, branch, path = m.groups()
+    url = data["signature"]["key"]
+    if url not in key_cache:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                key_cache[url] = hashlib.sha256(r.read(16384 + 1)).hexdigest()
+        except Exception as exc:  # noqa: BLE001
+            print(f"::warning::{data['id']}: cosign key {url} could not be read: {exc}")
+            key_cache[url] = None
+    if not key_cache[url]:
+        return None
+    name = f"{owner}/{repo}@{branch}:{path}"
+    return {"key": name, "keySha256": key_cache[url], "args": ["--signed-by-key", name, "--key-sha256", key_cache[url]]}
+
+
 ESCAPE_HATCH_CATALOG = "https://iso.tunaos.org/catalog-snapshot.json"
 ESCAPE_HATCH_CATALOG_COPY = ("https://raw.githubusercontent.com/tuna-os/escape-hatch/main/"
                              "helper/internal/catalog/embedded/catalog-snapshot.json")
@@ -562,6 +600,7 @@ def cmd_build(args) -> int:
     site_root = args.previous.rsplit("/v1/", 1)[0] if args.previous and "/v1/" in args.previous else None
     shot_cache: dict = {}
     eh_targets = escape_hatch_targets()
+    key_cache: dict = {}
     for p in listing_paths():
         data = load(p)
         st = status.get(data["id"])
@@ -619,11 +658,15 @@ def cmd_build(args) -> int:
         e["hidden"] = bool(failing and days_failing >= HIDE_AFTER_DAYS) or e["check"] is None
         e["stale"] = bool(e["check"] and (e["check"].get("ageDays") or 0) > STALE_AFTER_DAYS)
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
+        eh_signer = (escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache)
+                     if data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"] else None)
         eh_ok = (data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and "amd64" in data["architectures"]
                  and signed_by is not None and not e["hidden"])
         target = eh_targets.get(f"{data['image']}:{data['tag']}") if not e["hidden"] and data.get("escapeHatch", True) else None
         e["escapeHatch"] = {"available": bool(eh_ok), "signedBy": signed_by,
-                            "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok else None,
+                            "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok or eh_signer else None,
+                            # How the next Escape Hatch helper checks this image (escape-hatch#236).
+                            "signer": eh_signer,
                             "download": ESCAPE_HATCH_DOWNLOAD,
                             # Opens Escape Hatch on this image, ready to write a USB installer.
                             "link": f"{ESCAPE_HATCH_SCHEME}://build?target={urllib.parse.quote(target, safe='')}" if target else None}

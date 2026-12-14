@@ -23,6 +23,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import subprocess
 import socket
 import sys
 import time
@@ -82,7 +84,10 @@ def cmd_credentials(args) -> int:
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
                   "readlink -f /etc/systemd/system/display-manager.service; "
                   "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
-                  "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80")
+                  "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80; "
+                  "ls -l /dev/dri; systemctl --failed --no-pager; "
+                  "journalctl -b --no-pager -o short-monotonic -p warning "
+                  "| grep -iE 'niri|egl|gbm|drm|gpu|render|mesa|xorg|wayland|composit|seat|session|plasma|xfce' | tail -60")
         creds["systemd.extra-unit.bootables-debug.service"] = (
             "[Unit]\nDescription=Bootables debug report\nAfter=display-manager.service\n"
             "[Service]\nType=oneshot\n"
@@ -185,6 +190,28 @@ def press(qmp: QMP, key: str) -> None:
     qmp.call("send-key", keys=[{"type": "qcode", "data": key}])
 
 
+def qemu_window_box(display):
+    """Where QEMU's window sits on the X screen, as a grab box.
+
+    With no window manager, SDL opens a small window in the middle of the
+    screen and grows it to the guest's size from its top-left corner, so
+    the guest's screen is not at 0,0. Ask X where the window is now.
+    """
+    env = dict(os.environ, DISPLAY=display)
+    try:
+        ids = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "QEMU"],
+                             env=env, capture_output=True, text=True, timeout=10).stdout.split()
+        if ids:
+            out = subprocess.run(["xdotool", "getwindowgeometry", "--shell", ids[-1]],
+                                 env=env, capture_output=True, text=True, timeout=10).stdout
+            g = dict(line.split("=", 1) for line in out.split() if "=" in line)
+            x, y, w, h = (int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+            return (x, y, x + w, y + h)
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+        pass
+    return (0, 0, 1600, 900)
+
+
 class Camera:
     """Takes a frame every few seconds and waits for the screen to settle."""
 
@@ -195,7 +222,14 @@ class Camera:
     def frame(self) -> Path:
         self.n += 1
         f = self.frames / f"frame-{self.n:03d}.png"
-        self.qmp.call("screendump", filename=str(f.resolve()), format="png")
+        x = os.environ.get("VMSHOT_X11_DISPLAY")
+        if x:
+            # A 3D screen (virgl) has no surface QEMU can dump, so the frame
+            # is read from the X server that shows QEMU's window instead.
+            from PIL import ImageGrab
+            ImageGrab.grab(bbox=qemu_window_box(x), xdisplay=x).save(f)
+        else:
+            self.qmp.call("screendump", filename=str(f.resolve()), format="png")
         return f
 
     def settle(self, every: int, calm_needed: int, min_seconds: float, max_seconds: float, label: str) -> Path | None:

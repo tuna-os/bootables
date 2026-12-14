@@ -35,7 +35,8 @@ USER, PASSWORD = "demo", "bootables"
 
 
 def cmd_targets(args) -> int:
-    with urllib.request.urlopen(args.catalog, timeout=30) as r:
+    req = urllib.request.Request(args.catalog, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
         cat = json.load(r)
     out = []
     for e in cat.get("entries", []):

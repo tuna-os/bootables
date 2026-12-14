@@ -361,14 +361,19 @@ def now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+USER_AGENT = "bootables-catalog (+https://github.com/tuna-os/bootables)"
+
+
 def fetch_previous(url: str | None) -> dict:
     if not url:
         return {}
     try:
-        with urllib.request.urlopen(url, timeout=20) as r:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=20) as r:
             prev = json.load(r)
         return {e["id"]: e for e in prev.get("entries", [])}
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning::the last catalog could not be read ({url}: {exc}); screenshots and history start fresh")
         return {}
 
 
@@ -407,7 +412,7 @@ SHOT_MAX_WIDTH = 1600
 
 
 def download_image(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=30) as r:
         if not r.geturl().startswith("https://"):
             raise ValueError("redirected away from https")
@@ -495,7 +500,7 @@ def escape_hatch_targets() -> dict[str, str]:
     # copy kept in Escape Hatch's repository is the fallback.
     for url in (ESCAPE_HATCH_CATALOG, ESCAPE_HATCH_CATALOG_COPY):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=30) as r:
                 data = json.load(r)
             break

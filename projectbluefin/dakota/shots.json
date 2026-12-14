@@ -1,0 +1,20 @@
+{
+ "id": "dakota",
+ "owner": "projectbluefin",
+ "ref": "ghcr.io/projectbluefin/dakota@sha256:9092cb12ef8e134bb29b7a185dd4eb4f61299f5568d75d9c26457a9860a7d8d4",
+ "takenAt": "2026-12-14T04:20:41Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

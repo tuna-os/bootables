@@ -90,6 +90,7 @@ jobs:
             # the runners have no GPU.
             sudo apt-get install -y -qq qemu-system-gui libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb
           fi
+          if [ -n "$DEBUG_REPORT" ]; then sudo apt-get install -y -qq tesseract-ocr; fi
           if [ "$DISPLAY_MODE" = egl-headless ]; then
             sudo modprobe vgem
             sudo chmod 0666 /dev/dri/renderD* || true
@@ -183,6 +184,16 @@ jobs:
             sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
           fi
           kill "$qemu" || true
+          if [ -n "$DEBUG_REPORT" ]; then
+            # What the screen said at the start and the end, read as text.
+            for f in /mnt/vm/frames/frame-005.png "$(ls /mnt/vm/frames/*.png | tail -1)"; do
+              [ -f "$f" ] || continue
+              echo "--- text on $(basename "$f") ---"
+              tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -60 || true
+            done
+            echo "--- serial log: $(wc -l < /mnt/vm/serial.log) lines ---"
+            tr -d '\r' < /mnt/vm/serial.log | grep -v '^\s*$' | tail -120 || true
+          fi
           echo "--- end of the serial console ---"
           tail -n 40 /mnt/vm/serial.log || true
 

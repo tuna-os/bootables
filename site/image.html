@@ -4,13 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bootables</title>
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.classList.add(t)}catch(e){}</script>
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""> bootables</a><nav class="main" aria-label="Main"><a href="./">Browse</a><a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a><a href="./#how">How signing works</a><a href="https://github.com/tuna-os/bootables">GitHub</a></nav></div></header>
-<main class="wrap detail" id="detail"><p class="empty">Loading...</p></main>
-<footer id="how"><div class="wrap"><p><strong>How signing works.</strong> Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p><p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p></div></footer>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" data-topbar>
+<div class="wrap bar">
+<button type="button" class="iconbtn menubtn mobile-only hide-on-search" data-menu-toggle aria-label="Menu" aria-expanded="false" aria-controls="drawer"><span data-icon="menu" class="when-closed"></span><span data-icon="x" class="when-open"></span></button>
+<div class="brandslot hide-on-search">
+<a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""><span>Bootables</span></a>
+<nav class="topnav" aria-label="Main">
+<a href="./" data-nav="browse">Browse</a>
+<a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a>
+<a href="./#how" data-nav="how">How signing works</a>
+</nav>
+</div>
+<button type="button" class="iconbtn searchbtn mobile-only hide-on-search" data-search-open aria-label="Search images"><span data-icon="search"></span></button>
+<div class="searchwrap">
+<form class="search" role="search" action="./" method="get" data-search-form>
+<span data-icon="search"></span>
+<label for="q" class="visually-hidden">Search images</label>
+<input id="q" name="q" type="search" placeholder="Search images, desktops, bases" autocomplete="off" data-search>
+<kbd aria-hidden="true">/</kbd>
+</form>
+<button type="button" class="iconbtn mobile-only" data-search-close aria-label="Close search"><span data-icon="x"></span></button>
+</div>
+<div class="top-actions">
+<a class="pill" href="https://github.com/tuna-os/escape-hatch/releases/latest" title="Get Escape Hatch"><span data-icon="download"></span><span class="pill-text">Get Escape Hatch</span></a>
+<div class="tools">
+<button type="button" class="iconbtn" data-theme-toggle aria-label="Switch between light and dark" title="Switch between light and dark"><span data-icon="moon" class="theme-moon"></span><span data-icon="sun" class="theme-sun"></span></button>
+<a class="iconbtn" href="https://github.com/tuna-os/bootables" aria-label="Bootables on GitHub" title="Bootables on GitHub"><span data-icon="github"></span></a>
+</div>
+</div>
+</div>
+<div class="drawer mobile-only" id="drawer"><div><div class="wrap">
+<nav aria-label="Menu">
+<a href="./" data-nav="browse"><span data-icon="compass"></span>Browse</a>
+<a href="https://github.com/tuna-os/escape-hatch/releases/latest"><span data-icon="download"></span>Get Escape Hatch</a>
+<a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit an image</a>
+<a href="./#how" data-nav="how"><span data-icon="shield"></span>How signing works</a>
+</nav>
+<div class="drawer-foot">
+<button type="button" class="iconbtn" data-theme-toggle aria-label="Switch between light and dark"><span data-icon="moon" class="theme-moon"></span><span data-icon="sun" class="theme-sun"></span></button>
+<a class="iconbtn" href="https://github.com/tuna-os/bootables" aria-label="Bootables on GitHub"><span data-icon="github"></span></a>
+</div>
+</div></div></div>
+</header>
+<main id="main" class="wrap detail"><div id="detail"><p class="loading">Loading...</p></div></main>
+<footer class="sitefoot">
+<div class="wrap">
+<div class="about">
+<a class="brand" href="./"><img src="logo.svg" width="24" height="24" alt=""><span>Bootables</span></a>
+<p>A public catalog of bootc images. Every image is built and hosted by its own team; the catalog checks who signed it, not what is inside it.</p>
+</div>
+<div><h2>Catalog</h2><ul>
+<li><a href="./">Browse images</a></li>
+<li><a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a></li>
+<li><a href="v1/catalog.json">catalog.json</a></li>
+</ul></div>
+<div><h2>Install</h2><ul>
+<li><a href="https://github.com/tuna-os/escape-hatch/releases/latest">Download Escape Hatch</a></li>
+<li><a href="https://github.com/tuna-os/escape-hatch">Escape Hatch source</a></li>
+<li><a href="./#how">How signing works</a></li>
+</ul></div>
+<div><h2>Project</h2><ul>
+<li><a href="https://github.com/tuna-os/bootables">GitHub</a></li>
+<li><a href="https://github.com/tuna-os/bootables/issues">Report a problem</a></li>
+</ul></div>
+</div>
+</footer>
 <script src="app.js"></script>
 <script>Bootables.detail()</script>
 </body>

@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -456,6 +457,30 @@ def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+ESCAPE_HATCH_CATALOG = "https://iso.tunaos.org/catalog-snapshot.json"
+ESCAPE_HATCH_DOWNLOAD = "https://github.com/tuna-os/escape-hatch/releases/latest"
+ESCAPE_HATCH_SCHEME = "tunaos-media-writer"
+
+
+def escape_hatch_targets() -> dict[str, str]:
+    """Escape Hatch's own catalog: image reference (repository:tag) -> the target
+    id its deep link takes. Escape Hatch's links name only its own targets, so a
+    listing gets a link only when Escape Hatch offers that exact image."""
+    try:
+        with urllib.request.urlopen(ESCAPE_HATCH_CATALOG, timeout=30) as r:
+            data = json.load(r)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning::Escape Hatch's catalog could not be read ({exc}); no install links this time")
+        return {}
+    out = {}
+    for t in data.get("targets", []):
+        key = t.get("targetKey") or ""
+        ref = (t.get("publication") or {}).get("ref")
+        if ref and key.endswith(":linux/amd64") and (t.get("availability") or {}).get("available"):
+            out.setdefault(ref, key)
+    return out
+
+
 def vm_screenshots(folder: str | None, owner: str, listing_id: str, out: Path) -> list:
     """Screenshots the VM screenshots workflow took of a listing, copied into the
     site. They come after any screenshots the project gave."""
@@ -499,6 +524,7 @@ def cmd_build(args) -> int:
     families = load_families()
     site_root = args.previous.rsplit("/v1/", 1)[0] if args.previous and "/v1/" in args.previous else None
     shot_cache: dict = {}
+    eh_targets = escape_hatch_targets()
     for p in listing_paths():
         data = load(p)
         st = status.get(data["id"])
@@ -557,8 +583,12 @@ def cmd_build(args) -> int:
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
         eh_ok = (data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and "amd64" in data["architectures"]
                  and signed_by is not None and not e["hidden"])
+        target = eh_targets.get(f"{data['image']}:{data['tag']}") if not e["hidden"] and data.get("escapeHatch", True) else None
         e["escapeHatch"] = {"available": bool(eh_ok), "signedBy": signed_by,
-                            "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok else None}
+                            "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok else None,
+                            "download": ESCAPE_HATCH_DOWNLOAD,
+                            # Opens Escape Hatch on this image, ready to write a USB installer.
+                            "link": f"{ESCAPE_HATCH_SCHEME}://build?target={urllib.parse.quote(target, safe='')}" if target else None}
         if not eh_ok:
             if not data.get("escapeHatch", True):
                 why = "its maintainers turned this off"

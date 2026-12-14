@@ -374,24 +374,59 @@
         stats.appendChild(el("div", { class: "stat" }, [el("div", {}, [el("b", { text: String(s[0]) }), el("span", { text: s[1] })])]));
       });
 
-      var filters = [{ label: "All", test: function () { return true; } }];
-      if (ehCount) filters.push({ label: "Escape Hatch", test: function (e) { return ehInfo(e).mode !== "none"; } });
-      var desks = {};
-      entries.forEach(function (e) { desks[e.desktop] = e.desktop === "other" ? "Other" : e.desktopName || e.desktop; });
-      Object.keys(desks).sort(function (a, b) { return desks[a].localeCompare(desks[b]); }).forEach(function (d) {
-        filters.push({ label: desks[d], test: function (e) { return e.desktop === d; } });
+      var HW = { nvidia: "NVIDIA graphics", handheld: "Handhelds", apple: "Apple Macs", arm: "ARM (arm64)", server: "Servers and headless" };
+      function baseFamily(e) {
+        var b = e.base || "";
+        var known = ["Fedora", "AlmaLinux", "CentOS Stream", "Arch Linux", "Debian", "Ubuntu", "openSUSE", "GNOME OS", "Freedesktop SDK"];
+        for (var i = 0; i < known.length; i++) if (b.indexOf(known[i]) === 0) return known[i];
+        return b || "Other";
+      }
+      var facets = [
+        { key: "desktop", label: "Desktop", any: "Any desktop", value: function (e) { return [e.desktop]; },
+          name: function (v) { var m = entries.filter(function (e) { return e.desktop === v; })[0];
+            return v === "other" ? "Other" : (m && m.desktopName) || v; } },
+        { key: "base", label: "Base", any: "Any base", value: function (e) { return [baseFamily(e)]; },
+          name: function (v) { return v; } },
+        { key: "hardware", label: "Hardware", any: "Any hardware", value: function (e) { return e.hardware || []; },
+          name: function (v) { return HW[v] || v; }, order: Object.keys(HW) }
+      ];
+      var params = new URLSearchParams(location.search);
+      var picked = {};
+      var ehOnly = params.get("eh") === "1";
+      facets.forEach(function (f) {
+        var vals = {};
+        entries.forEach(function (e) { f.value(e).forEach(function (v) { vals[v] = true; }); });
+        f.values = Object.keys(vals).sort(function (a, b) {
+          if (f.order) return f.order.indexOf(a) - f.order.indexOf(b);
+          return f.name(a).localeCompare(f.name(b));
+        });
+        picked[f.key] = f.values.indexOf(params.get(f.key)) >= 0 ? params.get(f.key) : "";
       });
-      filters.push({ label: "arm64", test: function (e) { return (e.architectures || []).indexOf("arm64") >= 0; } });
-      var active = 0;
+
+      // Does an entry pass every filter, leaving one facet out so its own menu can count what it would show?
+      function passes(e, skip) {
+        if (skip !== "eh" && ehOnly && ehInfo(e).mode === "none") return false;
+        return facets.every(function (f) {
+          return f.key === skip || !picked[f.key] || f.value(e).indexOf(picked[f.key]) >= 0;
+        });
+      }
+      function saveUrl() {
+        var u = new URL(location.href);
+        if (q.value.trim()) u.searchParams.set("q", q.value.trim()); else u.searchParams.delete("q");
+        facets.forEach(function (f) { if (picked[f.key]) u.searchParams.set(f.key, picked[f.key]); else u.searchParams.delete(f.key); });
+        if (ehOnly) u.searchParams.set("eh", "1"); else u.searchParams.delete("eh");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      }
+
+      function hits(e) {
+        var term = q.value.trim().toLowerCase();
+        if (!term) return true;
+        return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner, e.family && e.family.name].concat(e.keywords || [])
+          .join(" ").toLowerCase().indexOf(term) >= 0;
+      }
 
       function render() {
-        var term = q.value.trim().toLowerCase();
-        var shown = entries.filter(function (e) {
-          if (!filters[active].test(e)) return false;
-          if (!term) return true;
-          return [e.name, e.variant, e.summary, e.desktopName, e.base, e.owner, e.family && e.family.name].concat(e.keywords || [])
-            .join(" ").toLowerCase().indexOf(term) >= 0;
-        });
+        var shown = entries.filter(function (e) { return passes(e) && hits(e); });
         grid.textContent = "";
         jump.textContent = "";
         count.textContent = shown.length + (shown.length === 1 ? " image" : " images");
@@ -427,27 +462,54 @@
           ])
         ])]));
       }
-      filters.forEach(function (f, i) {
-        var b = el("button", { class: "seg", type: "button", "aria-pressed": i === 0 ? "true" : "false", text: f.label });
-        b.addEventListener("click", function () {
-          active = i;
-          Array.prototype.forEach.call(chips.children, function (c, j) { c.setAttribute("aria-pressed", j === i ? "true" : "false"); });
-          render();
+      var selects = {};
+      facets.forEach(function (f) {
+        var sel = el("select", { class: "facet", id: "f-" + f.key, "aria-label": f.label });
+        sel.addEventListener("change", function () { picked[f.key] = sel.value; update(); });
+        selects[f.key] = sel;
+        chips.appendChild(el("label", { class: "facetwrap" }, [el("span", { class: "facetlabel", text: f.label }), sel]));
+      });
+      var ehBtn = null;
+      if (ehCount) {
+        ehBtn = el("button", { class: "seg toggle", type: "button", "aria-pressed": ehOnly ? "true" : "false" }, [icon("download"), "Escape Hatch"]);
+        ehBtn.addEventListener("click", function () { ehOnly = !ehOnly; update(); });
+        chips.appendChild(ehBtn);
+      }
+      var clear = el("button", { class: "clearbtn", type: "button", text: "Clear filters" });
+      clear.addEventListener("click", function () {
+        facets.forEach(function (f) { picked[f.key] = ""; });
+        ehOnly = false;
+        q.value = "";
+        update();
+      });
+      chips.appendChild(clear);
+      function menus() {
+        facets.forEach(function (f) {
+          var sel = selects[f.key];
+          sel.textContent = "";
+          var pool = entries.filter(function (e) { return passes(e, f.key) && hits(e); });
+          sel.appendChild(el("option", { value: "", text: f.any + " (" + pool.length + ")" }));
+          f.values.forEach(function (v) {
+            var n = pool.filter(function (e) { return f.value(e).indexOf(v) >= 0; }).length;
+            var o = el("option", { value: v, text: f.name(v) + " (" + n + ")" });
+            if (!n && picked[f.key] !== v) o.disabled = true;
+            sel.appendChild(o);
+          });
+          sel.value = picked[f.key];
+          sel.classList.toggle("on", !!picked[f.key]);
         });
-        chips.appendChild(b);
-      });
-      q.addEventListener("input", function () {
-        render();
-        var u = new URL(location.href);
-        if (q.value.trim()) u.searchParams.set("q", q.value.trim()); else u.searchParams.delete("q");
-        history.replaceState(null, "", u.pathname + u.search + u.hash);
-      });
+        if (ehBtn) ehBtn.setAttribute("aria-pressed", ehOnly ? "true" : "false");
+        clear.hidden = !(ehOnly || q.value.trim() || facets.some(function (f) { return picked[f.key]; }));
+      }
+      function update() { menus(); render(); saveUrl(); }
+      q.addEventListener("input", update);
       if (form) form.addEventListener("submit", function (ev) {
         ev.preventDefault();
         document.getElementById("images").scrollIntoView({ behavior: "smooth", block: "start" });
       });
+      menus();
       render();
-      if (start) document.getElementById("images").scrollIntoView();
+      if (start || facets.some(function (f) { return picked[f.key]; }) || ehOnly) document.getElementById("images").scrollIntoView();
       else scrollToHash();
     }).catch(function (err) {
       if (window.console) console.error(err);

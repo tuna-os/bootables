@@ -458,6 +458,8 @@ def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
 
 
 ESCAPE_HATCH_CATALOG = "https://iso.tunaos.org/catalog-snapshot.json"
+ESCAPE_HATCH_CATALOG_COPY = ("https://raw.githubusercontent.com/tuna-os/escape-hatch/main/"
+                             "helper/internal/catalog/embedded/catalog-snapshot.json")
 ESCAPE_HATCH_DOWNLOAD = "https://github.com/tuna-os/escape-hatch/releases/latest"
 ESCAPE_HATCH_SCHEME = "tunaos-media-writer"
 
@@ -466,11 +468,19 @@ def escape_hatch_targets() -> dict[str, str]:
     """Escape Hatch's own catalog: image reference (repository:tag) -> the target
     id its deep link takes. Escape Hatch's links name only its own targets, so a
     listing gets a link only when Escape Hatch offers that exact image."""
-    try:
-        with urllib.request.urlopen(ESCAPE_HATCH_CATALOG, timeout=30) as r:
-            data = json.load(r)
-    except Exception as exc:  # noqa: BLE001
-        print(f"::warning::Escape Hatch's catalog could not be read ({exc}); no install links this time")
+    data, problems = None, []
+    # iso.tunaos.org turns away clients with no user agent, so send one. The
+    # copy kept in Escape Hatch's repository is the fallback.
+    for url in (ESCAPE_HATCH_CATALOG, ESCAPE_HATCH_CATALOG_COPY):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = json.load(r)
+            break
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{url}: {exc}")
+    if data is None:
+        print(f"::warning::Escape Hatch's catalog could not be read ({'; '.join(problems)}); no install links this time")
         return {}
     out = {}
     for t in data.get("targets", []):

@@ -1,0 +1,26 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: razorfin-dx-nvidia-open
+name: Razorfin
+variant: Developer NVIDIA Open
+summary: Razorfin with developer tools and the open NVIDIA driver.
+image: ghcr.io/razorfinos-org/razorfin-dx-nvidia-open
+tag: stable
+otherTags:
+- tag: latest
+  label: Latest
+- tag: testing
+  label: Testing
+source: RazorfinOS-org/Razorfin
+signature:
+  key: https://raw.githubusercontent.com/RazorfinOS-org/Razorfin/main/cosign.pub
+desktop: cosmic
+base: Fedora (Bazzite)
+backend: ostree
+architectures:
+- amd64
+homepage: https://razorfin.org
+keywords:
+- gaming
+- developer
+- nvidia
+maintainers: []

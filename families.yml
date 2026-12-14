@@ -67,3 +67,8 @@
   summary: Fedora Atomic for Intel Macs with the T2 chip.
   homepage: https://github.com/kansei-os/t2-atomic
   owners: [kansei-os]
+- id: razorfin
+  name: Razorfin
+  summary: Bazzite with the COSMIC desktop, plus an ARM port.
+  homepage: https://razorfin.org
+  owners: [razorfinos-org]

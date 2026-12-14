@@ -48,7 +48,7 @@ jobs:
   shoot:
     needs: targets
     if: needs.targets.outputs.count != '0'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

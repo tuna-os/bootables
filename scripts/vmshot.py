@@ -256,7 +256,7 @@ def cmd_capture(args) -> int:
             # Some login screens are a form with separate boxes and nothing
             # focused (several SDDM themes). If the screen hasn't moved on,
             # fill the boxes with Tab between them.
-            for start in (["tab"], ["tab", "tab"], []):
+            for start in ([], ["tab"], ["tab", "tab"]):
                 if signed_in is None or difference(small(first), small(signed_in)) >= 2.0:
                     break
                 print("still at the login screen, trying the boxes one by one")

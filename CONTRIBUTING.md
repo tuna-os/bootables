@@ -40,6 +40,7 @@ desktop: gnome
 base: Fedora 44
 backend: ostree               # or composefs
 architectures: [amd64]
+hardware: [nvidia]            # optional: nvidia, handheld, apple, arm, server
 homepage: https://example.org
 maintainers: [your-github-handle]
 screenshots:
@@ -48,6 +49,12 @@ screenshots:
 ```
 
 The full format is in [schema/image.schema.json](schema/image.schema.json).
+
+Visitors can filter the catalog by desktop, base image and hardware. Leave
+`hardware` out and the catalog works it out from your variant, keywords,
+desktop and architectures (NVIDIA in the variant, `handheld` or a Game Mode
+desktop, `mac` or `t2` keywords, arm64 builds, or no desktop for servers). Set
+it when that guess is wrong; `hardware: []` means general PCs only.
 Add up to 5 screenshots (PNG, JPEG or WebP, 500 KB each) in `screenshots/`, and
 an optional `README.md` with a longer description.
 

@@ -378,6 +378,28 @@ DESKTOP_NAMES = {"gnome": "GNOME", "kde": "KDE Plasma", "xfce": "XFCE", "cosmic"
                  "other": "Other", "none": "No desktop"}
 
 
+HARDWARE = ("nvidia", "handheld", "apple", "arm", "server")
+
+
+def hardware_for(data: dict) -> list[str]:
+    """Hardware the image is made for: the listing's own hardware list, or a guess from its other fields."""
+    if "hardware" in data:
+        return list(data["hardware"])
+    words = " ".join([data["id"], data.get("variant", ""), data.get("name", "")] + data.get("keywords", [])).lower()
+    found = set()
+    if re.search(r"\b(nvidia|cuda)\b", words) or "nvidia" in data["id"]:
+        found.add("nvidia")
+    if re.search(r"\b(handheld|deck|ally|legion go)\b", words) or data["desktop"] == "gamescope":
+        found.add("handheld")
+    if re.search(r"\b(mac|macbook|t2|asahi|apple)\b", words):
+        found.add("apple")
+    if "arm64" in data.get("architectures", []):
+        found.add("arm")
+    if data["desktop"] == "none" or re.search(r"\b(server|coreos|homelab)\b", words):
+        found.add("server")
+    return [h for h in HARDWARE if h in found]
+
+
 # ---------------------------------------------------------------- linked screenshots
 
 SHOT_MAX_BYTES = 8 * 1024 * 1024
@@ -546,6 +568,7 @@ def cmd_build(args) -> int:
         e["family"] = family_for(e["owner"], families)
         e["desktopName"] = data.get("desktopName") or DESKTOP_NAMES.get(data["desktop"], data["desktop"])
         e["ref"] = f"{data['image']}:{data['tag']}"
+        e["hardware"] = hardware_for(data)
         e["claimed"] = bool(data.get("maintainers"))
         readme = p.parent / "README.md"
         e["description"] = data.get("description") or (readme.read_text()[:4000] if readme.is_file() else "")

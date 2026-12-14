@@ -1,0 +1,16 @@
+{
+ "id": "razorfin-dx",
+ "owner": "razorfinos-org",
+ "ref": "ghcr.io/razorfinos-org/razorfin-dx@sha256:040875e1a04105ac46aa5d147632b1e15ea99d34ab7f514d6e7c745b388f24c2",
+ "takenAt": "2026-12-14T23:53:40Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

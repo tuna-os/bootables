@@ -24,6 +24,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import subprocess
 import socket
 import sys
 import time
@@ -189,6 +190,28 @@ def press(qmp: QMP, key: str) -> None:
     qmp.call("send-key", keys=[{"type": "qcode", "data": key}])
 
 
+def qemu_window_box(display):
+    """Where QEMU's window sits on the X screen, as a grab box.
+
+    With no window manager, SDL opens a small window in the middle of the
+    screen and grows it to the guest's size from its top-left corner, so
+    the guest's screen is not at 0,0. Ask X where the window is now.
+    """
+    env = dict(os.environ, DISPLAY=display)
+    try:
+        ids = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "QEMU"],
+                             env=env, capture_output=True, text=True, timeout=10).stdout.split()
+        if ids:
+            out = subprocess.run(["xdotool", "getwindowgeometry", "--shell", ids[-1]],
+                                 env=env, capture_output=True, text=True, timeout=10).stdout
+            g = dict(line.split("=", 1) for line in out.split() if "=" in line)
+            x, y, w, h = (int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+            return (x, y, x + w, y + h)
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+        pass
+    return (0, 0, 1600, 900)
+
+
 class Camera:
     """Takes a frame every few seconds and waits for the screen to settle."""
 
@@ -204,7 +227,7 @@ class Camera:
             # A 3D screen (virgl) has no surface QEMU can dump, so the frame
             # is read from the X server that shows QEMU's window instead.
             from PIL import ImageGrab
-            ImageGrab.grab(bbox=(0, 0, 1600, 900), xdisplay=x).save(f)
+            ImageGrab.grab(bbox=qemu_window_box(x), xdisplay=x).save(f)
         else:
             self.qmp.call("screendump", filename=str(f.resolve()), format="png")
         return f

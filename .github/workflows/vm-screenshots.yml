@@ -88,7 +88,7 @@ jobs:
           if [ "$DISPLAY_MODE" != plain ]; then
             # 3D for the guest comes from virgl on Mesa's software renderer:
             # the runners have no GPU.
-            sudo apt-get install -y -qq qemu-system-gui libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb
+            sudo apt-get install -y -qq qemu-system-gui libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb xdotool
           fi
           if [ -n "$DEBUG_REPORT" ]; then sudo apt-get install -y -qq tesseract-ocr; fi
           if [ "$DISPLAY_MODE" = egl-headless ]; then
@@ -158,7 +158,7 @@ jobs:
           creds=$(python3 scripts/vmshot.py credentials --out /mnt/vm/creds ${DEBUG_REPORT:+--debug})
           case "$DISPLAY_MODE" in
             sdl-gl)
-              Xvfb :99 -screen 0 1920x1080x24 &
+              Xvfb :99 -screen 0 2560x1440x24 &
               export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99
               sleep 2
               screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on) ;;

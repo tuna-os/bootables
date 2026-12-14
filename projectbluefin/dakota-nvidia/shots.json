@@ -1,0 +1,20 @@
+{
+ "id": "dakota-nvidia",
+ "owner": "projectbluefin",
+ "ref": "ghcr.io/projectbluefin/dakota-nvidia@sha256:3ff5b8228163265ce25ff254721b486fdeb016aa16483d248bc78c160d558371",
+ "takenAt": "2026-12-14T05:01:56Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

@@ -176,6 +176,11 @@ def type_text(qmp: QMP, text: str) -> None:
         time.sleep(0.15)
 
 
+def chord(qmp: QMP, *keys: str) -> None:
+    qmp.call("send-key", keys=[{"type": "qcode", "data": k} for k in keys])
+    time.sleep(0.15)
+
+
 def press(qmp: QMP, key: str) -> None:
     qmp.call("send-key", keys=[{"type": "qcode", "data": key}])
 
@@ -248,7 +253,29 @@ def cmd_capture(args) -> int:
             time.sleep(6)
             type_text(qmp, PASSWORD + "\n")
             signed_in = cam.settle(10, 3, 45, 240, "signed in")
-            consider(signed_in, "Signed in")
+            # Some login screens are a form with separate boxes and nothing
+            # focused (several SDDM themes). If the screen hasn't moved on,
+            # fill the boxes with Tab between them.
+            for start in (["tab"], ["tab", "tab"], []):
+                if signed_in is None or difference(small(first), small(signed_in)) >= 2.0:
+                    break
+                print("still at the login screen, trying the boxes one by one")
+                press(qmp, "esc")
+                time.sleep(1)
+                for key in start:
+                    press(qmp, key)
+                    time.sleep(0.5)
+                chord(qmp, "ctrl", "a")
+                type_text(qmp, USER)
+                press(qmp, "tab")
+                time.sleep(0.5)
+                chord(qmp, "ctrl", "a")
+                type_text(qmp, PASSWORD + "\n")
+                signed_in = cam.settle(10, 3, 45, 240, "signed in")
+            # Close a welcome or tour window if one opened.
+            press(qmp, "esc")
+            time.sleep(3)
+            consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
             press(qmp, "meta_l")
             time.sleep(3)
             consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")

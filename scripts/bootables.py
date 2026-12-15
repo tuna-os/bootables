@@ -792,10 +792,9 @@ def cmd_build(args) -> int:
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
         enabled = data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"]
         eh_signer = escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache) if enabled else None
-        # The helper reads keyless signatures in the Sigstore bundle format
-        # only, until tuna-os/escape-hatch#254 ships in a release.
-        classic_keyless = "keyless" in data["signature"] and (e["check"] or {}).get("signatureFormat") == "classic"
-        eh_ok = bool(enabled and "amd64" in data["architectures"] and eh_signer and not classic_keyless)
+        # The helper reads keyless signatures in both the Sigstore bundle and
+        # the classic .sig format since Escape Hatch 0.13.1 (escape-hatch#254).
+        eh_ok = bool(enabled and "amd64" in data["architectures"] and eh_signer)
         ref = f"{data['image']}:{data['tag']}"
         target = eh_targets.get(ref) if enabled else None
         if target:
@@ -832,9 +831,6 @@ def cmd_build(args) -> int:
                 why = "no amd64 build"
             elif data["image"].split("/")[0] not in ESCAPE_HATCH_HOSTS:
                 why = "Escape Hatch reads images from ghcr.io and quay.io only"
-            elif classic_keyless:
-                why = ("Escape Hatch checks keyless signatures in the Sigstore bundle format only, and this image has "
-                       "the older .sig format (tuna-os/escape-hatch#254)")
             else:
                 why = "Escape Hatch can't name the signer of this image"
             e["escapeHatch"]["reason"] = why

@@ -51,27 +51,31 @@ it, verify the bundle above, and check each image's signature yourself before yo
 use it.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
-has an `escapeHatch` block; when `available` is true, Escape Hatch can build an
-installer with:
+has an `escapeHatch` block:
+
+| Field | What it is |
+| --- | --- |
+| `available` | Escape Hatch's helper can check this image: it passed its check, it has an amd64 build, it is on ghcr.io or quay.io, and its signer can be named below. |
+| `imageRef` | The image pinned to the digest the catalog checked. |
+| `signer` | The signer as the helper names it ([escape-hatch#236](https://github.com/tuna-os/escape-hatch/issues/236)): `{"keyless": "OWNER/REPO[@BRANCH]"}` or `{"key": "OWNER/REPO@BRANCH:PATH", "keySha256": "HEX"}`, with the helper flags in `args`. |
+| `link` | Opens Escape Hatch ready to write a USB installer: `tunaos-media-writer://build?target=ID` for an image Escape Hatch builds itself, else `tunaos-media-writer://build?bootables=OWNER%2FID`. |
+| `migrateLink` | Opens Escape Hatch on "Move this computer" with the image marked, so it installs with no USB stick: `tunaos-media-writer://migrate?image=ID`. Only for an image in Escape Hatch's own migrate catalog. |
+| `migratePlatforms` | Where that move is offered: `linux`, `windows`. |
+| `reason` | Why `available` is false. |
+
+A link names a listing or an entry, never an image or a digest. Escape Hatch reads
+this catalog itself, verifies the bundle above, and checks the image's signature
+before it builds or installs anything. A move installs the entry's own tag, so the
+computer keeps getting updates. The website shows these links as its install
+buttons, with a download of Escape Hatch for the visitor's system.
+
+The helper reads keyless signatures in the Sigstore bundle format. A keyless image
+signed only in the older `.sig` format is listed but not `available`.
+
+With the helper, every `available` listing can be built with:
 
 ```sh
-tunaos-media-helper build --image "<escapeHatch.imageRef>" --signed-by "<escapeHatch.signedBy>"
-```
-
-`imageRef` is pinned to the digest the catalog checked. The helper checks the
-signature again before it builds. Today the helper accepts only keyless
-signatures made by a workflow in the source repository on `main`, so listings
-signed with a key pair, or by a reusable workflow in another repository, are full
-listings in the catalog but are not offered in Escape Hatch yet.
-
-`escapeHatch.signer` names the signer the way the next helper does
-([escape-hatch#236](https://github.com/tuna-os/escape-hatch/issues/236)): a keyless
-signer as `OWNER/REPO` or `OWNER/REPO@BRANCH`, or a cosign key as
-`OWNER/REPO@BRANCH:PATH` with its `keySha256`, taken from the key file when the
-listing last passed its check. `signer.args` holds the helper flags, so with that
-helper every listing on ghcr.io or quay.io that passed its check can be built with:
-
-```sh
+tunaos-media-helper build --bootables OWNER/ID
 tunaos-media-helper build --image "<escapeHatch.imageRef>" <escapeHatch.signer.args...>
 ```
 

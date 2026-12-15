@@ -15,6 +15,7 @@ Listings live at images/<owner>/<id>/image.yml.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -218,7 +219,8 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
             if "key" in sig:
                 return True, sig["key"], "verified with key"
             m = SUBJECT_RX.search(p.stdout + p.stderr)
-            return True, m.group(0) if m else None, "verified" + (" (older .sig format)" if extra else "")
+            signer = m.group(0) if m else keyless_signer(ref, sig["keyless"]["identityRegexp"])
+            return True, signer, "verified" + (" (older .sig format)" if extra else "")
         lines = (p.stderr or p.stdout).strip().splitlines()
         details.append((lines[-1] if lines else "cosign failed")[:300])
     detail = " / ".join(dict.fromkeys(details))
@@ -234,6 +236,67 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
     if found:
         detail += f" | actually signed by {found}"
     return False, None, detail
+
+
+def cert_subjects(der: bytes) -> list[str]:
+    """The URI subject alternative names of a DER certificate."""
+    p = subprocess.run(["openssl", "x509", "-inform", "DER", "-noout", "-ext", "subjectAltName"],
+                       input=der, capture_output=True, timeout=60)
+    return re.findall(r"URI:([^\s,]+)", p.stdout.decode(errors="replace")) if p.returncode == 0 else []
+
+
+def bundle_certs(line: str) -> list[bytes]:
+    """The signing certificates in one line of `cosign download signature`:
+    a Sigstore bundle (new format) or a classic signature with a PEM `Cert`."""
+    try:
+        d = json.loads(line)
+    except ValueError:
+        return []
+    vm = d.get("verificationMaterial") or {}
+    raws = [(vm.get("certificate") or {}).get("rawBytes")]
+    raws += [c.get("rawBytes") for c in ((vm.get("x509CertificateChain") or {}).get("certificates") or [])[:1]]
+    out = []
+    for raw in raws:
+        if isinstance(raw, str):
+            try:
+                out.append(base64.b64decode(raw))
+            except ValueError:
+                pass
+    pem = d.get("Cert")
+    if isinstance(pem, str):
+        try:
+            text = pem if "BEGIN CERTIFICATE" in pem else base64.b64decode(pem).decode()
+            body = "".join(l for l in text.splitlines() if l and "CERTIFICATE" not in l)
+            out.append(base64.b64decode(body))
+        except ValueError:
+            pass
+    return out
+
+
+def keyless_signer(ref: str, identity_regexp: str) -> str | None:
+    """The workflow that signed ref, when cosign's output does not name it.
+
+    cosign v3 verifies the new bundle format but prints only the signed
+    payload, which carries no subject. Read the certificates of the
+    signatures, keep the subjects the listing allows, and return the first
+    one that `cosign verify` accepts as the exact identity (main first)."""
+    p = run(["cosign", "download", "signature", ref])
+    if p.returncode != 0:
+        return None
+    allowed = re.compile(identity_regexp)
+    found = []
+    for line in p.stdout.splitlines():
+        for der in bundle_certs(line):
+            for s in cert_subjects(der):
+                if SUBJECT_RX.fullmatch(s) and allowed.search(s) and s not in found:
+                    found.append(s)
+    found.sort(key=lambda s: not s.endswith("@refs/heads/main"))
+    for subject in found:
+        for extra in BUNDLE_FORMATS:
+            if run(["cosign", "verify", "--certificate-oidc-issuer", ISSUER, "--certificate-identity", subject,
+                    *extra, ref]).returncode == 0:
+                return subject
+    return None
 
 
 def check_listing(path: Path) -> dict:
@@ -556,6 +619,51 @@ def escape_hatch_targets() -> dict[str, str]:
     return out
 
 
+ESCAPE_HATCH_MIGRATE_CATALOG = "https://raw.githubusercontent.com/tuna-os/escape-hatch/main/catalog/catalog.json"
+# The migrate catalog's platform blocks that "Move this computer" reads, and
+# what the site calls them.
+ESCAPE_HATCH_MOVE_PLATFORMS = (("linux", "linux"), ("windows-x86_64", "windows"))
+
+
+def escape_hatch_moves() -> dict[str, dict]:
+    """Escape Hatch's migrate catalog: image reference (repository:tag) -> the
+    entry id a migrate link takes and the platforms that offer it. A migrate
+    link names an entry; the app installs the entry's own reference, so the
+    moved computer follows that tag for updates."""
+    try:
+        req = urllib.request.Request(ESCAPE_HATCH_MIGRATE_CATALOG, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.load(r)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning::Escape Hatch's migrate catalog could not be read ({exc}); no move links this time")
+        return {}
+    return moves_from_catalog(data)
+
+
+def moves_from_catalog(data: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for entry in data.get("entries", []) if isinstance(data, dict) else []:
+        eid = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(eid, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", eid):
+            continue
+        for block, name in ESCAPE_HATCH_MOVE_PLATFORMS:
+            ref = ((entry.get("platforms") or {}).get(block) or {}).get("imageRef")
+            if not isinstance(ref, str) or "@" in ref:
+                continue
+            move = out.setdefault(ref, {"id": eid, "platforms": []})
+            if move["id"] == eid and name not in move["platforms"]:
+                move["platforms"].append(name)
+    return out
+
+
+def signature_format(data: dict, st: dict) -> str:
+    """"key", or for a keyless listing the format cosign verified: "bundle"
+    (Sigstore bundle, an OCI referrer) or "classic" (the sha256-<hex>.sig tag)."""
+    if "key" in data["signature"]:
+        return "key"
+    return "classic" if "older .sig format" in ((st.get("signature") or {}).get("detail") or "") else "bundle"
+
+
 def vm_screenshots(folder: str | None, owner: str, listing_id: str, out: Path) -> list:
     """Screenshots the VM screenshots workflow took of a listing, copied into the
     site. They come after any screenshots the project gave."""
@@ -600,6 +708,7 @@ def cmd_build(args) -> int:
     site_root = args.previous.rsplit("/v1/", 1)[0] if args.previous and "/v1/" in args.previous else None
     shot_cache: dict = {}
     eh_targets = escape_hatch_targets()
+    eh_moves = escape_hatch_moves()
     key_cache: dict = {}
     for p in listing_paths():
         data = load(p)
@@ -642,7 +751,8 @@ def cmd_build(args) -> int:
         if st:
             e["check"] = {"ok": st["ok"], "checkedAt": st["checkedAt"], "problems": st["problems"], "warnings": st["warnings"],
                           "digest": st.get("digest"), "created": st.get("created"), "ageDays": st.get("ageDays"),
-                          "signer": (st.get("signature") or {}).get("signer"), "architecturesFound": st.get("architectures")}
+                          "signer": (st.get("signature") or {}).get("signer"), "architecturesFound": st.get("architectures"),
+                          "signatureFormat": signature_format(data, st)}
             if st["ok"]:
                 e["check"]["failingSince"] = None
             else:
@@ -658,27 +768,51 @@ def cmd_build(args) -> int:
         e["hidden"] = bool(failing and days_failing >= HIDE_AFTER_DAYS) or e["check"] is None
         e["stale"] = bool(e["check"] and (e["check"].get("ageDays") or 0) > STALE_AFTER_DAYS)
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
-        eh_signer = (escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache)
-                     if data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"] else None)
-        eh_ok = (data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and "amd64" in data["architectures"]
-                 and signed_by is not None and not e["hidden"])
-        target = eh_targets.get(f"{data['image']}:{data['tag']}") if not e["hidden"] and data.get("escapeHatch", True) else None
-        e["escapeHatch"] = {"available": bool(eh_ok), "signedBy": signed_by,
+        enabled = data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"]
+        eh_signer = escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache) if enabled else None
+        # The helper reads keyless signatures in the Sigstore bundle format only.
+        classic_keyless = "keyless" in data["signature"] and (e["check"] or {}).get("signatureFormat") == "classic"
+        eh_ok = bool(enabled and "amd64" in data["architectures"] and eh_signer and not classic_keyless)
+        ref = f"{data['image']}:{data['tag']}"
+        target = eh_targets.get(ref) if enabled else None
+        if target:
+            # A TunaOS image: Escape Hatch's own qualified installer for it.
+            link = f"{ESCAPE_HATCH_SCHEME}://build?target={urllib.parse.quote(target, safe='')}"
+        elif eh_ok:
+            # Any other listing the helper can check: the app reads this
+            # catalog, checks its signature and the image's, then builds.
+            link = f"{ESCAPE_HATCH_SCHEME}://build?bootables={urllib.parse.quote(e['owner'] + '/' + data['id'], safe='')}"
+        else:
+            link = None
+        move = eh_moves.get(ref) if enabled else None
+        e["escapeHatch"] = {"available": eh_ok, "signedBy": signed_by,
                             "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok or eh_signer else None,
-                            # How the next Escape Hatch helper checks this image (escape-hatch#236).
+                            # How the helper checks this image (escape-hatch#236).
                             "signer": eh_signer,
                             "download": ESCAPE_HATCH_DOWNLOAD,
                             # Opens Escape Hatch on this image, ready to write a USB installer.
-                            "link": f"{ESCAPE_HATCH_SCHEME}://build?target={urllib.parse.quote(target, safe='')}" if target else None}
+                            "link": link,
+                            # Opens Escape Hatch on "Move this computer" with this image
+                            # marked: no USB stick. Only for images Escape Hatch's own
+                            # migrate catalog offers, on the platforms it offers them.
+                            "migrateLink": (f"{ESCAPE_HATCH_SCHEME}://migrate?image={urllib.parse.quote(move['id'], safe='')}"
+                                            if move else None),
+                            "migratePlatforms": move["platforms"] if move else []}
         if not eh_ok:
             if not data.get("escapeHatch", True):
                 why = "its maintainers turned this off"
             elif not e["check"] or not e["check"]["ok"]:
                 why = "the latest check did not pass"
+            elif e["hidden"]:
+                why = "the listing is hidden"
             elif "amd64" not in data["architectures"]:
                 why = "no amd64 build"
+            elif data["image"].split("/")[0] not in ESCAPE_HATCH_HOSTS:
+                why = "Escape Hatch reads images from ghcr.io and quay.io only"
+            elif classic_keyless:
+                why = "Escape Hatch checks keyless signatures in the Sigstore bundle format only, and this image has the older .sig format"
             else:
-                why = "Escape Hatch can only check keyless signatures made on the source repository's main branch today"
+                why = "Escape Hatch can't name the signer of this image"
             e["escapeHatch"]["reason"] = why
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the

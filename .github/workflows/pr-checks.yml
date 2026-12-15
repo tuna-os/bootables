@@ -32,6 +32,9 @@ jobs:
       - name: Validate every listing
         run: python3 scripts/bootables.py validate
 
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
       - name: Find changed listings
         id: changed
         env:

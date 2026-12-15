@@ -1,8 +1,10 @@
 """Unit tests for the Escape Hatch fields of the catalog (no network)."""
 import base64
 import json
+import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -38,6 +40,45 @@ class SignatureFormat(unittest.TestCase):
         self.assertEqual(bootables.signature_format(keyless, {"signature": {"detail": "verified"}}), "bundle")
         self.assertEqual(bootables.signature_format(keyless, {"signature": {"detail": "verified (older .sig format)"}}),
                          "classic")
+
+
+def cosign_output(kind: str) -> str:
+    return json.dumps([{"critical": {"identity": {"docker-reference": "ghcr.io/o/r@sha256:" + "a" * 64},
+                                     "image": {"docker-manifest-digest": "sha256:" + "a" * 64}, "type": kind},
+                        "optional": {}}])
+
+
+class KeylessFormat(unittest.TestCase):
+    """The format is the one that holds an image signature, not any referrer cosign verified."""
+
+    SIG = {"keyless": {"identityRegexp": "^https://github\\.com/o/r/"}}
+    SUBJECT = "https://github.com/o/r/.github/workflows/build.yml@refs/heads/main"
+
+    def verify(self, outputs):
+        calls = []
+
+        def fake_run(cmd, timeout=300):
+            calls.append(cmd)
+            out = outputs.get("classic" if "--new-bundle-format=false" in cmd else "bundle")
+            if out is None:
+                return subprocess.CompletedProcess(cmd, 1, "", "Error: no matching signatures exist")
+            return subprocess.CompletedProcess(cmd, 0, out, self.SUBJECT)
+
+        with mock.patch.object(bootables, "run", fake_run):
+            return bootables.cosign_verify("ghcr.io/o/r@sha256:" + "a" * 64, self.SIG)
+
+    def test_a_bundle_signature(self):
+        ok, _, detail = self.verify({"bundle": cosign_output("https://sigstore.dev/cosign/sign/v1")})
+        self.assertTrue(ok)
+        self.assertEqual(detail, "verified")
+
+    def test_an_attestation_is_not_a_signature(self):
+        out = cosign_output("https://slsa.dev/provenance/v1")
+        ok, _, detail = self.verify({"bundle": out, "classic": cosign_output("cosign container image signature")})
+        self.assertTrue(ok)
+        self.assertEqual(detail, "verified (older .sig format)")
+        ok, _, _ = self.verify({"bundle": out})
+        self.assertFalse(ok)
 
 
 class BundleCerts(unittest.TestCase):

@@ -215,6 +215,12 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
     details = []
     for extra in BUNDLE_FORMATS:
         p = run([*base, *extra, ref])
+        if p.returncode == 0 and "keyless" in sig and not extra and not signs_image(p.stdout):
+            # Only another kind of referrer verified, such as a provenance
+            # attestation: that is not a signature of the image. Try the
+            # older .sig format next.
+            details.append("no image signature in the Sigstore bundle format")
+            continue
         if p.returncode == 0:
             if "key" in sig:
                 return True, sig["key"], "verified with key"
@@ -236,6 +242,22 @@ def cosign_verify(ref: str, sig: dict) -> tuple[bool, str | None, str]:
     if found:
         detail += f" | actually signed by {found}"
     return False, None, detail
+
+
+# The payload types of an image signature: the cosign 3 signature predicate
+# (Sigstore bundle) and the simple signing type (older .sig format). Any
+# other type is an attestation about the image, not a signature of it.
+IMAGE_SIGNATURE_TYPES = ("https://sigstore.dev/cosign/sign/v1", "cosign container image signature")
+
+
+def signs_image(stdout: str) -> bool:
+    """Whether `cosign verify` printed at least one image signature."""
+    try:
+        payloads = json.loads(stdout)
+    except ValueError:
+        return False
+    return isinstance(payloads, list) and any(
+        isinstance(x, dict) and ((x.get("critical") or {}).get("type") in IMAGE_SIGNATURE_TYPES) for x in payloads)
 
 
 def cert_subjects(der: bytes) -> list[str]:
@@ -770,7 +792,8 @@ def cmd_build(args) -> int:
         signed_by = escape_hatch_signed_by(data, (e["check"] or {}).get("signer"))
         enabled = data.get("escapeHatch", True) and e["check"] and e["check"]["ok"] and not e["hidden"]
         eh_signer = escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache) if enabled else None
-        # The helper reads keyless signatures in the Sigstore bundle format only.
+        # The helper reads keyless signatures in the Sigstore bundle format
+        # only, until tuna-os/escape-hatch#254 ships in a release.
         classic_keyless = "keyless" in data["signature"] and (e["check"] or {}).get("signatureFormat") == "classic"
         eh_ok = bool(enabled and "amd64" in data["architectures"] and eh_signer and not classic_keyless)
         ref = f"{data['image']}:{data['tag']}"
@@ -810,7 +833,8 @@ def cmd_build(args) -> int:
             elif data["image"].split("/")[0] not in ESCAPE_HATCH_HOSTS:
                 why = "Escape Hatch reads images from ghcr.io and quay.io only"
             elif classic_keyless:
-                why = "Escape Hatch checks keyless signatures in the Sigstore bundle format only, and this image has the older .sig format"
+                why = ("Escape Hatch checks keyless signatures in the Sigstore bundle format only, and this image has "
+                       "the older .sig format (tuna-os/escape-hatch#254)")
             else:
                 why = "Escape Hatch can't name the signer of this image"
             e["escapeHatch"]["reason"] = why

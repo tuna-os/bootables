@@ -82,7 +82,7 @@ jobs:
     needs: checks
     if: needs.checks.outputs.boot-count != '0'
     # Not ubuntu-26.04; see vm-screenshots.yml.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

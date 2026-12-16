@@ -5,8 +5,11 @@ Commands:
   validate                 Check every listing against the schema and the catalog rules (no network).
   check   LISTING...       Pull-free checks against the registry: tag exists, bootc label, architectures,
                            signature. Writes JSON results (--out).
-  policy  --author LOGIN   Decide whether a PR may merge without a catalog maintainer (updates by a listed
-                           maintainer only). Reads the changed files from --changed.
+  policy  --author LOGIN   Decide whether a PR may merge without a catalog maintainer: updates by a listed
+                           maintainer, or listings by someone who provably speaks for the source repository,
+                           that pass the boot test and the "not misleading" rules. Reads the changed files
+                           from --changed.
+  report  --jobs FILE      Write the pull request comment with the boot test and the merge decision.
   build   --status FILE    Build the static site and catalog.json into --out.
   issue   --body FILE      Turn a submission issue form into image.yml (and print its path).
 
@@ -24,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -126,22 +130,7 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
     if folder_owner.lower() != src_owner.lower():
         errs.append(f"{rel(path)}: listing is under images/{folder_owner}/ but its source repository belongs to {src_owner}")
 
-    sig = data["signature"]
-    if "transparencyLog" in sig and "key" not in sig:
-        errs.append(f"{rel(path)}: signature.transparencyLog only applies to key signatures")
-    if "keyless" in sig:
-        rx = sig["keyless"]["identityRegexp"]
-        want = "^https://github\\.com/" + regex_literal(src_owner) + "/"
-        if not rx.lower().startswith(want.lower()):
-            errs.append(f"{rel(path)}: signature.keyless.identityRegexp must start with {want} so only {src_owner}'s workflows can sign it")
-        try:
-            re.compile(rx)
-        except re.error as e:
-            errs.append(f"{rel(path)}: signature.keyless.identityRegexp is not a valid regular expression: {e}")
-    else:
-        key_owner = sig["key"].split("/")[3]
-        if key_owner.lower() != src_owner.lower():
-            errs.append(f"{rel(path)}: signature.key must be a file in a {src_owner} repository")
+    errs.extend(f"{rel(path)}: {e}" for e in signature_problems(data))
 
     for shot in data.get("screenshots", []):
         if "url" in shot:
@@ -151,6 +140,8 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
             errs.append(f"{rel(path)}: screenshot {shot['file']} is missing")
         elif f.stat().st_size > MAX_SCREENSHOT:
             errs.append(f"{rel(path)}: screenshot {shot['file']} is over 500 KB")
+        else:
+            errs.extend(f"{rel(path)}: {e}" for e in screenshot_problems(shot["file"], f.read_bytes()))
     if "icon" in data and not (path.parent / data["icon"]).is_file():
         errs.append(f"{rel(path)}: icon {data['icon']} is missing")
 
@@ -165,6 +156,67 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
             if f.name not in listed:
                 errs.append(f"{rel(path)}: screenshots/{f.name} is not listed in image.yml")
     return errs
+
+
+def signature_problems(data: dict) -> list[str]:
+    """The signing identity or key must belong to the source repository's owner."""
+    errs = []
+    src_owner = data["source"].split("/")[0]
+    sig = data["signature"]
+    if "transparencyLog" in sig and "key" not in sig:
+        errs.append("signature.transparencyLog only applies to key signatures")
+    if "keyless" in sig:
+        rx = sig["keyless"]["identityRegexp"]
+        want = "^https://github\\.com/" + regex_literal(src_owner) + "/"
+        if not rx.lower().startswith(want.lower()):
+            errs.append(f"signature.keyless.identityRegexp must start with {want} so only {src_owner}'s workflows can sign it")
+        try:
+            re.compile(rx)
+        except re.error as e:
+            errs.append(f"signature.keyless.identityRegexp is not a valid regular expression: {e}")
+    else:
+        key_owner = sig["key"].split("/")[3]
+        if key_owner.lower() != src_owner.lower():
+            errs.append(f"signature.key must be a file in a {src_owner} repository")
+    return errs
+
+
+SHOT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
+SHOT_MIN_SIDE, SHOT_MAX_SIDE = 320, 7680
+
+
+def screenshot_size(body: bytes) -> tuple[str | None, int, int]:
+    """Format, width and height from an image's header (no pixels are decoded)."""
+    import io
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(body)) as im:
+            return im.format, im.width, im.height
+    except Exception:  # noqa: BLE001
+        return None, 0, 0
+
+
+def screenshot_problems(name: str, body: bytes) -> list[str]:
+    """A screenshot file must be a PNG, JPEG or WebP picture that matches its
+    extension, of a sensible size, and must decode."""
+    import io
+    from PIL import Image
+    want = SHOT_FORMATS.get(Path(name).suffix.lower())
+    if not want:
+        return [f"screenshot {name} must be a .png, .jpg or .webp file"]
+    fmt, w, h = screenshot_size(body)
+    if fmt is None:
+        return [f"screenshot {name} is not a picture that can be read"]
+    if fmt != want:
+        return [f"screenshot {name} is a {fmt} file, not {want} as its name says"]
+    if min(w, h) < SHOT_MIN_SIDE or max(w, h) > SHOT_MAX_SIDE:
+        return [f"screenshot {name} is {w}x{h}; each side must be {SHOT_MIN_SIDE} to {SHOT_MAX_SIDE} pixels"]
+    try:
+        with Image.open(io.BytesIO(body)) as im:
+            im.verify()
+    except Exception as exc:  # noqa: BLE001
+        return [f"screenshot {name} is damaged: {exc}"]
+    return []
 
 
 def cmd_validate(args) -> int:
@@ -412,32 +464,556 @@ def cmd_check(args) -> int:
 
 
 # ---------------------------------------------------------------- policy
+#
+# Decides whether a pull request may merge without a catalog maintainer. It runs
+# in "Auto-merge maintainer updates" (workflow_run), with a token that can write,
+# so it never runs code from the pull request: it reads the listings of the
+# pull request's head commit through the API, as YAML data, and only public
+# GitHub data about the people involved.
+
+GITHUB_API = "https://api.github.com"
+LOGIN_RX = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
+OWNER_RX = re.compile(r"[A-Za-z0-9-]{1,39}")
+ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
+SHOT_FILE_RX = re.compile(r"screenshots/[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}")
+CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+MAINTAINERS_PATHS = ("MAINTAINERS", "MAINTAINERS.md", ".github/MAINTAINERS", ".github/MAINTAINERS.md")
+BOOTABLES_FILE = ".github/bootables.yml"
+
+
+class GitHub:
+    """A small read-only client for the GitHub REST API. Every call works
+    without a token on public data; a token only raises the rate limit."""
+
+    def __init__(self, token: str | None = None, api: str = GITHUB_API):
+        self.token, self.api = token, api
+
+    def get(self, path: str, raw: bool = False) -> tuple[int, object]:
+        headers = {"User-Agent": USER_AGENT, "X-GitHub-Api-Version": "2022-11-28",
+                   "Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.api + path, headers=headers), timeout=30) as r:
+                status, body = r.status, r.read(4 * 1024 * 1024)
+        except urllib.error.HTTPError as e:
+            return e.code, None
+        except Exception:  # noqa: BLE001
+            return 0, None
+        if raw:
+            return status, body
+        try:
+            return status, json.loads(body) if body else None
+        except ValueError:
+            return status, None
+
+
+def q(part: str) -> str:
+    return urllib.parse.quote(part, safe="")
+
+
+def mentions(text: str, login: str) -> bool:
+    """Whether a CODEOWNERS or MAINTAINERS file names @login or github.com/login."""
+    lines = [l.split("#", 1)[0] if not l.lstrip().startswith("#") else "" for l in text.splitlines()]
+    body = "\n".join(lines)
+    pat = r"(?<![\w-])(?:@|github\.com/)" + re.escape(login) + r"(?![\w-])"
+    return bool(re.search(pat, body, re.IGNORECASE))
+
+
+def authority(author: str, source: str, gh: GitHub) -> tuple[str | None, str, str | None]:
+    """Public evidence that author can speak for the source repository.
+
+    Returns (evidence, "", owner type) or (None, why not, owner type), where
+    the owner type is "User", "Organization" or None if unknown. Each signal needs push access to
+    the repository or ownership of it to fake: owning a user repository, public
+    membership of the owning organization, or being named in the repository's
+    CODEOWNERS, MAINTAINERS or .github/bootables.yml on its default branch."""
+    if not LOGIN_RX.fullmatch(author):
+        return None, f"{author} is not a GitHub user who can be checked", None
+    owner, _, name = source.partition("/")
+    st, repo = gh.get(f"/repos/{q(owner)}/{q(name)}")
+    if st != 200 or not isinstance(repo, dict):
+        return None, f"the source repository {source} could not be read; it must exist and be public", None
+    if repo.get("private"):
+        return None, f"the source repository {source} is private", None
+    full = repo.get("full_name") or ""
+    if full.lower() != source.lower():
+        return None, f"the source repository {source} has moved to {full}; update source in image.yml", None
+    real = (repo.get("owner") or {}).get("login") or owner
+    kind = (repo.get("owner") or {}).get("type")
+    if kind == "User" and real.lower() == author.lower():
+        return f"{author} owns {source}", "", kind
+    if kind == "Organization":
+        st, _ = gh.get(f"/orgs/{q(real)}/public_members/{q(author)}")
+        if st == 204:
+            return f"{author} is a public member of the {real} organization", "", kind
+    for path in CODEOWNERS_PATHS + MAINTAINERS_PATHS:
+        st, body = gh.get(f"/repos/{q(owner)}/{q(name)}/contents/{path}", raw=True)
+        if st == 200 and isinstance(body, bytes) and mentions(body.decode(errors="replace"), author):
+            return f"{author} is named in {source}'s {path}", "", kind
+    st, body = gh.get(f"/repos/{q(owner)}/{q(name)}/contents/{BOOTABLES_FILE}", raw=True)
+    if st == 200 and isinstance(body, bytes):
+        try:
+            names = (yaml.safe_load(body) or {}).get("maintainers") or []
+        except Exception:  # noqa: BLE001
+            names = []
+        if isinstance(names, list) and author.lower() in [str(n).lower().lstrip("@") for n in names]:
+            return f"{author} is named in {source}'s {BOOTABLES_FILE}", "", kind
+    whose = f"the {real} organization" if kind == "Organization" else f"the user {real}"
+    return None, f"{author} could not be shown to speak for {source}, which belongs to {whose}", kind
+
+
+def authority_advice(author: str, source: str, kind: str | None) -> str | None:
+    """How the author can qualify, or None when nothing they can do on GitHub would help."""
+    owner = source.split("/")[0]
+    if kind is None:
+        return None
+    first = (f"  - make your membership of the `{owner}` organization public "
+             f"(https://github.com/orgs/{owner}/people, then set your membership to Public), or\n"
+             if kind == "Organization" else
+             f"  - open the pull request from the `{owner}` account, which owns the repository, or\n")
+    return (f"To have `{source}` listed without waiting for a maintainer, `{author}` can show they speak for it "
+            f"in any one of these ways, then re-run the checks:\n" + first +
+            f"  - add `@{author}` to the repository's `CODEOWNERS` on its default branch, or\n"
+            f"  - add `{BOOTABLES_FILE}` with `maintainers: [{author}]` on its default branch.")
+
+
+def submission_author(head_ref: str, head_repo: str, repo: str, gh: GitHub | None) -> tuple[str | None, str]:
+    """For a pull request the submission workflow made from an issue, the person
+    who opened the issue is the submitter. Only people who can push to this
+    repository can make a submission/issue-N branch in it."""
+    m = re.fullmatch(r"submission/issue-(\d+)", head_ref or "")
+    if not m or not repo or (head_repo or "").lower() != repo.lower():
+        return None, ""
+    if gh is None:
+        return None, f"the submission issue #{m.group(1)} could not be read"
+    st, issue = gh.get(f"/repos/{repo}/issues/{m.group(1)}")
+    if st != 200 or not isinstance(issue, dict) or issue.get("pull_request"):
+        return None, f"the submission issue #{m.group(1)} could not be read"
+    labels = [(l or {}).get("name") for l in issue.get("labels") or []]
+    login = (issue.get("user") or {}).get("login") or ""
+    if "submission" not in labels or not LOGIN_RX.fullmatch(login):
+        return None, f"issue #{m.group(1)} is not a submission"
+    return login, f"submitted by {login} in issue #{m.group(1)}"
+
+
+# ---- not misleading
+
+CONFUSABLES = str.maketrans({"0": "o", "1": "l", "i": "l", "!": "l", "|": "l", "3": "e", "4": "a", "@": "a",
+                             "5": "s", "$": "s", "7": "t", "8": "b"})
+SIMILAR = 0.85
+BANNED_WORDS = ("official", "officially", "verified", "certified", "endorsed", "approved", "recommended",
+                "bootables", "cracked", "crack", "keygen", "warez", "pirated", "nsfw", "porn", "casino",
+                "airdrop", "giveaway", "free download", "#1", "best")
+MAX_NAME = 30
+
+
+def shown(text: str) -> str:
+    """Text from a listing, safe to show in a comment."""
+    return re.sub(r"[^\w .,:;()'/+&-]", "", str(text))[:80]
+
+
+def norm(text: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", t.translate(CONFUSABLES))
+
+
+def protected_names(owner: str, listings: list[tuple[str, dict]], families: list[dict]) -> list[tuple[str, str, str]]:
+    """(normalised name, name as shown, whose) for every name another owner has
+    in the catalog: listing names and ids, family names and ids, owner logins."""
+    out = []
+    mine = owner.lower()
+    for o, data in listings:
+        if o.lower() == mine:
+            continue
+        for n in (data.get("name"), data.get("id"), o):
+            if n:
+                out.append((norm(n), str(n), o))
+    for f in families:
+        owners = [str(x).lower() for x in f.get("owners") or []]
+        if mine in owners:
+            continue
+        whose = f"the {f.get('name')} family"
+        for n in [f.get("name"), f.get("id")] + list(f.get("owners") or []):
+            if n:
+                out.append((norm(n), str(n), whose))
+    return out
+
+
+# Words anyone may use in a name: desktops and common parts of image names.
+GENERIC_NAMES = ("linux", "atomic", "bootc", "desktop", "server", "nvidia", "main", "base", "minimal", "hardened")
+
+
+def generic(term: str) -> bool:
+    words = list(DESKTOP_NAMES) + list(DESKTOP_NAMES.values()) + list(GENERIC_NAMES)
+    return term in {norm(w) for w in words}
+
+
+def impersonation_flags(data: dict, owner: str, protected: list[tuple[str, str, str]]) -> list[str]:
+    import difflib
+    cands = {c for c in (norm(data.get("name", "")), norm(data.get("id", ""))) if c}
+    flags, seen = [], set()
+    for t, disp, whose in protected:
+        if len(t) < 4 or whose in seen or generic(t):
+            continue
+        for c in cands:
+            if c == t or t in c or difflib.SequenceMatcher(None, c, t).ratio() >= SIMILAR:
+                seen.add(whose)
+                flags.append(f"the name '{shown(data.get('name'))}' ({data.get('id')}) looks like '{shown(disp)}', "
+                             f"which belongs to {shown(whose)}")
+                break
+    return flags
+
+
+def text_flags(data: dict) -> list[str]:
+    flags = []
+    name = str(data.get("name", ""))
+    if len(name) > MAX_NAME:
+        flags.append(f"the name is {len(name)} characters long; names over {MAX_NAME} are checked by hand")
+    if any(ord(ch) > 127 for ch in name + str(data.get("variant", ""))):
+        flags.append("the name or variant has letters outside plain ASCII, which can imitate other names")
+    for field in ("name", "variant", "summary", "description"):
+        text = str(data.get(field, ""))
+        if not text:
+            continue
+        low = text.lower()
+        for w in BANNED_WORDS:
+            if re.search(r"(?<![\w#])" + re.escape(w) + r"(?!\w)", low):
+                flags.append(f"the {field} says '{w}', which needs a person to check it is true")
+        if field != "description" and re.search(r"https?://|www\.", low):
+            flags.append(f"the {field} has a web address in it")
+        letters = [ch for ch in text if ch.isalpha()]
+        if field in ("name", "summary") and len(letters) > 10 and all(ch.isupper() for ch in letters):
+            flags.append(f"the {field} is all in capitals")
+        if field != "description" and re.search(r"[!?]{2,}", text):
+            flags.append(f"the {field} has repeated punctuation")
+    return flags
+
+
+def screenshot_flags(data: dict, owner: str, read_file) -> list[str]:
+    """Screenshots that need a person to look at them: odd sizes, or linked from
+    somewhere other than the project's own GitHub or homepage."""
+    flags = []
+    home = urllib.parse.urlparse(str(data.get("homepage", ""))).hostname or ""
+    for s in data.get("screenshots", []) or []:
+        if "file" in s:
+            name = str(s["file"])
+            if not SHOT_FILE_RX.fullmatch(name) or ".." in name:
+                flags.append(f"screenshot {shown(name)} has an unusual file name")
+                continue
+            body = read_file(name)
+            if body is None:
+                flags.append(f"screenshot {shown(name)} could not be read")
+                continue
+            fmt, w, h = screenshot_size(body)
+            if fmt is None:
+                flags.append(f"screenshot {shown(name)} is not a picture")
+            elif w < 1024 or not 1.25 <= w / max(h, 1) <= 3.6:
+                flags.append(f"screenshot {shown(name)} is {w}x{h}, which does not look like a whole screen")
+        elif "url" in s:
+            u = urllib.parse.urlparse(str(s["url"]))
+            host, path = (u.hostname or "").lower(), u.path.lower()
+            own = (host in ("raw.githubusercontent.com", "github.com") and path.startswith(f"/{owner.lower()}/")) \
+                or (home and (host == home or host.endswith("." + home)))
+            if not own:
+                flags.append(f"screenshot {shown(s['url'])} is not on {owner}'s GitHub or the listing's homepage")
+    return flags
+
+
+# ---- the decision
+
+def changed_listings(changed: list[str]) -> tuple[set[tuple[str, str]], list[str]]:
+    listings, reasons = set(), []
+    for f in changed:
+        parts = Path(f).parts
+        if (len(parts) >= 4 and parts[0] == "images" and OWNER_RX.fullmatch(parts[1]) and ID_RX.fullmatch(parts[2])
+                and ".." not in parts):
+            listings.add((parts[1], parts[2]))
+        else:
+            reasons.append(f"changes {shown(f)}, which is outside a listing")
+    return listings, reasons
+
+
+def boot_job_name(owner: str, id_: str) -> str:
+    """The name PR checks gives the boot test of a listing."""
+    return f"boot {owner}/{id_}"
+
+
+def decide(author: str, changed: list[str], base_root: Path, read_head, read_head_file, gh: GitHub | None,
+           jobs: dict[str, str], families: list[dict]) -> dict:
+    """Whether a pull request merges by itself.
+
+    read_head(owner, id) returns (listing or None when removed, problem or None);
+    read_head_file(owner, id, path) returns the bytes of a file in the listing at
+    the pull request's head, or None."""
+    listings, reasons = changed_listings(changed)
+    advice: list[str] = []
+    notes: list[str] = []
+    base_listings = [(p.parent.parent.name, load(p)) for p in sorted((base_root / "images").glob("*/*/image.yml"))]
+    for owner, id_ in sorted(listings):
+        where = f"{owner}/{id_}"
+        base_path = base_root / "images" / owner / id_ / "image.yml"
+        base = load(base_path) if base_path.is_file() else None
+        head, problem = read_head(owner, id_)
+        if problem:
+            reasons.append(f"{where}: {problem}")
+            continue
+        if head is None and base is None:
+            reasons.append(f"{where}: no image.yml before or after this change")
+            continue
+        if head is not None:
+            try:
+                bad = [] if str(head.get("id")) == id_ else [f"id must be {id_}"]
+                if str(head["source"]).split("/")[0].lower() != owner.lower():
+                    bad.append(f"source must be a repository of {owner}")
+                bad += signature_problems(head)
+            except (KeyError, TypeError, AttributeError, IndexError):
+                bad = ["image.yml is missing required fields"]
+            if bad:
+                reasons += [f"{where}: {b}" for b in bad]
+                continue
+        maintainers = [str(m).lower() for m in ((base or {}).get("maintainers") or [])]
+        is_maint = base is not None and author.lower() in maintainers
+        kind = "new listing" if base is None else "removal" if head is None else "update"
+        if is_maint:
+            notes.append(f"{where}: {kind} by its maintainer {author}")
+        else:
+            for src in sorted({str(d["source"]) for d in (base, head) if d}):
+                evidence, why, owner_type = (authority(author, src, gh) if gh else
+                                             (None, f"{author}'s link to {src} was not checked", None))
+                if evidence:
+                    notes.append(f"{where}: {kind}; {evidence}")
+                else:
+                    reasons.append(f"{where}: {why}")
+                    tip = authority_advice(author, src, owner_type)
+                    if tip:
+                        advice.append(tip)
+        if head is None:
+            continue
+        renamed = base is not None and (head.get("name"), head.get("variant")) != (base.get("name"), base.get("variant"))
+        if base is None or renamed or not is_maint:
+            protected = protected_names(owner, base_listings, families)
+            reasons += [f"{where}: {f}" for f in impersonation_flags(head, owner, protected) + text_flags(head)]
+        if base is None or not is_maint:
+            reasons += [f"{where}: {f}" for f in
+                        screenshot_flags(head, owner, lambda name, o=owner, i=id_: read_head_file(o, i, name))]
+        result = jobs.get(boot_job_name(owner, id_))
+        if result == "success":
+            notes.append(f"{where}: passed the boot test")
+        elif result is None and is_maint and "amd64" not in (head.get("architectures") or []):
+            notes.append(f"{where}: not booted, since it has no amd64 build")
+        elif result is None:
+            reasons.append(f"{where}: the boot test did not run" +
+                           (" (the test machines are amd64 and it has no amd64 build)"
+                            if "amd64" not in (head.get("architectures") or []) else ""))
+        else:
+            reasons.append(f"{where}: the boot test did not pass ({result})")
+    return {"automerge": not reasons and bool(listings), "author": author, "reasons": reasons,
+            "advice": list(dict.fromkeys(advice)), "notes": notes}
+
+
+def read_jobs(path: str | None) -> dict[str, str]:
+    """Job name -> conclusion, from `gh api .../jobs` lines of {"name", "conclusion"}."""
+    out: dict[str, str] = {}
+    if not path or not Path(path).is_file():
+        return out
+    for line in Path(path).read_text().splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(j, dict) and isinstance(j.get("name"), str):
+            out[j["name"]] = str(j.get("conclusion"))
+    return out
+
+
+def head_readers(args, gh: GitHub | None):
+    """Readers for the pull request's version of a listing: from a local folder
+    (--head-root, for trying it out) or from the API at --head-sha."""
+    if args.head_root:
+        root = Path(args.head_root)
+
+        def read_local(owner, id_):
+            p = root / "images" / owner / id_ / "image.yml"
+            try:
+                return (load(p) if p.is_file() else None), None
+            except Exception as exc:  # noqa: BLE001
+                return None, f"image.yml cannot be read: {exc}"
+
+        def read_local_file(owner, id_, name):
+            p = root / "images" / owner / id_ / name
+            return p.read_bytes() if p.is_file() else None
+        return read_local, read_local_file
+    repos = [r for r in dict.fromkeys([args.head_repo, args.repo]) if r]
+    sha = args.head_sha
+    found = {}
+
+    def repo_with_sha():
+        if "repo" not in found:
+            found["repo"] = next((r for r in repos if gh and gh.get(f"/repos/{r}/commits/{q(sha)}")[0] == 200), None)
+        return found["repo"]
+
+    def get(owner, id_, name):
+        r = repo_with_sha()
+        if r is None:
+            return 0, None
+        path = "/".join(q(x) for x in ["images", owner, id_, *name.split("/")])
+        return gh.get(f"/repos/{r}/contents/{path}?ref={q(sha)}", raw=True)
+
+    def read_api(owner, id_):
+        if not sha or repo_with_sha() is None:
+            return None, "the pull request's commit could not be read"
+        st, body = get(owner, id_, "image.yml")
+        if st == 404:
+            return None, None
+        if st != 200 or not isinstance(body, bytes):
+            return None, "image.yml could not be read"
+        try:
+            data = yaml.safe_load(body)
+        except Exception:  # noqa: BLE001
+            return None, "image.yml is not valid YAML"
+        return (data, None) if isinstance(data, dict) else (None, "image.yml is not a mapping")
+
+    def read_api_file(owner, id_, name):
+        st, body = get(owner, id_, name)
+        return body if st == 200 and isinstance(body, bytes) else None
+    return read_api, read_api_file
+
 
 def cmd_policy(args) -> int:
     changed = [l.strip() for l in Path(args.changed).read_text().splitlines() if l.strip()]
-    reasons = []
-    listings = set()
-    for f in changed:
-        parts = Path(f).parts
-        if len(parts) >= 4 and parts[0] == "images":
-            listings.add((parts[1], parts[2]))
-        else:
-            reasons.append(f"changes {f}, which is outside a listing")
-    for owner, id_ in sorted(listings):
-        base = Path(args.base_root) / "images" / owner / id_ / "image.yml"
-        if not base.is_file():
-            reasons.append(f"{owner}/{id_} is a new listing")
-            continue
-        maint = [m.lower() for m in (load(base).get("maintainers") or [])]
-        if args.author.lower() not in maint:
-            reasons.append(f"{args.author} is not a maintainer of {owner}/{id_}")
-    auto = not reasons and bool(listings)
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    gh = None if args.offline else GitHub(token)
+    author, reasons_pre, notes_pre = args.author, [], []
+    sub_author, why = submission_author(args.head_ref, args.head_repo, args.repo, gh)
+    if sub_author:
+        author = sub_author
+        notes_pre.append(why)
+    elif why:
+        reasons_pre.append(why)
+    read_head, read_file = head_readers(args, gh)
+    d = decide(author, changed, Path(args.base_root), read_head, read_file, gh, read_jobs(args.jobs),
+               load_families_from(Path(args.base_root)))
+    d["reasons"] = reasons_pre + d["reasons"]
+    d["notes"] = notes_pre + d["notes"]
+    d["automerge"] = d["automerge"] and not reasons_pre
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(d, indent=1) + "\n")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:
-            f.write(f"automerge={'true' if auto else 'false'}\n")
-            f.write("reasons<<EOF\n" + "\n".join(reasons) + "\nEOF\n")
-    print("automerge" if auto else "needs review: " + "; ".join(reasons))
+            f.write(f"automerge={'true' if d['automerge'] else 'false'}\n")
+            f.write("reasons<<EOF\n" + "\n".join(d["reasons"]) + "\nEOF\n")
+    print("automerge" if d["automerge"] else "needs review: " + "; ".join(d["reasons"]))
+    for n in d["notes"]:
+        print(f"  {n}")
+    return 0
+
+
+def load_families_from(root: Path) -> list[dict]:
+    path = root / "families.yml"
+    return (yaml.safe_load(path.read_text()) or []) if path.is_file() else []
+
+
+# ---------------------------------------------------------------- report
+#
+# The comment "Auto-merge maintainer updates" leaves on a pull request: the boot
+# test of each listing with its screenshots, and the merge decision. The
+# artifacts it reads come from the pull request's run, so they are data only:
+# screenshots are decoded and saved again as WebP, captions are taken from a
+# fixed list and other text is cleaned before it is shown.
+
+REPORT_MARKER = "<!-- bootables-acceptance -->"
+KNOWN_CAPTIONS = ("First screen after booting", "Signed in", "After pressing the Super key", "Login prompt",
+                  "The screen when the test gave up")
+
+
+def md_safe(text: str) -> str:
+    return re.sub(r"[<>|`\r\n]", "", str(text)).replace("@", "@​")[:300]
+
+
+def copy_shots(src: Path, dest: Path) -> list[tuple[str, str]]:
+    """Re-encode up to 5 screenshots from an artifact; returns (file, caption)."""
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    captions = {}
+    try:
+        meta = json.loads((src / "shots.json").read_text())
+        captions = {str(s.get("file")): str(s.get("caption")) for s in meta.get("shots", []) if isinstance(s, dict)}
+    except Exception:  # noqa: BLE001
+        pass
+    out = []
+    for n in range(1, 6):
+        f = src / f"{n}.webp"
+        if not f.is_file() or f.is_symlink() or f.stat().st_size > 4 * 1024 * 1024:
+            continue
+        try:
+            with Image.open(f) as im:
+                im = im.convert("RGB")
+                im.thumbnail((1600, 1600))
+                dest.mkdir(parents=True, exist_ok=True)
+                im.save(dest / f"{n}.webp", "WEBP", quality=80)
+        except Exception:  # noqa: BLE001
+            continue
+        cap = captions.get(f"{n}.webp")
+        out.append((f"{n}.webp", cap if cap in KNOWN_CAPTIONS else f"Screenshot {n}"))
+    return out
+
+
+def render_report(jobs: dict[str, str], artifacts: Path, shots_out: Path, policy: dict | None,
+                  conclusion: str, run_url: str) -> str:
+    lines = [REPORT_MARKER, "### Boot test", ""]
+    boots = []
+    for name, result in sorted(jobs.items()):
+        m = re.fullmatch(r"boot ([A-Za-z0-9-]{1,39})/([a-z0-9][a-z0-9-]{1,62})", name)
+        if m:
+            boots.append((m.group(1), m.group(2), result))
+    if boots:
+        lines += ["| Listing | Result | Screenshots |", "|---|---|---|"]
+        for owner, id_, result in boots:
+            reason = ""
+            try:
+                r = json.loads((artifacts / f"boot-result-{owner}-{id_}" / "result.json").read_text())
+                reason = md_safe(r.get("reason", ""))
+            except Exception:  # noqa: BLE001
+                pass
+            mark = "✅" if result == "success" else "❌"
+            reason = reason or ("passed" if result == "success" else f"the job ended with {md_safe(result)}")
+            shots = copy_shots(artifacts / f"shot-{owner}-{id_}" / owner / id_, shots_out / owner / id_)
+            imgs = " ".join(f'<a href="__BASE__/{owner}/{id_}/{f}"><img src="__BASE__/{owner}/{id_}/{f}" '
+                            f'width="240" alt="{c}" title="{c}"></a>' for f, c in shots) or "none"
+            lines.append(f"| `{owner}/{id_}` | {mark} {reason} | {imgs} |")
+    else:
+        lines.append("No listing was booted in this run.")
+    lines += ["", f"Screenshots, frames and the serial log are in the [run's artifacts]({run_url}).", "",
+              "### Merge", ""]
+    if conclusion != "success":
+        lines.append(f"The checks did not pass ({md_safe(conclusion)}), so this can't merge by itself. "
+                     "Fix what the failing job says and push again.")
+    elif policy is None:
+        lines.append("No merge decision was made.")
+    elif policy.get("automerge"):
+        lines.append("✅ Every rule for merging by itself holds, so this merges now:")
+        lines += [f"- {md_safe(n)}" for n in policy.get("notes", [])]
+    else:
+        lines.append("🔎 A catalog maintainer will review this, because:")
+        lines += [f"- {md_safe(r)}" for r in policy.get("reasons", [])]
+        author = str(policy.get("author", ""))
+        if policy.get("advice") and LOGIN_RX.fullmatch(author):
+            lines += ["", f"@{author}:"]
+            lines += [f"- {a}" for a in policy["advice"]]
+            lines.append("  Re-run the checks by pushing a commit to the pull request (an empty one is fine), "
+                         "or, for a submission made from an issue, by editing the issue.")
+    return "\n".join(lines) + "\n"
+
+
+def cmd_report(args) -> int:
+    policy = None
+    if args.policy and Path(args.policy).is_file():
+        policy = json.loads(Path(args.policy).read_text())
+    sys.stdout.write(render_report(read_jobs(args.jobs), Path(args.artifacts), Path(args.shots_out), policy,
+                                   args.conclusion, args.run_url))
     return 0
 
 
@@ -934,6 +1510,21 @@ def main() -> int:
     p.add_argument("--author", required=True)
     p.add_argument("--changed", required=True)
     p.add_argument("--base-root", required=True)
+    p.add_argument("--head-root", help="read the pull request's listings from this folder (for trying it out)")
+    p.add_argument("--repo", default="", help="owner/repo of the catalog, to read the pull request's head")
+    p.add_argument("--head-sha", default="")
+    p.add_argument("--head-repo", default="")
+    p.add_argument("--head-ref", default="")
+    p.add_argument("--jobs", help="JSON lines of the PR checks run's jobs: name and conclusion")
+    p.add_argument("--json-out")
+    p.add_argument("--offline", action="store_true", help="make no GitHub API calls")
+    r = sub.add_parser("report")
+    r.add_argument("--jobs", required=True)
+    r.add_argument("--artifacts", required=True)
+    r.add_argument("--shots-out", required=True)
+    r.add_argument("--policy")
+    r.add_argument("--conclusion", required=True)
+    r.add_argument("--run-url", required=True)
     b = sub.add_parser("build")
     b.add_argument("--status")
     b.add_argument("--previous", help="URL of the last published catalog.json")
@@ -945,7 +1536,7 @@ def main() -> int:
     i.add_argument("--author", required=True)
     i.add_argument("--number", required=True)
     args = ap.parse_args()
-    return {"validate": cmd_validate, "check": cmd_check, "policy": cmd_policy, "build": cmd_build, "issue": cmd_issue}[args.cmd](args)
+    return {"validate": cmd_validate, "check": cmd_check, "policy": cmd_policy, "report": cmd_report, "build": cmd_build, "issue": cmd_issue}[args.cmd](args)
 
 
 if __name__ == "__main__":

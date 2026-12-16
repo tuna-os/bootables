@@ -25,7 +25,8 @@ catalog only stores listings, so it costs nothing to run.
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
 | `site/` | The website: plain HTML, CSS and JavaScript, no build step. |
-| `.github/workflows/` | PR checks, auto-merge for maintainer updates, issue submissions, nightly publish. |
+| `.github/workflows/` | PR checks with a boot test, auto-merge, issue submissions, nightly publish, weekly VM screenshots. |
+| `.github/actions/boot-image/` | Installs a bootc image to a disk and boots it in QEMU; shared by the boot test and the VM screenshots. |
 
 ## Published files
 

@@ -1,0 +1,331 @@
+"""Unit tests for the auto-merge policy and the pull request report (no network)."""
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import bootables  # noqa: E402
+import vmshot  # noqa: E402
+
+
+def png(w: int, h: int) -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (40, 90, 160)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+class FakeGitHub:
+    """Answers GitHub API paths from a dict; anything else is a 404."""
+
+    def __init__(self, routes: dict):
+        self.routes, self.calls = routes, []
+
+    def get(self, path, raw=False):
+        self.calls.append(path)
+        if path in self.routes:
+            st, body = self.routes[path]
+            return st, (body.encode() if raw and isinstance(body, str) else body)
+        return 404, None
+
+
+def repo(full, owner_type="Organization", private=False):
+    return 200, {"full_name": full, "private": private, "owner": {"login": full.split("/")[0], "type": owner_type}}
+
+
+def listing(owner="acme", id_="acme-os", **kw):
+    data = {"id": id_, "name": "Acme OS", "summary": "A desktop for people who like anvils.",
+            "image": f"ghcr.io/{owner}/acme-os", "tag": "stable", "source": f"{owner}/acme-os",
+            "signature": {"keyless": {"identityRegexp": f"^https://github\\.com/{owner}/acme-os/\\.github/workflows/build\\.yml@refs/heads/main$"}},
+            "desktop": "gnome", "base": "Fedora 44", "backend": "ostree", "architectures": ["amd64"], "maintainers": ["alice"]}
+    data.update(kw)
+    return data
+
+
+class Authority(unittest.TestCase):
+    def test_user_owns_repository(self):
+        gh = FakeGitHub({"/repos/alice/acme-os": repo("alice/acme-os", "User")})
+        ev, _, _ = bootables.authority("Alice", "alice/acme-os", gh)
+        self.assertIn("owns", ev)
+
+    def test_public_org_member(self):
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"), "/orgs/acme/public_members/alice": (204, None)})
+        ev, _, _ = bootables.authority("alice", "acme/acme-os", gh)
+        self.assertIn("public member", ev)
+
+    def test_private_member_is_not_enough(self):
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os")})
+        ev, why, _ = bootables.authority("alice", "acme/acme-os", gh)
+        self.assertIsNone(ev)
+        self.assertIn("could not be shown to speak for acme/acme-os", why)
+
+    def test_codeowners(self):
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"),
+                         "/repos/acme/acme-os/contents/.github/CODEOWNERS": (200, "# @mallory\n*  @acme/core @Alice\n")})
+        ev, _, _ = bootables.authority("alice", "acme/acme-os", gh)
+        self.assertIn("CODEOWNERS", ev)
+        ev, _, _ = bootables.authority("mallory", "acme/acme-os", gh)
+        self.assertIsNone(ev, "a name in a comment does not count")
+        ev, _, _ = bootables.authority("ali", "acme/acme-os", gh)
+        self.assertIsNone(ev, "a prefix of a login does not count")
+
+    def test_maintainers_file_and_bootables_file(self):
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"),
+                         "/repos/acme/acme-os/contents/MAINTAINERS.md": (200, "- Alice ([github.com/alice](https://github.com/alice))\n"),
+                         "/repos/acme/acme-os/contents/.github/bootables.yml": (200, "maintainers: [bob]\n")})
+        self.assertIn("MAINTAINERS.md", bootables.authority("alice", "acme/acme-os", gh)[0])
+        self.assertIn("bootables.yml", bootables.authority("bob", "acme/acme-os", gh)[0])
+
+    def test_private_missing_and_moved_repositories(self):
+        self.assertIsNone(bootables.authority("alice", "acme/gone", FakeGitHub({}))[0])
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os", private=True)})
+        self.assertIn("private", bootables.authority("alice", "acme/acme-os", gh)[1])
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/new-name", "User")})
+        self.assertIn("has moved", bootables.authority("acme", "acme/acme-os", gh)[1])
+
+    def test_an_org_is_not_owned_by_a_user_of_the_same_name(self):
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os", "Organization")})
+        self.assertIsNone(bootables.authority("acme", "acme/acme-os", gh)[0])
+
+
+class SubmissionAuthor(unittest.TestCase):
+    def test_issue_author_is_the_submitter(self):
+        gh = FakeGitHub({"/repos/t/b/issues/7": (200, {"user": {"login": "alice"}, "labels": [{"name": "submission"}]})})
+        self.assertEqual(bootables.submission_author("submission/issue-7", "t/b", "t/b", gh)[0], "alice")
+
+    def test_only_branches_in_the_catalog_repository(self):
+        gh = FakeGitHub({"/repos/t/b/issues/7": (200, {"user": {"login": "alice"}, "labels": [{"name": "submission"}]})})
+        self.assertEqual(bootables.submission_author("submission/issue-7", "fork/b", "t/b", gh), (None, ""))
+        self.assertEqual(bootables.submission_author("feature", "t/b", "t/b", gh), (None, ""))
+
+    def test_issue_must_be_a_submission(self):
+        gh = FakeGitHub({"/repos/t/b/issues/7": (200, {"user": {"login": "alice"}, "labels": []})})
+        login, why = bootables.submission_author("submission/issue-7", "t/b", "t/b", gh)
+        self.assertIsNone(login)
+        self.assertIn("not a submission", why)
+
+
+class NotMisleading(unittest.TestCase):
+    LISTINGS = [("ublue-os", {"id": "bluefin", "name": "Bluefin"}), ("ublue-os", {"id": "bazzite", "name": "Bazzite"}),
+                ("wayblueorg", {"id": "niri", "name": "wayblue Niri"})]
+    FAMILIES = [{"id": "universal-blue", "name": "Universal Blue", "owners": ["ublue-os"]}]
+
+    def flags(self, name, id_, owner="evil"):
+        protected = bootables.protected_names(owner, self.LISTINGS, self.FAMILIES)
+        return bootables.impersonation_flags({"name": name, "id": id_}, owner, protected)
+
+    def test_same_contained_and_lookalike_names(self):
+        self.assertTrue(self.flags("Bluefin", "my-os"))
+        self.assertTrue(self.flags("Bluefin Remix", "remix"))
+        self.assertTrue(self.flags("Bluef1n", "b"))
+        self.assertTrue(self.flags("Bazzlte", "b"))
+        self.assertTrue(self.flags("Βluefin", "b"), "a Greek capital beta is not a B")
+        self.assertTrue(self.flags("Universal Blue Next", "unb"))
+        self.assertTrue(self.flags("Mine", "ublue-os-mine"), "another owner's login")
+
+    def test_own_names_desktops_and_unrelated_names_pass(self):
+        self.assertFalse(self.flags("Bluefin Next", "bluefin-next", owner="ublue-os"))
+        self.assertFalse(self.flags("Acme Niri", "acme-niri"))
+        self.assertFalse(self.flags("Anvil", "anvil-os"))
+
+    def test_one_flag_per_owner(self):
+        self.assertEqual(len(self.flags("Bluefin Bazzite", "bb")), 1)
+
+    def test_text(self):
+        self.assertEqual(bootables.text_flags(listing()), [])
+        flags = " ".join(bootables.text_flags(listing(name="Official Acme", summary="THE BEST DESKTOP EVER MADE!!")))
+        for want in ("'official'", "'best'", "all in capitals", "repeated punctuation"):
+            self.assertIn(want, flags)
+        self.assertIn("web address", " ".join(bootables.text_flags(listing(summary="Get it at https://x.example now"))))
+        self.assertIn("over 30", " ".join(bootables.text_flags(listing(name="A" * 31))))
+        self.assertIn("ASCII", " ".join(bootables.text_flags(listing(name="Acmé OS"))))
+        self.assertEqual(bootables.text_flags(listing(variant="GNOME, NVIDIA")), [], "acronyms in a variant are fine")
+
+    def test_screenshots(self):
+        files = {"screenshots/ok.png": png(1920, 1080), "screenshots/small.png": png(800, 600),
+                 "screenshots/banner.png": png(3000, 300)}
+        data = listing(homepage="https://acme.example", screenshots=[
+            {"file": "screenshots/ok.png", "caption": "x"}, {"file": "screenshots/small.png", "caption": "x"},
+            {"file": "screenshots/banner.png", "caption": "x"}, {"file": "screenshots/missing.png", "caption": "x"},
+            {"url": "https://raw.githubusercontent.com/acme/acme-os/main/a.png", "caption": "x", "credit": "c"},
+            {"url": "https://docs.acme.example/b.png", "caption": "x", "credit": "c"},
+            {"url": "https://github.com/user-attachments/assets/x", "caption": "x", "credit": "c"}])
+        flags = bootables.screenshot_flags(data, "acme", files.get)
+        text = " ".join(flags)
+        self.assertEqual(len(flags), 4, flags)
+        for want in ("small.png is 800x600", "banner.png is 3000x300", "missing.png could not be read", "user-attachments"):
+            self.assertIn(want, text)
+
+
+class ScreenshotFiles(unittest.TestCase):
+    def test_format_size_and_extension(self):
+        self.assertEqual(bootables.screenshot_problems("a.png", png(1280, 720)), [])
+        self.assertIn("not PNG", bootables.screenshot_problems("a.png", _jpeg())[0])
+        self.assertIn("can be read", bootables.screenshot_problems("a.png", b"<html>")[0])
+        self.assertIn("must be a .png", bootables.screenshot_problems("a.svg", b"<svg/>")[0])
+        self.assertIn("each side", bootables.screenshot_problems("a.png", png(100, 720))[0])
+
+
+def _jpeg() -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (1280, 720)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+class Decide(unittest.TestCase):
+    """The whole decision, with a main branch made in a temporary folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.write("ublue-os", listing("ublue-os", "bluefin", name="Bluefin", maintainers=[]))
+        self.write("acme", listing(maintainers=["alice"]))
+        self.head = {}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, owner, data):
+        import yaml
+        d = self.base / "images" / owner / data["id"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "image.yml").write_text(yaml.safe_dump(data))
+
+    def decide(self, author, changed, jobs, gh=None):
+        def read_head(owner, id_):
+            return self.head.get((owner, id_)), None
+        return bootables.decide(author, changed, self.base, read_head, lambda o, i, n: None,
+                                gh or FakeGitHub({}), jobs, [])
+
+    def test_maintainer_update_that_boots_merges(self):
+        self.head[("acme", "acme-os")] = listing(summary="A desktop for people who like anvils a lot.")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertTrue(d["automerge"], d)
+
+    def test_maintainer_update_that_does_not_boot_waits(self):
+        self.head[("acme", "acme-os")] = listing()
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "failure"})
+        self.assertFalse(d["automerge"])
+        self.assertIn("did not pass", d["reasons"][0])
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertIn("did not run", d["reasons"][0])
+
+    def test_maintainer_update_without_amd64_needs_no_boot(self):
+        self.head[("acme", "acme-os")] = listing(architectures=["arm64"])
+        self.assertTrue(self.decide("alice", ["images/acme/acme-os/image.yml"], {})["automerge"])
+
+    def test_new_listing_by_public_org_member_merges(self):
+        self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os"),
+                         "/orgs/newco/public_members/carol": (204, None)})
+        d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
+        self.assertTrue(d["automerge"], d)
+
+    def test_new_listing_without_authority_waits_with_advice(self):
+        self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os")})
+        d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
+        self.assertFalse(d["automerge"])
+        self.assertIn("could not be shown", d["reasons"][0])
+        self.assertIn("make your membership of the `newco` organization public", d["advice"][0])
+
+    def test_advice_for_a_user_repository(self):
+        self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os", "User")})
+        d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
+        self.assertNotIn("organization", d["advice"][0])
+        self.assertIn("from the `newco` account", d["advice"][0])
+
+    def test_new_listing_that_imitates_another_owner_waits(self):
+        self.head[("newco", "bluefin-plus")] = listing("newco", "bluefin-plus", name="Bluefin Plus")
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os", "User")})
+        d = self.decide("newco", ["images/newco/bluefin-plus/image.yml"], {"boot newco/bluefin-plus": "success"}, gh)
+        self.assertFalse(d["automerge"])
+        self.assertIn("looks like 'Bluefin'", " ".join(d["reasons"]))
+
+    def test_new_listing_whose_signer_is_someone_else_waits(self):
+        bad = listing("newco", "newco-os", name="Newco OS")
+        bad["signature"] = {"keyless": {"identityRegexp": "^https://github\\.com/other/x/.*$"}}
+        self.head[("newco", "newco-os")] = bad
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os", "User")})
+        d = self.decide("newco", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
+        self.assertFalse(d["automerge"])
+        self.assertIn("identityRegexp", d["reasons"][0])
+
+    def test_claiming_a_catalog_team_listing(self):
+        self.head[("ublue-os", "bluefin")] = listing("ublue-os", "bluefin", name="Bluefin", maintainers=["castrojo"])
+        gh = FakeGitHub({"/repos/ublue-os/acme-os": repo("ublue-os/acme-os"),
+                         "/repos/ublue-os/acme-os/contents/CODEOWNERS": (200, "* @castrojo\n")})
+        d = self.decide("castrojo", ["images/ublue-os/bluefin/image.yml"], {"boot ublue-os/bluefin": "success"}, gh)
+        self.assertTrue(d["automerge"], d)
+        d = self.decide("mallory", ["images/ublue-os/bluefin/image.yml"], {"boot ublue-os/bluefin": "success"}, gh)
+        self.assertFalse(d["automerge"])
+
+    def test_changes_outside_listings_always_wait(self):
+        self.head[("acme", "acme-os")] = listing()
+        d = self.decide("alice", ["images/acme/acme-os/image.yml", "scripts/bootables.py"], {"boot acme/acme-os": "success"})
+        self.assertFalse(d["automerge"])
+        d = self.decide("alice", ["images/../scripts/x/y"], {})
+        self.assertFalse(d["automerge"])
+
+    def test_removal_by_maintainer(self):
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertTrue(d["automerge"], d)
+
+
+class Report(unittest.TestCase):
+    def test_report_reencodes_screenshots_and_cleans_text(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            shots = t / "art" / "shot-acme-acme-os" / "acme" / "acme-os"
+            shots.mkdir(parents=True)
+            Image.new("RGB", (1600, 900)).save(shots / "1.webp", "WEBP")
+            (shots / "2.webp").write_text("not a picture")
+            (shots / "shots.json").write_text(json.dumps({"shots": [{"file": "1.webp", "caption": "<script>"}]}))
+            res = t / "art" / "boot-result-acme-acme-os"
+            res.mkdir()
+            (res / "result.json").write_text(json.dumps({"ok": True, "reason": "reached <b>it</b> @everyone"}))
+            policy = {"automerge": False, "author": "carol", "reasons": ["x | y @team"], "advice": ["do this"]}
+            md = bootables.render_report({"boot acme/acme-os": "success", "checks": "success"}, t / "art", t / "out",
+                                         policy, "success", "https://example/run")
+            self.assertTrue((t / "out" / "acme" / "acme-os" / "1.webp").is_file())
+            self.assertFalse((t / "out" / "acme" / "acme-os" / "2.webp").exists())
+            self.assertNotIn("<script>", md)
+            self.assertNotIn("<b>", md)
+            self.assertNotIn("@everyone", md)
+            self.assertNotIn("@team", md)
+            self.assertIn("@carol:", md)
+            self.assertIn("Screenshot 1", md)
+            self.assertTrue(md.startswith(bootables.REPORT_MARKER))
+
+    def test_failed_checks(self):
+        with tempfile.TemporaryDirectory() as t:
+            md = bootables.render_report({"boot acme/acme-os": "failure"}, Path(t), Path(t) / "o", None, "failure", "u")
+            self.assertIn("did not pass", md)
+            self.assertIn("❌", md)
+
+
+class VmshotVerdicts(unittest.TestCase):
+    def test_signed_in(self):
+        self.assertTrue(vmshot.signed_in_result([("First screen after booting", Path("a")), ("Signed in", Path("b"))])["ok"])
+        self.assertTrue(vmshot.signed_in_result([("After pressing the Super key", Path("b"))])["ok"])
+        r = vmshot.signed_in_result([("First screen after booting", Path("a"))])
+        self.assertFalse(r["ok"])
+        self.assertIn("login screen came up", r["reason"])
+        self.assertFalse(vmshot.signed_in_result([])["ok"])
+
+    def test_login_prompt(self):
+        self.assertTrue(vmshot.has_login_prompt("[  OK  ] Started getty.\r\n\r\nfedora login: "))
+        self.assertTrue(vmshot.has_login_prompt("\x1b[0;1mucore login: \x1b[0m\n"))
+        self.assertFalse(vmshot.has_login_prompt("Starting systemd-logind.service - User Login Management...\n"))
+        self.assertFalse(vmshot.has_login_prompt("Welcome to Fedora\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

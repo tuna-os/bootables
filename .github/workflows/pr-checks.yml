@@ -1,20 +1,29 @@
 name: PR checks
 
+# The boot test runs here, on the pull request's own (unprivileged) event: the
+# token can only read, and no secrets are used. "Auto-merge maintainer updates"
+# reads the outcome afterwards through the API.
 on:
   pull_request:
     branches: [main]
+  # Pull requests that the submission workflow opens with the built-in token
+  # start no pull_request run, so it starts this one on the branch instead.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   checks:
     name: checks
     runs-on: ubuntu-latest
+    outputs:
+      boot-matrix: ${{ steps.boot.outputs.matrix }}
+      boot-count: ${{ steps.boot.outputs.count || '0' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,7 +49,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --name-only "$BASE_SHA"...HEAD -- images/ \
+          base=${BASE_SHA:-$(git merge-base origin/main HEAD)}
+          git diff --name-only "$base"...HEAD -- images/ \
             | awk -F/ 'NF>=4 {print $1"/"$2"/"$3}' | sort -u > changed.txt
           # Only folders that still exist (a removed listing has nothing to check).
           : > check.txt
@@ -52,7 +62,76 @@ jobs:
         if: steps.changed.outputs.count != '0'
         run: |
           mapfile -t listings < check.txt
-          python3 scripts/bootables.py check --strict --summary "$GITHUB_STEP_SUMMARY" "${listings[@]}"
+          python3 scripts/bootables.py check --strict --out status.json --summary "$GITHUB_STEP_SUMMARY" "${listings[@]}"
 
       - name: Build the site
-        run: python3 scripts/bootables.py build --out _site
+        run: |
+          status=()
+          if [ -f status.json ]; then status=(--status status.json); fi
+          python3 scripts/bootables.py build --no-download "${status[@]}" --out _site
+
+      - name: Pick the listings to boot
+        id: boot
+        if: steps.changed.outputs.count != '0'
+        run: |
+          # The site just built marks only the changed listings as checked, each
+          # with the digest whose signature was verified; boot exactly that.
+          python3 scripts/vmshot.py targets --catalog _site/v1/catalog.json --include-servers | tee -a "$GITHUB_OUTPUT"
+
+  boot:
+    needs: checks
+    if: needs.checks.outputs.boot-count != '0'
+    # Not ubuntu-26.04; see vm-screenshots.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.checks.outputs.boot-matrix) }}
+    # "Auto-merge maintainer updates" looks for a job of exactly this name for
+    # each changed listing.
+    name: boot ${{ matrix.owner }}/${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Boot it and sign in
+        uses: ./.github/actions/boot-image
+        with:
+          ref: ${{ matrix.ref }}
+          id: ${{ matrix.id }}
+          owner: ${{ matrix.owner }}
+          backend: ${{ matrix.backend }}
+          desktop: ${{ matrix.desktop }}
+          require: "true"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shot-${{ matrix.owner }}-${{ matrix.id }}
+          path: shots
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot-result-${{ matrix.owner }}-${{ matrix.id }}
+          path: boot-result
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Keep the frames for debugging
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frames-${{ matrix.owner }}-${{ matrix.id }}
+          path: |
+            /mnt/vm/frames
+            /mnt/vm/serial.log
+          retention-days: 7
+          if-no-files-found: ignore

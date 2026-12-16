@@ -1,7 +1,8 @@
 # Turns a "Submit an image" issue into a pull request with the new listing.
 # The issue text is untrusted: it is only read by scripts/bootables.py from a file,
-# never pasted into a shell command, and the PR still has to pass "checks" and a
-# maintainer's review.
+# never pasted into a shell command. The PR then goes through the same path as
+# any other: PR checks (including the boot test), then "Auto-merge maintainer
+# updates", which treats the person who opened the issue as the submitter.
 name: Submission from an issue
 
 on:
@@ -12,6 +13,8 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  # To start PR checks on the branch when there is no BOT_TOKEN.
+  actions: write
 
 concurrency:
   group: submission-${{ github.event.issue.number }}
@@ -49,6 +52,7 @@ jobs:
       - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ secrets.BOT_TOKEN || github.token }}
+          HAS_BOT_TOKEN: ${{ secrets.BOT_TOKEN != '' }}
           NUMBER: ${{ github.event.issue.number }}
           LISTING: ${{ steps.write.outputs.path }}
         run: |
@@ -62,7 +66,15 @@ jobs:
           if ! gh pr view "$branch" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \
               --title "Add listing from issue #$NUMBER" \
-              --body "Made from #$NUMBER. Closes #$NUMBER. Push screenshots to this branch, or add them in a follow-up PR."
+              --body "Made from #$NUMBER. Closes #$NUMBER. The boot test takes screenshots itself; to add your own, open a pull request against the \`$branch\` branch."
+          fi
+          note=""
+          if [ "$HAS_BOT_TOKEN" != true ]; then
+            # A push or pull request made with the built-in token starts no
+            # workflows, but it may start one directly. Its result reaches the
+            # pull request and "Auto-merge maintainer updates" the same way.
+            gh workflow run pr-checks.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+            note=" (Catalog maintainers: if no checks show on the pull request within a few minutes, close and reopen it once to start them.)"
           fi
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --body "Thanks! I turned this into a pull request with \`$LISTING\`. A catalog maintainer will review it once its checks pass. You can add screenshots by pushing to the \`$branch\` branch."
+            --body "Thanks! I turned this into a pull request with \`$LISTING\`. The bot checks the image, boots it in a virtual machine and merges it by itself if it passes and you can be shown to speak for the source repository; the pull request will say what is missing otherwise. Edit this issue to change the listing and run the checks again.$note"

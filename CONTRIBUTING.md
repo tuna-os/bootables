@@ -2,8 +2,10 @@
 
 Anyone who builds a bootc image can list it. The process follows
 [Artifact Hub](https://artifacthub.io) and [Flathub](https://flathub.org):
-listings live in Git, a bot checks them, and a person reviews each new listing once.
-After that, its own maintainers update it without waiting for anyone.
+listings live in Git and a bot checks them, boots them and, when it can show
+that you speak for the image's source repository, merges them by itself. A person
+reviews only what the bot can't decide. After that, the listing's own maintainers
+update it without waiting for anyone.
 
 ## What an image needs
 
@@ -79,7 +81,10 @@ after any screenshots you give. A variant with no screenshots at all shows
 those of a sibling with the same name and desktop.
 
 **Issue form.** Open a [Submit an image](../../issues/new?template=submit-image.yml)
-issue. The bot turns it into a pull request; push screenshots to that branch.
+issue. The bot turns it into a pull request that goes through the same checks,
+boot test and merge rules as any other, with you as the submitter. To change the
+listing, edit the issue. To add your own screenshots, open a pull request against
+the bot's `submission/issue-<n>` branch.
 
 ## What the bot checks
 
@@ -91,15 +96,68 @@ On every pull request, `PR checks` runs for each changed listing:
 4. The image has `containers.bootc=1`, and the listed architectures are in it.
 5. `cosign verify` passes for the exact digest with the listed identity or key.
    When it fails, the job says who actually signed the image, so you can fix the listing.
-6. Screenshots exist, are listed, and are small enough.
+6. Screenshots exist, are listed, are 500 KB or less, are real PNG, JPEG or WebP
+   pictures that match their file names, and each side is 320 to 7680 pixels.
+7. **Boot test.** The exact digest that passed `cosign verify` is installed to a
+   disk with `bootc install to-disk` and booted in a virtual machine (job
+   `boot <owner>/<id>`). An image with a desktop must reach the signed-in
+   desktop of the demo account (user `demo`, password `bootables`, handed in
+   through systemd credentials); an image with `desktop: none` must reach a
+   login prompt. It tries a plain virtual screen first and a 3D one second.
+   The screenshots are in the run's artifacts and in the bot's comment on the
+   pull request. Images with no amd64 build can't be booted, since the test
+   machines are amd64.
 
 ## Review
 
-- **New listing:** a catalog maintainer checks that the submitter can speak for
-  the source repository (a member of its org, or its owner), that the name and
-  screenshots aren't misleading, and that the image is what it says. Then they merge.
-- **Update by a listed maintainer:** merges by itself once the checks pass.
-- **Anything else** (changes to the schema, scripts or site): a catalog maintainer reviews it.
+After the checks pass, the bot decides and leaves one comment on the pull
+request with the boot test's screenshots and its reasons.
+
+**It merges by itself** when every changed listing passed the checks and the boot
+test, and:
+
+- **Update by a listed maintainer:** always.
+- **New listing, or a change by someone not yet a maintainer** (for example
+  claiming a listing the catalog team made): the author must be shown, from
+  public GitHub data, to speak for the source repository, in one of these ways:
+  - the author owns the repository (a repository under their own user), or
+  - the author is a **public** member of the organization that owns it
+    (`https://github.com/orgs/<org>/people`, then set your membership to Public), or
+  - the repository names `@author` in `CODEOWNERS` (`.github/`, the root or
+    `docs/`) or `MAINTAINERS`, on its default branch, or
+  - the repository has `.github/bootables.yml` on its default branch with
+    `maintainers: [author]`.
+
+  All of these need someone who can push to the repository, or own it, to set
+  them up. The listing must also not look misleading (below).
+- **Removal:** by a listed maintainer, or by someone who speaks for the source
+  repository as above.
+
+**A catalog maintainer reviews it** when any of that does not hold, or when the
+bot flags something a person should look at:
+
+- the name or id is the same as, contains or looks like (including look-alike
+  letters such as `0`/`o` or `1`/`l`, and letters outside plain ASCII) the name or
+  id of another owner's listing, a family in `families.yml` or another owner's
+  GitHub name. Desktop names and common words such as "linux" or "atomic" are
+  fine;
+- the name is over 30 characters; the name, variant, summary or description says
+  "official", "verified", "certified", "endorsed", "recommended", "best",
+  "Bootables" or similar; the name or summary has a web address, is all in
+  capitals or has repeated `!` or `?`;
+- a screenshot is under 1024 pixels wide or not shaped like a whole screen, or a
+  linked screenshot is not on the owner's GitHub (`github.com/<owner>/` or
+  `raw.githubusercontent.com/<owner>/`) or the listing's homepage;
+- the pull request changes anything outside `images/`.
+
+These rules apply to a new listing, a change by someone not yet a maintainer, and
+a maintainer's change that renames a listing. When the bot can't show that you
+speak for the source repository, its comment says which of the ways above you can
+use. After you do, push any commit to the pull request (an empty one is fine) to
+run the checks again, or edit the issue if you submitted with the issue form.
+
+Pull requests from people who have not contributed before may need a catalog
+maintainer to approve the workflow run once before any checks start.
 
 ## After it's listed
 
@@ -111,8 +169,9 @@ days. An image not rebuilt in 120 days gets a "Not updated in 120 days" badge.
 
 Some popular images were listed by the catalog team so the catalog isn't empty.
 Their `maintainers` list is empty. If you maintain one, open a pull request that
-adds yourself to `maintainers` (and screenshots, if you like), and a catalog
-maintainer will merge it after checking you can push to the source repository.
+adds yourself to `maintainers` (and screenshots, if you like). It merges by itself
+if you can be shown to speak for the source repository as described under
+[Review](#review); otherwise a catalog maintainer checks it.
 
 ## Removal
 

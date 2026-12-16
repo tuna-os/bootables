@@ -8,6 +8,7 @@ body:
       value: |
         Prefer pull requests? Add `images/<owner>/<id>/image.yml` yourself; see [CONTRIBUTING.md](https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md).
         You must be able to push to the source repository below. You'll be listed as the maintainer.
+        It merges by itself once it passes the checks and a boot test, if you own the repository, are a public member of its organization, or are named in its CODEOWNERS, MAINTAINERS or `.github/bootables.yml`. See [Review](https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md#review).
   - type: input
     id: name
     attributes: {label: Name, placeholder: Bluefin}
@@ -76,4 +77,4 @@ body:
       options:
         - label: I can push to the source repository, and the image is public.
           required: true
-        - label: I'll add screenshots (up to 5, 500 KB each) to the pull request the bot opens.
+        - label: I understand the bot boots the image in a virtual machine and shows its screenshots on the pull request.

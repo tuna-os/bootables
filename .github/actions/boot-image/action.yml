@@ -1,0 +1,267 @@
+# Installs one bootc image to a disk with bootc install to-disk, boots it in
+# QEMU and takes screenshots with scripts/vmshot.py. An image with a desktop
+# must reach the signed-in desktop of a demo account; one with no desktop must
+# reach a login prompt. Used by the weekly VM screenshots workflow and by the
+# boot test on pull requests.
+#
+# Screenshots go to shots/OWNER/ID/ and the verdict to boot-result/result.json
+# in the workspace. Frames and the serial log stay in /mnt/vm for the caller to
+# upload.
+name: Boot a bootc image in a VM
+description: Install a bootc image to a disk, boot it in QEMU, sign in and take screenshots.
+
+inputs:
+  ref:
+    description: The image to boot, pinned to the digest that was checked (image@sha256:...)
+    required: true
+  id:
+    description: Listing id
+    required: true
+  owner:
+    description: Listing owner (folder under images/)
+    required: true
+  backend:
+    description: ostree or composefs
+    required: false
+    default: ostree
+  desktop:
+    description: The listing's desktop; none boots to a login prompt instead of a desktop
+    required: false
+    default: gnome
+  display:
+    description: "auto (plain, then 3D when plain shows no signed-in desktop), plain, sdl-gl or egl-headless"
+    required: false
+    default: auto
+  debug:
+    description: Print the debug report from inside the VM
+    required: false
+    default: "false"
+  preview:
+    description: Print small JPEG previews of the screenshots into the log
+    required: false
+    default: "false"
+  require:
+    description: Fail the step when the VM does not reach a signed-in desktop or a login prompt
+    required: false
+    default: "false"
+
+outputs:
+  ok:
+    description: "true when the VM reached a signed-in desktop (or a login prompt for an image with no desktop)"
+    value: ${{ steps.verdict.outputs.ok }}
+  reason:
+    description: What the VM reached, or why it did not
+    value: ${{ steps.verdict.outputs.reason }}
+
+runs:
+  using: composite
+  steps:
+    - name: Make room and install QEMU
+      shell: bash
+      env:
+        DISPLAY_MODE: ${{ inputs.desktop == 'none' && 'plain' || inputs.display }}
+        DEBUG_REPORT: ${{ inputs.debug == 'true' && 'true' || '' }}
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3-pil
+        if [ "$DISPLAY_MODE" != plain ]; then
+          # 3D for the guest comes from virgl on Mesa's software renderer:
+          # the runners have no GPU. xdotool finds QEMU's window on the
+          # virtual X screen.
+          sudo apt-get install -y -qq qemu-system-gui libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb xdotool
+        fi
+        if [ -n "$DEBUG_REPORT" ]; then sudo apt-get install -y -qq tesseract-ocr; fi
+        if [ "$DISPLAY_MODE" = egl-headless ]; then
+          sudo modprobe vgem
+          sudo chmod 0666 /dev/dri/renderD* || true
+          ls -l /dev/dri || true
+        fi
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        sudo mkdir -p /mnt/vm && sudo chown "$USER" /mnt/vm
+        mkdir -p boot-result
+        df -h / /mnt
+
+    - name: Pull the image
+      shell: bash
+      env:
+        REF: ${{ inputs.ref }}
+      run: sudo podman pull -q "$REF"
+
+    - name: Install it to a disk image
+      shell: bash
+      env:
+        REF: ${{ inputs.ref }}
+        ID: ${{ inputs.id }}
+        OWNER: ${{ inputs.owner }}
+        BACKEND: ${{ inputs.backend }}
+      run: |
+        # bootc install runs from inside the image itself, so any bootc image
+        # works. Some images name their root filesystem, others need one.
+        # The digest was already checked against the image's signature, so
+        # the image's own signature policy is relaxed for the copy into the
+        # disk (images such as secureblue reject unsigned local copies).
+        # systemd.firstboot=off: some images (Zirconium) would otherwise stop
+        # at a text prompt for the time zone and never start their desktop.
+        # Boot messages also go to the serial port, so a failed boot leaves
+        # a log; the screen stays the main console.
+        echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /mnt/vm/policy.json
+        extra=()
+        filesystems=("" xfs ext4 btrfs)
+        # composefs does not work on XFS, so composefs images always get
+        # btrfs or ext4, whatever their own install settings pick.
+        # The composefs install reads each partition's type from the host's
+        # udev database; without /run/udev it sees none and stops with
+        # "root partition 3 has type <none>".
+        if [ "$BACKEND" = composefs ]; then
+          extra=(--composefs-backend)
+          filesystems=(btrfs ext4)
+        fi
+        for fs in "${filesystems[@]}"; do
+          rm -f /mnt/vm/disk.raw
+          truncate -s 40G /mnt/vm/disk.raw
+          args=()
+          if [ -n "$fs" ]; then args=(--filesystem "$fs"); fi
+          if sudo podman run --rm --privileged --pid=host \
+               --security-opt label=type:unconfined_t \
+               -v /var/lib/containers:/var/lib/containers -v /dev:/dev -v /mnt/vm:/output \
+               -v /run/udev:/run/udev:ro \
+               -v /mnt/vm/policy.json:/etc/containers/policy.json:ro \
+               "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+               --karg console=ttyS0,115200 --karg console=tty0 \
+               --karg systemd.firstboot=off \
+               "${extra[@]}" "${args[@]}" /output/disk.raw; then
+            echo "installed${fs:+ with $fs}"
+            exit 0
+          fi
+        done
+        echo "::warning::$OWNER/$ID: bootc install to-disk failed with every filesystem tried"
+        printf '{"ok": false, "mode": "install", "reason": "bootc install to-disk failed with every filesystem tried"}\n' > boot-result/result.json
+        exit 1
+
+    - name: Boot it, sign in and take screenshots
+      shell: bash
+      env:
+        REF: ${{ inputs.ref }}
+        ID: ${{ inputs.id }}
+        OWNER: ${{ inputs.owner }}
+        DESKTOP: ${{ inputs.desktop }}
+        DISPLAY_MODE: ${{ inputs.desktop == 'none' && 'plain' || inputs.display }}
+        DEBUG_REPORT: ${{ inputs.debug == 'true' && 'true' || '' }}
+        PREVIEW: ${{ inputs.preview == 'true' && '--preview' || '' }}
+        VMSHOT: ${{ github.workspace }}/scripts/vmshot.py
+      run: |
+        sudo podman rmi -f "$REF" >/dev/null || true
+        cp /usr/share/OVMF/OVMF_VARS_4M.fd /mnt/vm/vars.fd
+        # A demo account comes in through systemd credentials, so the disk
+        # image is exactly what bootc installed.
+        creds=$(python3 "$VMSHOT" credentials --out /mnt/vm/creds ${DEBUG_REPORT:+--debug})
+        result=boot-result/result.json
+        shoot() {
+          local mode=$1 screen
+          rm -rf /mnt/vm/frames /mnt/vm/serial.log "$result"
+          case "$mode" in
+            sdl-gl)
+              # 3D through virgl on Mesa's software renderer, shown in an
+              # SDL window on a virtual X screen. QEMU can't dump a 3D
+              # screen, so vmshot reads the frames from X.
+              pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
+              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
+              export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99 ;;
+            egl-headless)
+              node=$(ls /dev/dri/renderD* | head -1)
+              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display "egl-headless,rendernode=$node")
+              export LIBGL_ALWAYS_SOFTWARE=1 ;;
+            *)
+              screen=(-device virtio-vga,xres=1600,yres=900 -display none)
+              unset VMSHOT_X11_DISPLAY ;;
+          esac
+          echo "booting with a $mode screen"
+          qemu-system-x86_64 $creds -enable-kvm -machine q35 -cpu host -smp 4 -m 6144 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
+            -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
+            "${screen[@]}" \
+            -nic user,model=virtio-net-pci \
+            -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
+            -serial file:/mnt/vm/serial.log &
+          local qemu=$!
+          if [ "$DESKTOP" = none ]; then
+            python3 "$VMSHOT" console --qmp /mnt/vm/qmp.sock --serial /mnt/vm/serial.log --frames /mnt/vm/frames \
+              --out shots --id "$ID" --owner "$OWNER" --ref "$REF" --result "$result" || true
+          else
+            python3 "$VMSHOT" capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
+              --out shots --id "$ID" --owner "$OWNER" --ref "$REF" --result "$result" $PREVIEW || true
+          fi
+          if [ -n "$DEBUG_REPORT" ]; then
+            # Give the debug report time to reach the serial log.
+            for i in $(seq 1 60); do grep -q BOOTABLES-DEBUG-END /mnt/vm/serial.log && break; sleep 5; done
+            sed -n '/BOOTABLES-DEBUG-START/,/BOOTABLES-DEBUG-END/p' /mnt/vm/serial.log | tr -d '\r'
+          fi
+          kill "$qemu" || true
+          wait "$qemu" || true
+          if [ -n "$DEBUG_REPORT" ]; then
+            # What the screen said at the start and the end, read as text.
+            for f in /mnt/vm/frames/frame-005.png "$(ls /mnt/vm/frames/*.png | tail -1)"; do
+              [ -f "$f" ] || continue
+              echo "--- text on $(basename "$f") ---"
+              tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -60 || true
+            done
+          fi
+          echo "--- end of the serial console ---"
+          tail -n 40 /mnt/vm/serial.log || true
+        }
+        passed() { python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("ok") is True else 1)' "$result" 2>/dev/null; }
+        if [ "$DISPLAY_MODE" = auto ]; then
+          shoot plain
+          # Some desktops (niri, for one) show nothing on a plain virtual
+          # screen, so try again with a 3D one. Keep what the plain screen
+          # showed in case the 3D one shows less.
+          if ! passed; then
+            echo "::notice::$OWNER/$ID: no signed-in desktop on a plain screen, trying a 3D screen"
+            rm -rf /mnt/vm/plain && mkdir -p /mnt/vm/plain
+            [ -d "shots/$OWNER/$ID" ] && mv "shots/$OWNER/$ID" /mnt/vm/plain/shots
+            [ -f "$result" ] && cp "$result" /mnt/vm/plain/result.json
+            shoot sdl-gl
+            if ! passed && [ ! -d "shots/$OWNER/$ID" ] && [ -d /mnt/vm/plain/shots ]; then
+              mkdir -p "shots/$OWNER" && mv /mnt/vm/plain/shots "shots/$OWNER/$ID"
+              [ -f /mnt/vm/plain/result.json ] && cp /mnt/vm/plain/result.json "$result"
+            fi
+          fi
+        else
+          shoot "$DISPLAY_MODE"
+        fi
+        if [ ! -f "$result" ]; then
+          printf '{"ok": false, "mode": "boot", "reason": "the VM test did not finish"}\n' > "$result"
+        fi
+
+    - name: Verdict
+      id: verdict
+      if: always()
+      shell: bash
+      env:
+        ID: ${{ inputs.id }}
+        OWNER: ${{ inputs.owner }}
+        REF: ${{ inputs.ref }}
+        REQUIRE: ${{ inputs.require }}
+      run: |
+        result=boot-result/result.json
+        [ -f "$result" ] || printf '{"ok": false, "mode": "boot", "reason": "the image could not be pulled or installed"}\n' > "$result"
+        ok=$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("ok") is True else "false")' "$result")
+        reason=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("reason", ""))[:300])' "$result")
+        echo "ok=$ok" >> "$GITHUB_OUTPUT"
+        echo "reason=$reason" >> "$GITHUB_OUTPUT"
+        shots=$(ls "shots/$OWNER/$ID"/*.webp 2>/dev/null | wc -l)
+        {
+          echo "### Boot test: $OWNER/$ID"
+          echo
+          echo "| Image | Result | Screenshots |"
+          echo "|---|---|---|"
+          echo "| \`$REF\` | $([ "$ok" = true ] && echo '✅' || echo '❌') $reason | $shots in the \`shot-$OWNER-$ID\` artifact |"
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$ok" != true ]; then
+          echo "::warning::$OWNER/$ID: $reason"
+          if [ "$REQUIRE" = true ]; then exit 1; fi
+        fi

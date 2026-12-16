@@ -3,9 +3,9 @@
 
 Used by .github/workflows/vm-screenshots.yml:
 
-  vmshot.py targets --catalog URL [--only ID] [--limit N] [--sample]
+  vmshot.py targets --catalog URL|FILE [--only ID] [--limit N] [--sample] [--include-servers]
       Print a GitHub Actions matrix of images to boot: visible, passing checks,
-      amd64 and with a desktop.
+      amd64 and with a desktop (or, with --include-servers, without one).
 
   vmshot.py credentials --out DIR
       Write the QEMU options that hand the VM a demo account (user demo,
@@ -16,7 +16,12 @@ Used by .github/workflows/vm-screenshots.yml:
       Wait for the first screen to settle and keep it, sign in to the demo
       account with the keyboard and keep the desktop, then press the Super key
       and keep what that shows. Text consoles, blank screens and repeats of the
-      screen before are left out.
+      screen before are left out. With --result FILE, also write whether the
+      VM reached a signed-in desktop (the boot test on pull requests).
+
+  vmshot.py console --qmp SOCKET --serial FILE --frames DIR --out DIR --id ID --owner OWNER --ref REF --result FILE
+      For an image with no desktop: wait for a login prompt on the serial
+      console, keep a picture of the screen and write the result.
 """
 from __future__ import annotations
 
@@ -24,6 +29,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import socket
 import sys
@@ -34,10 +40,17 @@ from pathlib import Path
 USER, PASSWORD = "demo", "bootables"
 
 
-def cmd_targets(args) -> int:
-    req = urllib.request.Request(args.catalog, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
+def read_catalog(where: str) -> dict:
+    """The catalog from a URL, or from a file (the one PR checks just built)."""
+    if not where.startswith(("https://", "http://")):
+        return json.loads(Path(where).read_text())
+    req = urllib.request.Request(where, headers={"User-Agent": "bootables-catalog (+https://github.com/tuna-os/bootables)"})
     with urllib.request.urlopen(req, timeout=30) as r:
-        cat = json.load(r)
+        return json.load(r)
+
+
+def cmd_targets(args) -> int:
+    cat = read_catalog(args.catalog)
     out = []
     for e in cat.get("entries", []):
         if args.only and e["id"] not in args.only.replace(",", " ").split():
@@ -45,7 +58,7 @@ def cmd_targets(args) -> int:
         check = e.get("check") or {}
         if e.get("hidden") or not check.get("ok") or not check.get("digest"):
             continue
-        if e.get("desktop") == "none" or "amd64" not in e.get("architectures", []):
+        if (e.get("desktop") == "none" and not args.include_servers) or "amd64" not in e.get("architectures", []):
             continue
         out.append({"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{check['digest']}",
                     "backend": e.get("backend", "ostree"), "desktop": e["desktop"]})
@@ -327,9 +340,40 @@ def cmd_capture(args) -> int:
             im.thumbnail((640, 640))
             im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
+    write_result(args.result, signed_in_result(taken))
     if not taken:
         print(f"::warning::{args.owner}/{args.id}: no screenshot looked like a desktop")
         return 0
+    save_shots(args, taken)
+    return 0
+
+
+SIGNED_IN = ("Signed in", "After pressing the Super key")
+
+
+def signed_in_result(taken: list[tuple[str, Path]]) -> dict:
+    """Whether the VM reached a signed-in desktop. A screen after signing in is
+    kept only when it looks like a desktop and differs from the one before, so
+    keeping one of them means the sign-in got past the login screen."""
+    captions = [c for c, _ in taken]
+    if any(c in SIGNED_IN for c in captions):
+        return {"ok": True, "mode": "desktop", "reason": "reached a signed-in desktop", "shots": captions}
+    if captions:
+        why = "the login screen came up, but signing in to the demo account did not reach a desktop"
+    else:
+        why = "no screen that looked like a desktop or a login screen came up"
+    return {"ok": False, "mode": "desktop", "reason": why, "shots": captions}
+
+
+def write_result(path: str | None, result: dict) -> None:
+    if path:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(result, indent=1) + "\n")
+    print(f"result: {'passed' if result['ok'] else 'failed'}: {result['reason']}")
+
+
+def save_shots(args, taken: list[tuple[str, Path]]) -> None:
+    from PIL import Image
     out = Path(args.out) / args.owner / args.id
     out.mkdir(parents=True, exist_ok=True)
     shots = []
@@ -344,6 +388,48 @@ def cmd_capture(args) -> int:
             "takenAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "shots": shots}
     (out / "shots.json").write_text(json.dumps(meta, indent=1) + "\n")
     print(f"kept {len(shots)} screenshots in {out}")
+
+
+LOGIN_PROMPT = re.compile(r"(?m)^\S+ login: *$")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def has_login_prompt(serial_text: str) -> bool:
+    """A getty's prompt ("host login: ") on the serial console."""
+    return bool(LOGIN_PROMPT.search(ANSI.sub("", serial_text.replace("\r", ""))))
+
+
+def cmd_console(args) -> int:
+    qmp = QMP(args.qmp)
+    cam = Camera(qmp, Path(args.frames))
+    serial = Path(args.serial)
+    start = time.monotonic()
+    found = False
+    while time.monotonic() - start < args.max_seconds:
+        time.sleep(5)
+        text = serial.read_text(errors="replace") if serial.is_file() else ""
+        if has_login_prompt(text):
+            found = True
+            break
+    elapsed = time.monotonic() - start
+    if found:
+        # Let the screen's own getty draw its prompt too.
+        time.sleep(10)
+        result = {"ok": True, "mode": "login", "reason": f"reached a login prompt after {elapsed:.0f} seconds"}
+        caption = "Login prompt"
+    else:
+        result = {"ok": False, "mode": "login",
+                  "reason": f"no login prompt on the serial console within {args.max_seconds} seconds"}
+        caption = "The screen when the test gave up"
+    try:
+        taken = [(caption, cam.frame())]
+    except RuntimeError as exc:
+        print(f"screendump failed: {exc}")
+        taken = []
+    result["shots"] = [c for c, _ in taken]
+    write_result(args.result, result)
+    if taken:
+        save_shots(args, taken)
     return 0
 
 
@@ -355,6 +441,7 @@ def main() -> int:
     t.add_argument("--only", default="")
     t.add_argument("--limit", type=int, default=0)
     t.add_argument("--sample", action="store_true", help="keep one image per desktop and backend")
+    t.add_argument("--include-servers", action="store_true", help="also boot images with no desktop")
     k = sub.add_parser("credentials")
     k.add_argument("--out", required=True)
     k.add_argument("--debug", action="store_true", help="also report on the demo account in the serial log")
@@ -368,8 +455,20 @@ def main() -> int:
     c.add_argument("--min-seconds", type=int, default=150)
     c.add_argument("--max-seconds", type=int, default=600)
     c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
+    c.add_argument("--result", help="write whether the VM reached a signed-in desktop to this JSON file")
+    s = sub.add_parser("console")
+    s.add_argument("--qmp", required=True)
+    s.add_argument("--serial", required=True)
+    s.add_argument("--frames", required=True)
+    s.add_argument("--out", required=True)
+    s.add_argument("--id", required=True)
+    s.add_argument("--owner", required=True)
+    s.add_argument("--ref", required=True)
+    s.add_argument("--result", required=True)
+    s.add_argument("--max-seconds", type=int, default=600)
     args = ap.parse_args()
-    return {"targets": cmd_targets, "credentials": cmd_credentials, "capture": cmd_capture}[args.cmd](args)
+    return {"targets": cmd_targets, "credentials": cmd_credentials, "capture": cmd_capture,
+            "console": cmd_console}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  # To start PR checks on the branch when there is no BOT_TOKEN.
+  # To start PR checks on the branch when there is no bot token.
   actions: write
 
 concurrency:
@@ -27,9 +27,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          # BOT_TOKEN (optional) lets the new PR start its own checks; a PR opened
-          # with the built-in token does not trigger other workflows.
-          token: ${{ secrets.BOT_TOKEN || github.token }}
+          # A bot token (the BST_BOT_TOKEN org secret, else a BOT_TOKEN repo
+          # secret; both optional) lets the new PR start its own checks; a PR
+          # opened with the built-in token does not trigger other workflows.
+          token: ${{ secrets.BST_BOT_TOKEN || secrets.BOT_TOKEN || github.token }}
 
       - uses: actions/setup-python@v7
         with:
@@ -51,8 +52,8 @@ jobs:
 
       - name: Open or update the pull request
         env:
-          GH_TOKEN: ${{ secrets.BOT_TOKEN || github.token }}
-          HAS_BOT_TOKEN: ${{ secrets.BOT_TOKEN != '' }}
+          GH_TOKEN: ${{ secrets.BST_BOT_TOKEN || secrets.BOT_TOKEN || github.token }}
+          HAS_BOT_TOKEN: ${{ secrets.BST_BOT_TOKEN != '' || secrets.BOT_TOKEN != '' }}
           NUMBER: ${{ github.event.issue.number }}
           LISTING: ${{ steps.write.outputs.path }}
         run: |

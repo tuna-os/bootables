@@ -17,3 +17,4 @@ homepage: https://github.com/astrovm/amyos
 keywords:
 - minimal
 maintainers: []
+# throwaway: exercises the boot test in #PR CI; reverted before merge

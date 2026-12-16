@@ -18,3 +18,4 @@ keywords:
 - base image
 maintainers: []
 experimental: true
+# throwaway: exercises the boot test in #PR CI; reverted before merge

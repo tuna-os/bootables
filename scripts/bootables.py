@@ -520,36 +520,37 @@ def mentions(text: str, login: str) -> bool:
     return bool(re.search(pat, body, re.IGNORECASE))
 
 
-def authority(author: str, source: str, gh: GitHub) -> tuple[str | None, str]:
+def authority(author: str, source: str, gh: GitHub) -> tuple[str | None, str, str | None]:
     """Public evidence that author can speak for the source repository.
 
-    Returns (evidence, "") or (None, why not). Each signal needs push access to
+    Returns (evidence, "", owner type) or (None, why not, owner type), where
+    the owner type is "User", "Organization" or None if unknown. Each signal needs push access to
     the repository or ownership of it to fake: owning a user repository, public
     membership of the owning organization, or being named in the repository's
     CODEOWNERS, MAINTAINERS or .github/bootables.yml on its default branch."""
     if not LOGIN_RX.fullmatch(author):
-        return None, f"{author} is not a GitHub user who can be checked"
+        return None, f"{author} is not a GitHub user who can be checked", None
     owner, _, name = source.partition("/")
     st, repo = gh.get(f"/repos/{q(owner)}/{q(name)}")
     if st != 200 or not isinstance(repo, dict):
-        return None, f"the source repository {source} could not be read; it must exist and be public"
+        return None, f"the source repository {source} could not be read; it must exist and be public", None
     if repo.get("private"):
-        return None, f"the source repository {source} is private"
+        return None, f"the source repository {source} is private", None
     full = repo.get("full_name") or ""
     if full.lower() != source.lower():
-        return None, f"the source repository {source} has moved to {full}; update source in image.yml"
+        return None, f"the source repository {source} has moved to {full}; update source in image.yml", None
     real = (repo.get("owner") or {}).get("login") or owner
     kind = (repo.get("owner") or {}).get("type")
     if kind == "User" and real.lower() == author.lower():
-        return f"{author} owns {source}", ""
+        return f"{author} owns {source}", "", kind
     if kind == "Organization":
         st, _ = gh.get(f"/orgs/{q(real)}/public_members/{q(author)}")
         if st == 204:
-            return f"{author} is a public member of the {real} organization", ""
+            return f"{author} is a public member of the {real} organization", "", kind
     for path in CODEOWNERS_PATHS + MAINTAINERS_PATHS:
         st, body = gh.get(f"/repos/{q(owner)}/{q(name)}/contents/{path}", raw=True)
         if st == 200 and isinstance(body, bytes) and mentions(body.decode(errors="replace"), author):
-            return f"{author} is named in {source}'s {path}", ""
+            return f"{author} is named in {source}'s {path}", "", kind
     st, body = gh.get(f"/repos/{q(owner)}/{q(name)}/contents/{BOOTABLES_FILE}", raw=True)
     if st == 200 and isinstance(body, bytes):
         try:
@@ -557,17 +558,22 @@ def authority(author: str, source: str, gh: GitHub) -> tuple[str | None, str]:
         except Exception:  # noqa: BLE001
             names = []
         if isinstance(names, list) and author.lower() in [str(n).lower().lstrip("@") for n in names]:
-            return f"{author} is named in {source}'s {BOOTABLES_FILE}", ""
+            return f"{author} is named in {source}'s {BOOTABLES_FILE}", "", kind
     whose = f"the {real} organization" if kind == "Organization" else f"the user {real}"
-    return None, f"{author} could not be shown to speak for {source}, which belongs to {whose}"
+    return None, f"{author} could not be shown to speak for {source}, which belongs to {whose}", kind
 
 
-def authority_advice(author: str, source: str) -> str:
+def authority_advice(author: str, source: str, kind: str | None) -> str | None:
+    """How the author can qualify, or None when nothing they can do on GitHub would help."""
     owner = source.split("/")[0]
+    if kind is None:
+        return None
+    first = (f"  - make your membership of the `{owner}` organization public "
+             f"(https://github.com/orgs/{owner}/people, then set your membership to Public), or\n"
+             if kind == "Organization" else
+             f"  - open the pull request from the `{owner}` account, which owns the repository, or\n")
     return (f"To have `{source}` listed without waiting for a maintainer, `{author}` can show they speak for it "
-            f"in any one of these ways, then re-run the checks:\n"
-            f"  - make your membership of the `{owner}` organization public "
-            f"(https://github.com/orgs/{owner}/people, then set your membership to Public), or\n"
+            f"in any one of these ways, then re-run the checks:\n" + first +
             f"  - add `@{author}` to the repository's `CODEOWNERS` on its default branch, or\n"
             f"  - add `{BOOTABLES_FILE}` with `maintainers: [{author}]` on its default branch.")
 
@@ -774,12 +780,15 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
             notes.append(f"{where}: {kind} by its maintainer {author}")
         else:
             for src in sorted({str(d["source"]) for d in (base, head) if d}):
-                evidence, why = authority(author, src, gh) if gh else (None, f"{author}'s link to {src} was not checked")
+                evidence, why, owner_type = (authority(author, src, gh) if gh else
+                                             (None, f"{author}'s link to {src} was not checked", None))
                 if evidence:
                     notes.append(f"{where}: {kind}; {evidence}")
                 else:
                     reasons.append(f"{where}: {why}")
-                    advice.append(authority_advice(author, src))
+                    tip = authority_advice(author, src, owner_type)
+                    if tip:
+                        advice.append(tip)
         if head is None:
             continue
         renamed = base is not None and (head.get("name"), head.get("variant")) != (base.get("name"), base.get("variant"))

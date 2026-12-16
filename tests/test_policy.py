@@ -49,28 +49,28 @@ def listing(owner="acme", id_="acme-os", **kw):
 class Authority(unittest.TestCase):
     def test_user_owns_repository(self):
         gh = FakeGitHub({"/repos/alice/acme-os": repo("alice/acme-os", "User")})
-        ev, _ = bootables.authority("Alice", "alice/acme-os", gh)
+        ev, _, _ = bootables.authority("Alice", "alice/acme-os", gh)
         self.assertIn("owns", ev)
 
     def test_public_org_member(self):
         gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"), "/orgs/acme/public_members/alice": (204, None)})
-        ev, _ = bootables.authority("alice", "acme/acme-os", gh)
+        ev, _, _ = bootables.authority("alice", "acme/acme-os", gh)
         self.assertIn("public member", ev)
 
     def test_private_member_is_not_enough(self):
         gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os")})
-        ev, why = bootables.authority("alice", "acme/acme-os", gh)
+        ev, why, _ = bootables.authority("alice", "acme/acme-os", gh)
         self.assertIsNone(ev)
         self.assertIn("could not be shown to speak for acme/acme-os", why)
 
     def test_codeowners(self):
         gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"),
                          "/repos/acme/acme-os/contents/.github/CODEOWNERS": (200, "# @mallory\n*  @acme/core @Alice\n")})
-        ev, _ = bootables.authority("alice", "acme/acme-os", gh)
+        ev, _, _ = bootables.authority("alice", "acme/acme-os", gh)
         self.assertIn("CODEOWNERS", ev)
-        ev, _ = bootables.authority("mallory", "acme/acme-os", gh)
+        ev, _, _ = bootables.authority("mallory", "acme/acme-os", gh)
         self.assertIsNone(ev, "a name in a comment does not count")
-        ev, _ = bootables.authority("ali", "acme/acme-os", gh)
+        ev, _, _ = bootables.authority("ali", "acme/acme-os", gh)
         self.assertIsNone(ev, "a prefix of a login does not count")
 
     def test_maintainers_file_and_bootables_file(self):
@@ -233,6 +233,13 @@ class Decide(unittest.TestCase):
         self.assertFalse(d["automerge"])
         self.assertIn("could not be shown", d["reasons"][0])
         self.assertIn("make your membership of the `newco` organization public", d["advice"][0])
+
+    def test_advice_for_a_user_repository(self):
+        self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
+        gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os", "User")})
+        d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
+        self.assertNotIn("organization", d["advice"][0])
+        self.assertIn("from the `newco` account", d["advice"][0])
 
     def test_new_listing_that_imitates_another_owner_waits(self):
         self.head[("newco", "bluefin-plus")] = listing("newco", "bluefin-plus", name="Bluefin Plus")

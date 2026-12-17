@@ -1,14 +1,21 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "local>tuna-os/.github"
   ],
   "packageRules": [
     {
-      "description": "VM screenshots stay on ubuntu-24.04: bootc can't read partition types on ubuntu-26.04 runners",
-      "matchManagers": ["github-actions"],
-      "matchDepTypes": ["github-runner"],
-      "matchFileNames": [".github/workflows/vm-screenshots.yml"],
+      "description": "VM screenshots and the PR boot job stay on ubuntu-24.04: bootc can't read partition types on ubuntu-26.04 runners",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "github-runner"
+      ],
+      "matchFileNames": [
+        ".github/workflows/vm-screenshots.yml",
+        ".github/workflows/pr-checks.yml"
+      ],
       "enabled": false
     }
   ]

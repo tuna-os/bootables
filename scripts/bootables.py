@@ -1314,7 +1314,7 @@ def cmd_build(args) -> int:
         old = prev.get(data["id"], {})
         e = {k: data[k] for k in ("id", "name", "variant", "summary", "image", "tag", "otherTags", "source", "signature",
                                   "desktop", "base", "backend", "architectures", "homepage", "documentation", "license",
-                                  "keywords", "maintainers", "experimental") if k in data}
+                                  "keywords", "maintainers", "experimental", "recommended", "variantNote") if k in data}
         e["owner"] = p.parent.parent.name
         e["family"] = family_for(e["owner"], families)
         e["desktopName"] = data.get("desktopName") or DESKTOP_NAMES.get(data["desktop"], data["desktop"])

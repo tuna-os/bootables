@@ -169,11 +169,22 @@
     [/gnome/i, "The GNOME desktop: a clean, touch-friendly layout."],
     [/kde|plasma/i, "The KDE Plasma desktop: a familiar layout, especially from Windows."]
   ];
+  // A variant often combines terms ("Developer, GNOME, NVIDIA"), so for a
+  // variant every matching gloss is shown, but only the first of the three
+  // NVIDIA entries, which go from most to least specific. A listing with no
+  // variant falls back to its summary, where only the first match counts,
+  // because summaries mention terms in passing.
   function variantGloss(e) {
     if (e.variantNote) return e.variantNote;
-    var s = (e.variant || "") + " " + (e.summary || "");
-    for (var i = 0; i < VARIANT_GLOSS.length; i++) if (VARIANT_GLOSS[i][0].test(s)) return VARIANT_GLOSS[i][1];
-    return "";
+    var s = e.variant || e.summary || "", all = !!e.variant;
+    var out = [], nvidia = false;
+    for (var i = 0; i < VARIANT_GLOSS.length; i++) {
+      if (!VARIANT_GLOSS[i][0].test(s)) continue;
+      if (i < 3) { if (nvidia) continue; nvidia = true; }
+      out.push(VARIANT_GLOSS[i][1]);
+      if (!all) break;
+    }
+    return out.join(" ");
   }
   // Sibling listings sometimes share one summary (secureblue, wayblue). When a
   // card's summary is identical to a sibling product's in the same family, lead
@@ -386,14 +397,18 @@
 
   // Featured curation, for first-time visitors: a desktop is eligible only if
   // it is not experimental/pre-alpha, not stale, passing its checks, has a
-  // screenshot, and installs with Escape Hatch. Among eligible desktops we
-  // prefer the no-USB install and well-known, broadly compatible projects.
-  // There is no hand-picked override list; a listing earns featuring by
-  // meeting the bar, and loses it the night it stops meeting it.
+  // screenshot, and installs with Escape Hatch from a button on its page (a
+  // desktop that needs a pasted custom image reference is not a first pick).
+  // Among eligible desktops we prefer the no-USB install. FEATURED_BOOST is
+  // the one hand-picked input: it ranks a few well-known, broadly compatible
+  // projects higher among eligible desktops. It never makes a desktop
+  // eligible, so a boosted desktop still loses featuring the night it stops
+  // meeting the bar. CONTRIBUTING.md documents it; keep the two in step.
   var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
   function featuredEligible(e) {
+    var mode = ehInfo(e).mode;
     return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
-      !/pre-alpha|experimental/i.test(e.summary || "") && ehInfo(e).mode !== "none";
+      !/pre-alpha|experimental/i.test(e.summary || "") && (mode === "move" || mode === "link");
   }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
@@ -847,7 +862,9 @@
       ]));
     } else {
       kids.push(el("p", { class: "note beforeinstall" }, [
-        "Before you install: back up files you care about. Installing usually replaces the system you have now, and the computer restarts during the install. ",
+        x.eh.migrateLink
+          ? "Before you install: back up files you care about. Install on this computer keeps your current system on the startup menu, but it is early software. A USB install usually replaces the system you have now. The computer restarts during either install. "
+          : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",
         el("a", { href: "start.html", text: "Trying Linux for the first time? Read this first" }), "."]));
     }
     kids.push(el("details", { class: "advanced" }, [

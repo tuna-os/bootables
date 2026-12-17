@@ -1,8 +1,8 @@
 # Bootables newcomer experience: design doc
 
-Status: proposal, approved in direction by James 2026-12-17. This document
-describes where bootables.org should go; it changes no site behavior by
-itself. Implementation is tracked in the issues linked throughout.
+Status: approved in direction by James 2026-12-17; the first phase shipped
+in PR 45 the same day. This document describes where bootables.org should
+go. Remaining work is tracked in the issues linked throughout.
 
 ## 1. Audience and ambition
 

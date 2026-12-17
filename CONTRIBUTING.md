@@ -193,10 +193,13 @@ summary says what changes if you pick that one.
 **Featuring.** The home page features desktops for first-time visitors. A
 desktop is eligible only when it is not experimental or pre-alpha, is
 actively maintained, passes its nightly checks, has screenshots, and
-installs with Escape Hatch. Among eligible desktops the site prefers the
-no-USB install and broadly compatible, well-known projects. There is no
-hand-picked override: meeting the bar is how a desktop gets featured, and
-stopping meeting it is how it stops.
+installs with Escape Hatch from a button on its page. Among eligible
+desktops the site prefers the no-USB install. It also ranks a short,
+hand-picked list of broadly compatible, well-known projects higher
+(`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin and Aurora).
+That list only changes the order among eligible desktops: it never makes a
+desktop eligible, and a desktop on it stops being featured the night it
+stops meeting the bar.
 
 **Variants.** If your product has variants, mark the one a newcomer should
 start with `recommended: true` in its `image.yml` (at most one per name),

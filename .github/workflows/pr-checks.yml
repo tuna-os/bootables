@@ -72,7 +72,7 @@ jobs:
 
       # A browsable preview of the site as this PR would publish it, without
       # needing Cloudflare or a Pages deployment: download the artifact,
-      # unzip, and serve it (python3 -m http.server -d _preview). Built
+      # unzip it into a folder, and serve that folder. Built
       # against the last published catalog so listings stay visible; the
       # plain build above has no status and would show none.
       - name: Build a site preview
@@ -82,9 +82,10 @@ jobs:
             --out _preview
           {
             echo "### Site preview"
-            echo "Download the \`site-preview\` artifact from this run, unzip it, and serve it:"
+            echo "Download the \`site-preview\` artifact from this run, unzip it into a folder, and serve that folder:"
             echo '```'
-            echo "python3 -m http.server -d _preview"
+            echo "unzip site-preview.zip -d site-preview"
+            echo "python3 -m http.server -d site-preview"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

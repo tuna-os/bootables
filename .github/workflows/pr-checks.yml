@@ -70,6 +70,32 @@ jobs:
           if [ -f status.json ]; then status=(--status status.json); fi
           python3 scripts/bootables.py build --no-download "${status[@]}" --out _site
 
+      # A browsable preview of the site as this PR would publish it, without
+      # needing Cloudflare or a Pages deployment: download the artifact,
+      # unzip, and serve it (python3 -m http.server -d _preview). Built
+      # against the last published catalog so listings stay visible; the
+      # plain build above has no status and would show none.
+      - name: Build a site preview
+        run: |
+          python3 scripts/bootables.py build \
+            --previous https://tuna-os.github.io/bootables/v1/catalog.json \
+            --out _preview
+          {
+            echo "### Site preview"
+            echo "Download the \`site-preview\` artifact from this run, unzip it, and serve it:"
+            echo '```'
+            echo "python3 -m http.server -d _preview"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the site preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-preview
+          path: _preview
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Pick the listings to boot
         id: boot
         if: steps.changed.outputs.count != '0'

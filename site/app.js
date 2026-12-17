@@ -148,6 +148,44 @@
     for (var i = 0; i < list.length; i++) if (list[i].screenshots && list[i].screenshots.length) return list[i].screenshots[0];
     return null;
   }
+  // The variant a newcomer should start with: an explicit "recommended": true
+  // in the listing wins; otherwise the plain (no-variant) listing, else the
+  // first non-experimental one. Listing authors can override the default.
+  function recommended(list) {
+    return list.filter(function (e) { return e.recommended; })[0] ||
+      list.filter(function (e) { return !e.variant && !e.experimental; })[0] ||
+      list.filter(function (e) { return !e.experimental; })[0] || lead(list);
+  }
+  // One-sentence glosses for variant terms a newcomer meets at the point of choice.
+  var VARIANT_GLOSS = [
+    [/nvidia.*open|open.*nvidia/i, "For NVIDIA graphics cards (RTX 20-series, GTX 16-series and newer), using NVIDIA's open driver."],
+    [/nvidia.*legacy|legacy.*nvidia/i, "For older NVIDIA graphics cards that the open driver no longer supports."],
+    [/nvidia/i, "For computers with an NVIDIA graphics card."],
+    [/\bdx\b|developer/i, "Adds developer tools. Most people do not need this."],
+    [/\bgdx\b/i, "Adds AI and GPU developer tools. Most people do not need this."],
+    [/\blts\b|long.term/i, "Long-term support: updates change less often, for a steadier system."],
+    [/deck|handheld/i, "For handheld gaming PCs such as the Steam Deck."],
+    [/\barm\b/i, "For ARM computers, not ordinary Intel/AMD PCs."],
+    [/gnome/i, "The GNOME desktop: a clean, touch-friendly layout."],
+    [/kde|plasma/i, "The KDE Plasma desktop: a familiar layout, especially from Windows."]
+  ];
+  function variantGloss(e) {
+    if (e.variantNote) return e.variantNote;
+    var s = (e.variant || "") + " " + (e.summary || "");
+    for (var i = 0; i < VARIANT_GLOSS.length; i++) if (VARIANT_GLOSS[i][0].test(s)) return VARIANT_GLOSS[i][1];
+    return "";
+  }
+  // Sibling listings sometimes share one summary (secureblue, wayblue). When a
+  // card's summary is identical to a sibling product's in the same family, lead
+  // with what actually differs: the desktop it shows.
+  function cardSummary(list, familySummaries) {
+    var main = recommended(list);
+    var s = main.summary || "";
+    if (s && familySummaries && familySummaries[s] > 1 && main.desktopName &&
+        s.toLowerCase().indexOf(main.desktopName.toLowerCase()) < 0)
+      return main.desktopName + " desktop. " + s;
+    return s;
+  }
   function initials(name) {
     var words = (name || "?").split(/[^A-Za-z0-9]+/).filter(Boolean);
     if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
@@ -315,18 +353,22 @@
   }
 
   // ------------------------------------------------------------ browse
-  function productCard(list) {
-    var main = lead(list);
+  function productCard(list, familySummaries) {
+    var main = recommended(list);
     var meta = [main.desktopName, main.base].filter(Boolean).join(" · ");
     var kids = [
       el("h4", {}, [el("a", { href: page(main), text: main.name })]),
-      main.summary ? el("p", { class: "sum", text: main.summary }) : null,
+      cardSummary(list, familySummaries) ? el("p", { class: "sum", text: cardSummary(list, familySummaries) }) : null,
       meta ? el("p", { class: "meta", text: meta }) : null,
       flags(main)
     ];
     if (list.length > 1) {
+      kids.push(el("p", { class: "starthere", text: "New here? Start with " + (main.variant || "the standard version") + "." }));
       kids.push(el("div", { class: "variants", role: "group", "aria-label": "Variants of " + main.name }, list.map(function (e) {
-        return el("a", { class: "variant", href: page(e), text: e.variant || "Standard", "aria-label": title(e) });
+        var start = e.id === main.id;
+        return el("a", { class: "variant" + (start ? " start" : ""), href: page(e),
+          text: (e.variant || "Standard") + (start ? " \u00b7 start here" : ""),
+          "aria-label": title(e) + (start ? " (recommended starting point)" : "") });
       })));
     }
     return el("div", { class: "card" }, [thumb(firstShot([main].concat(list)), main.name), el("div", { class: "body" }, kids)]);
@@ -342,13 +384,26 @@
     return order.map(function (k) { return products[k]; });
   }
 
+  // Featured curation, for first-time visitors: a desktop is eligible only if
+  // it is not experimental/pre-alpha, not stale, passing its checks, has a
+  // screenshot, and installs with Escape Hatch. Among eligible desktops we
+  // prefer the no-USB install and well-known, broadly compatible projects.
+  // There is no hand-picked override list; a listing earns featuring by
+  // meeting the bar, and loses it the night it stops meeting it.
+  var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
+  function featuredEligible(e) {
+    return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
+      !/pre-alpha|experimental/i.test(e.summary || "") && ehInfo(e).mode !== "none";
+  }
   function featuredArea(host, groups) {
-    // Products with screenshots; those Escape Hatch opens directly come first, one per family before repeats.
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
-      var withLink = g.filter(function (e) { return ehInfo(e).mode !== "none" && ehInfo(e).mode !== "custom"; })[0];
-      var m = withLink || lead(g);
-      return { list: g, main: m, score: (withLink ? 4 : 0) + (ehInfo(m).mode !== "none" ? 2 : 0) + Math.min(3, (m.screenshots || []).length) };
-    }).sort(function (a, b) { return b.score - a.score; });
+      var ok = g.filter(featuredEligible);
+      if (!ok.length) return null;
+      var m = ok.filter(function (e) { return e.id === recommended(g).id; })[0] || ok[0];
+      var score = (ehInfo(m).mode === "move" ? 4 : 2) + Math.min(3, (m.screenshots || []).length) +
+        (FEATURED_BOOST[m.id] || 0);
+      return { list: g, main: m, score: score };
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score; });
     var picked = [], fams = {};
     cands.forEach(function (c) {
       var f = c.main.family ? c.main.family.id : c.main.owner;
@@ -373,7 +428,7 @@
           el("div", { class: "fmeta" }, [
             e.desktopName ? el("span", { text: e.desktopName }) : null,
             e.base ? el("span", { text: e.base }) : null,
-            ehInfo(e).mode !== "none" ? el("span", { class: "eh", text: "Installs with Escape Hatch" }) : null
+            el("span", { class: "eh", text: "Good first desktop \u00b7 installs with Escape Hatch" })
           ])
         ]),
         el("div", { class: "frame" }, [el("img", { src: shot.url, alt: "", loading: i ? "lazy" : "eager", decoding: "async" })])
@@ -407,9 +462,9 @@
         wall.appendChild(el("img", { src: firstShot(g).url, alt: "", loading: "lazy", decoding: "async" }));
       });
       var spots = document.getElementById("spots") || el("div", {});
-      groups.filter(function (g) { return used.indexOf(g) < 0; })
+      groups.filter(function (g) { return used.indexOf(g) < 0 && g.some(featuredEligible); })
         .sort(function (a, b) { return (firstShot(b) ? 1 : 0) - (firstShot(a) ? 1 : 0); }).slice(0, 2).forEach(function (g) {
-          var m = lead(g);
+          var m = recommended(g);
           spots.appendChild(el("a", { class: "spot", href: page(m) }, [
             thumb(firstShot(g), m.name),
             el("div", {}, [el("div", { class: "name", text: m.name }), el("div", { class: "sub", text: m.summary || m.desktopName })])
@@ -419,7 +474,8 @@
 
       var stats = document.getElementById("stats") || el("div", {});
       var ehCount = entries.filter(function (e) { return ehInfo(e).mode !== "none"; }).length;
-      [[entries.length, entries.length === 1 ? "image" : "images"], [families.length, families.length === 1 ? "family" : "families"],
+      [[entries.length, servers ? "server and base images" : "desktop images"],
+        [families.length, families.length === 1 ? "family" : "families"],
         [ehCount, "install with Escape Hatch"]].forEach(function (s) {
         stats.appendChild(el("div", { class: "stat" }, [el("div", {}, [el("b", { text: String(s[0]) }), el("span", { text: s[1] })])]));
       });
@@ -479,7 +535,10 @@
         var shown = entries.filter(function (e) { return passes(e) && hits(e); });
         grid.textContent = "";
         jump.textContent = "";
-        count.textContent = shown.length + (shown.length === 1 ? " image" : " images");
+        count.textContent = shown.length + (servers ? (shown.length === 1 ? " image" : " images")
+          : (shown.length === 1 ? " desktop" : " desktops"));
+        var bento = document.querySelector(".bento");
+        if (bento) bento.hidden = !shown.length;
         if (!shown.length) {
           grid.appendChild(el("div", { class: "empty" }, [el("strong", { text: "No images match." }), "Try another word or filter."]));
         }
@@ -499,7 +558,11 @@
           if (f.homepage) head.push(el("a", { href: f.homepage }, ["Project site", icon("arrow-up-right")]));
           grid.appendChild(el("section", { class: "family", id: familyId(f), "aria-label": f.name }, [
             el("div", { class: "familyhead" }, head),
-            el("div", { class: "cards" }, prods.map(productCard))
+            el("div", { class: "cards" }, prods.map(function (g) {
+              var sums = {};
+              mine.forEach(function (e) { if (e.summary) sums[e.summary] = (sums[e.summary] || 0) + 1; });
+              return productCard(g, sums);
+            }))
           ]));
         });
         grid.appendChild(el("section", { class: "family", "aria-label": "Add an image" }, [el("div", { class: "cards" }, [
@@ -520,8 +583,10 @@
         chips.appendChild(el("label", { class: "facetwrap" }, [el("span", { class: "facetlabel", text: f.label }), sel]));
       });
       var ehBtn = null;
-      if (ehCount) {
-        ehBtn = el("button", { class: "seg toggle", type: "button", "aria-pressed": ehOnly ? "true" : "false" }, [icon("download"), "Escape Hatch"]);
+      if (ehCount && ehCount < entries.length) {
+        ehBtn = el("button", { class: "seg toggle", type: "button", "aria-pressed": ehOnly ? "true" : "false",
+          title: "Show only desktops that install with Escape Hatch" },
+          [icon("download"), "Only Escape Hatch installs"]);
         ehBtn.addEventListener("click", function () { ehOnly = !ehOnly; update(); });
         chips.appendChild(ehBtn);
       }
@@ -708,14 +773,17 @@
         : "Escape Hatch for Mac can't open this image yet. Open this page on Windows or Linux."]);
     } else if (x.mode === "custom") {
       row.appendChild(el("a", { class: "install", href: x.download }, [icon("usb"), "Install with Escape Hatch"]));
-      hint = el("p", { class: "ehhint" }, ["Download Escape Hatch for Windows, macOS or Linux, then add this image as a custom image. ",
+      hint = el("p", { class: "ehhint" }, ["Download Escape Hatch, then add this desktop as a custom image. On Windows or Linux it can install on this computer; on a Mac it writes a USB installer. ",
         el("a", { href: "#install", text: "See how" })]);
     } else {
       var b = el("button", { type: "button", class: "install" }, [icon("copy"), el("span", { "data-label": true, text: "Copy install command" })]);
       b.addEventListener("click", function () { copyText(cmd, b); });
       row.appendChild(b);
-      hint = el("p", { class: "ehhint" }, [x.eh.reason ? "Not in Escape Hatch: " + cap(x.eh.reason) + ". " : "",
-        "Run the command on a computer that already runs a bootc system. ", el("a", { href: "#switch", text: "See the command" })]);
+      hint = el("p", { class: "ehhint" }, ["This desktop does not install with Escape Hatch yet, so there is no guided install for it. ",
+        x.eh.reason ? cap(x.eh.reason) + ". " : "",
+        "New to Linux? ", el("a", { href: "./?eh=1#images", text: "Pick a desktop that installs with Escape Hatch" }),
+        " instead. The command below is for computers that already run a system like this. ",
+        el("a", { href: "#switch", text: "See the command" })]);
     }
     row.appendChild(el("a", { class: "textlink", href: "https://github.com/" + e.source }, [icon("code"), "Source"]));
     if (e.homepage) row.appendChild(el("a", { class: "textlink", href: e.homepage }, [icon("arrow-up-right"), "Homepage"]));
@@ -725,12 +793,12 @@
     ] : [
       el("span", {}, [icon("laptop"), (x.mode === "move" ? "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes" : "") : "Writes") +
         (x.eh.link ? " a USB installer from " + (x.eh.link.indexOf("bootables=") >= 0 ? "Windows or Linux" : "Windows, macOS or Linux") : "")]),
-      el("a", { href: "#switch" }, [icon("terminal"), "Already running a bootc system?"])
+      el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
     return [row, hint, context];
   }
 
-  function installSection(e, x) {
+  function installSection(e, x, similar) {
     var cmd = "sudo bootc switch " + e.ref;
     var kids = [el("h2", { id: "install", text: "Install" })];
     function refs() {
@@ -767,18 +835,33 @@
         el("p", { text: "Open Escape Hatch and choose a custom image. Paste this image reference, and enter " + x.eh.signedBy + " as the signer." }),
         refs(),
         el("div", { class: "actions" }, [el("a", { class: "btn", href: x.download }, [icon("download"), "Download Escape Hatch"])]),
-        el("p", { class: "note", text: "Escape Hatch writes a USB installer from Windows, macOS or Linux, or moves this computer over to the image." })
+        el("p", { class: "note", text: "On Windows or Linux, Escape Hatch can install on this computer with no USB stick. On a Mac, it writes a USB installer; it cannot open Bootables listings yet." })
       ]));
     }
-    kids.push(el("div", { class: "sub" }, [
-      el("h3", { id: "switch", text: x.mode === "none" ? "Switch from a bootc system" : "Already running a bootc system?" }),
-      el("p", { text: "On a computer that already runs a bootc system, switch to this image, then reboot:" }),
-      cmdBlock(cmd, "switch command")
-    ]));
-    kids.push(el("div", { class: "sub" }, [
-      el("h3", { id: "verify", text: "Check the signature" }),
-      el("p", { text: "Check the signature first with cosign, using the identity or key shown here." }),
-      cmdBlock(verifyCmd(e), "cosign command")
+    if (x.mode === "none") {
+      kids.push(el("div", { class: "installbox" }, [
+        el("div", { class: "ehtitle" }, [mark, "No guided install yet"]),
+        el("p", { text: "This desktop does not install with Escape Hatch, so installing it means typing commands on a computer that already runs a system like this. If this is your first Linux desktop, pick one with the guided install instead." }),
+        similar ? el("p", {}, ["A similar desktop with a guided install: ", el("a", { href: page(similar), text: title(similar) }), "."]) : null,
+        el("div", { class: "actions" }, [el("a", { class: "btn", href: "./?eh=1#images" }, [icon("compass"), "Desktops that install with Escape Hatch"])])
+      ]));
+    } else {
+      kids.push(el("p", { class: "note beforeinstall" }, [
+        "Before you install: back up files you care about. Installing usually replaces the system you have now, and the computer restarts during the install. ",
+        el("a", { href: "start.html", text: "Trying Linux for the first time? Read this first" }), "."]));
+    }
+    kids.push(el("details", { class: "advanced" }, [
+      el("summary", { text: "Already running Linux like this? Commands for experienced users" }),
+      el("div", { class: "sub" }, [
+        el("h3", { id: "switch", text: "Switch from a system like this" }),
+        el("p", { text: "For a computer that already runs a bootc system (a system delivered as one signed package, like this one). You need a terminal; the switch takes effect when you reboot:" }),
+        cmdBlock(cmd, "switch command")
+      ]),
+      el("div", { class: "sub" }, [
+        el("h3", { id: "verify", text: "Check the signature yourself" }),
+        el("p", { text: "Optional: check the signature with cosign, using the identity or key shown here. Escape Hatch already does this for you." }),
+        cmdBlock(verifyCmd(e), "cosign command")
+      ])
     ]));
     return el("section", { "aria-labelledby": "install" }, kids);
   }
@@ -817,6 +900,32 @@
       ]));
     }
     return el("aside", { "aria-label": "Details" }, kids);
+  }
+
+  // Plain-language variant guidance on the detail page: which one to start
+  // with, the hardware question that actually decides it, and a gloss per term.
+  function variantHelp(e, siblings) {
+    if (siblings.length < 2) return null;
+    var rec = recommended(siblings);
+    var kids = [el("h2", { text: "Which version should I pick?" })];
+    if (e.id === rec.id) {
+      kids.push(el("p", { text: "This is the recommended starting point for most people. The other versions below are for specific hardware or needs." }));
+    } else {
+      kids.push(el("p", {}, ["Most people should start with ", el("a", { href: page(rec), text: title(rec) }),
+        ". Pick this version only if its description below matches your computer."]));
+    }
+    var hasNvidia = siblings.some(function (s) { return /nvidia/i.test(s.variant || ""); });
+    if (hasNvidia) kids.push(el("p", { text: "Do you have an NVIDIA graphics card? If yes, pick a version with NVIDIA in its name. If no, or you are not sure, the recommended version above is the safe choice." }));
+    var rows = siblings.map(function (s) {
+      var gloss = variantGloss(s);
+      return el("li", {}, [
+        s.id === e.id ? el("strong", { text: title(s) }) : el("a", { href: page(s), text: title(s) }),
+        s.id === rec.id ? " \u2014 start here. " : " \u2014 ",
+        gloss || s.summary || ""
+      ]);
+    });
+    kids.push(el("ul", { class: "variantlist" }, rows));
+    return el("section", { class: "varianthelp", "aria-label": "Which version should I pick?" }, kids);
   }
 
   function detail() {
@@ -863,8 +972,11 @@
           quiet.length ? el("div", { class: "quiet" }, [quiet.join(" · ")]) : null
         ])]),
         siblings.length > 1 ? el("div", { class: "variants", role: "group", "aria-label": "Variants" }, siblings.map(function (s) {
-          return s.id === e.id ? el("span", { class: "variant current", "aria-current": "page", text: s.variant || "Standard" })
-            : el("a", { class: "variant", href: page(s), text: s.variant || "Standard", "aria-label": title(s) });
+          var start = s.id === recommended(siblings).id;
+          var label = (s.variant || "Standard") + (start ? " \u00b7 start here" : "");
+          return s.id === e.id ? el("span", { class: "variant current", "aria-current": "page", text: label })
+            : el("a", { class: "variant" + (start ? " start" : ""), href: page(s), text: label,
+                "aria-label": title(s) + (start ? " (recommended starting point)" : "") });
         })) : null,
         el("div", { class: "statstrip" }, stats.filter(function (s) { return s[1]; }).map(function (s) {
           return el("div", {}, [el("div", { title: s[1] }, [el("b", { text: s[1] }), el("span", { text: s[0] })])]);
@@ -875,7 +987,15 @@
       var about = [el("h2", { text: "About this image" }), el("p", { class: "lead", text: e.summary || title(e) })];
       var desc = (e.description || "").trim();
       if (desc && desc !== e.summary) about.push(el("p", { class: "prose", text: desc }));
-      var body = el("div", { class: "main" }, [gallery(e), el("section", { "aria-label": "About this image" }, about), installSection(e, x)]);
+      var similar = null;
+      if (x.mode === "none") {
+        var pool = cat.entries.filter(function (s) {
+          return !s.hidden && s.id !== e.id && s.desktop !== "none" && !s.experimental && ehInfo(s).mode !== "none";
+        });
+        similar = pool.filter(function (s) { return s.desktop === e.desktop; })[0] || pool[0] || null;
+      }
+      var body = el("div", { class: "main" }, [gallery(e), el("section", { "aria-label": "About this image" }, about),
+        variantHelp(e, siblings), installSection(e, x, similar)]);
       main.appendChild(el("div", { class: "body2" }, [body, rail(e, related)]));
       scrollToHash();
     }).catch(function (err) {
@@ -885,5 +1005,5 @@
     });
   }
 
-  window.Bootables = { browse: browse, detail: detail };
+  window.Bootables = { browse: browse, detail: detail, chrome: chrome };
 })();

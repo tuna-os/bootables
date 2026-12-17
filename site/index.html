@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bootables: signed bootc images</title>
-<meta name="description" content="A catalog of bootc images, signed by the people who build them.">
+<title>Bootables: try a new desktop on your computer</title>
+<meta name="description" content="Browse Linux desktops, see what they look like, and install one safely with Escape Hatch. Made for people trying Linux for the first time.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -19,6 +19,7 @@
 <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""><span>Bootables</span></a>
 <nav class="topnav" aria-label="Main">
 <a href="./" data-nav="browse" aria-current="page">Browse</a>
+<a href="start.html" data-nav="start">New to Linux?</a>
 <a href="servers.html" data-nav="servers">Servers and base images</a>
 <a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a>
 <a href="./#how" data-nav="how">How signing works</a>
@@ -45,6 +46,7 @@
 <div class="drawer mobile-only" id="drawer"><div><div class="wrap">
 <nav aria-label="Menu">
 <a href="./" data-nav="browse" aria-current="page"><span data-icon="compass"></span>Browse</a>
+<a href="start.html" data-nav="start"><span data-icon="compass"></span>New to Linux?</a>
 <a href="servers.html" data-nav="servers"><span data-icon="code"></span>Servers and base images</a>
 <a href="https://github.com/tuna-os/escape-hatch/releases/latest"><span data-icon="download"></span>Get Escape Hatch</a>
 <a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit an image</a>
@@ -58,8 +60,9 @@
 </header>
 <main id="main">
 <section class="wrap pagehead">
-<h1>Bootable systems, signed by the people who build them</h1>
-<p>A public catalog of bootc images. Find one you like, check who signed it, and install it with Escape Hatch or switch to it with one command.</p>
+<h1>Try a new desktop on your computer</h1>
+<p>These are complete Linux desktops you can install instead of Windows or macOS. Browse what they look like, pick one you like, and install it with Escape Hatch &mdash; a free app that walks you through it, with no USB stick needed on Windows or Linux. Every desktop here is signed by the people who build it, and we check that signature every night.</p>
+<p class="newhere">Never installed Linux before? <a href="start.html">Start here: what happens to your files, your Windows, and how to go back</a>.</p>
 </section>
 <section class="wrap bento" aria-label="Featured">
 <div class="featured has-arrows" id="featured" role="region" aria-roledescription="carousel" aria-label="Featured images"></div>
@@ -68,9 +71,9 @@
 <div class="wall" id="ehwall" aria-hidden="true"></div>
 <div class="shade"></div>
 <div class="text">
-<div class="eyebrow">Install</div>
+<div class="eyebrow">Easiest way to install</div>
 <h2>Install with Escape Hatch</h2>
-<p>Escape Hatch installs these images on your computer from Windows or Linux, with no USB stick, or writes a USB installer from Windows, macOS or Linux. Open an image here and press Install.</p>
+<p>On Windows or Linux, Escape Hatch installs a desktop on this computer with no USB stick. On a Mac, it writes a USB installer instead. Pick a desktop below and press Install &mdash; nothing changes until you confirm in the app.</p>
 <span class="go"><span data-icon="download"></span>Download Escape Hatch</span>
 </div>
 </a>
@@ -78,19 +81,21 @@
 </div>
 </section>
 <section class="wrap catalog" id="images" aria-labelledby="images-title">
-<div class="sectionhead"><h2 id="images-title">Desktop images</h2><span class="count" id="count" aria-live="polite"></span></div>
+<div class="sectionhead"><h2 id="images-title">Desktops to try</h2><span class="count" id="count" aria-live="polite"></span></div>
 <div class="controls">
 <div class="filters" id="chips" role="group" aria-label="Filter images"></div>
 </div>
 <nav class="jump" id="families" aria-label="Jump to a family"></nav>
 <div id="grid"><p class="loading">Loading the catalog...</p></div>
-<p class="morelink">Looking for an image with no desktop, for a server or to build on? See <a href="servers.html">servers and base images</a>.</p>
+<p class="morelink">Looking for a system with no desktop, for a server or to build on? See <a href="servers.html">servers and base images</a>. That page is for experienced users.</p>
 </section>
 <section class="wrap mission" id="how" aria-labelledby="how-title">
 <div class="panel">
 <div>
 <h2 id="how-title">Signed by the people <em>who build them</em></h2>
-<p>Every image here is built and hosted by its own team. Each night the catalog checks that the image still exists, is a bootc image, and carries a valid cosign signature from the workflow or key named in its listing. Images that fail for 30 days are hidden. The catalog checks who signed an image, not what is inside it.</p>
+<p>Every desktop here is built and hosted by its own team. Each night we check that it still exists and carries a valid signature &mdash; a tamper-proof stamp &mdash; from the team named in its listing. Desktops that fail for 30 days are hidden. We check who signed a desktop, not what is inside it.</p>
+<p>Under the hood these desktops use a technology called bootc: the whole system is delivered and updated as one signed package, like an app, so updates either work completely or not at all. You do not need to know any of that to install one.</p>
+<p>Featured desktops at the top are picked for first-time visitors: not experimental, actively maintained, installable with Escape Hatch, and with screenshots so you can see what you are getting. Experimental desktops are labeled and stay in the catalog below.</p>
 <p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p>
 <div class="actions">
 <a class="btn" href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit your image</a>
@@ -105,7 +110,7 @@
 <div class="wrap">
 <div class="about">
 <a class="brand" href="./"><img src="logo.svg" width="24" height="24" alt=""><span>Bootables</span></a>
-<p>A public catalog of bootc images. Every image is built and hosted by its own team; the catalog checks who signed it, not what is inside it.</p>
+<p>Desktops you can install on your computer, each built and hosted by its own team. We check who signed each one, not what is inside it.</p>
 </div>
 <div><h2>Catalog</h2><ul>
 <li><a href="./">Browse images</a></li>
@@ -114,6 +119,7 @@
 <li><a href="v1/catalog.json">catalog.json</a></li>
 </ul></div>
 <div><h2>Install</h2><ul>
+<li><a href="start.html">Trying Linux for the first time?</a></li>
 <li><a href="https://github.com/tuna-os/escape-hatch/releases/latest">Download Escape Hatch</a></li>
 <li><a href="https://github.com/tuna-os/escape-hatch">Escape Hatch source</a></li>
 <li><a href="./#how">How signing works</a></li>

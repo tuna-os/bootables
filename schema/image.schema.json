@@ -120,6 +120,8 @@
     },
     "icon": {"type": "string", "pattern": "^icon\\.(svg|png)$"},
     "experimental": {"description": "True for images that are not ready for daily use.", "type": "boolean"},
+    "recommended": {"description": "True for the one variant of this product a newcomer should start with. At most one listing per name should set it; when none does, the site recommends the plain (no-variant) listing.", "type": "boolean"},
+    "variantNote": {"description": "Optional one-sentence, plain-language note on who this variant is for, shown in the variant picker. Describe the person or hardware, not the stack.", "type": "string", "maxLength": 160},
     "escapeHatch": {
       "description": "Set to false to ask installer tools such as Escape Hatch not to offer this image. It stays listed on the site.",
       "type": "boolean"

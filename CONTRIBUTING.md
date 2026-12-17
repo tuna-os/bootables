@@ -178,3 +178,28 @@ if you can be shown to speak for the source repository as described under
 Open a [Report an image](../../issues/new?template=report-image.yml) issue.
 Owners can remove their own listing with a pull request at any time. The catalog
 team removes listings that are malicious, misleading or abandoned.
+
+
+## Writing for newcomers, featuring, and variants
+
+Bootables' audience is people trying Linux for the first time, not
+experienced Linux users. Write summaries for them: describe the experience,
+not the stack ("A gaming desktop with Steam and game-ready drivers out of
+the box", not the base, backend, or compositor). Avoid jargon a newcomer
+would have to search for (bootc, Atomic, ostree, image, switch, digest).
+Sibling listings must differentiate: if two listings share a name, each
+summary says what changes if you pick that one.
+
+**Featuring.** The home page features desktops for first-time visitors. A
+desktop is eligible only when it is not experimental or pre-alpha, is
+actively maintained, passes its nightly checks, has screenshots, and
+installs with Escape Hatch. Among eligible desktops the site prefers the
+no-USB install and broadly compatible, well-known projects. There is no
+hand-picked override: meeting the bar is how a desktop gets featured, and
+stopping meeting it is how it stops.
+
+**Variants.** If your product has variants, mark the one a newcomer should
+start with `recommended: true` in its `image.yml` (at most one per name),
+and give hardware- or audience-specific variants a plain-language
+`variantNote`, such as "For older NVIDIA graphics cards." When no listing
+is marked, the site recommends the plain, no-variant listing.

@@ -42,6 +42,22 @@ class DetailOrder(unittest.TestCase):
         self.assertLess(summary, install)
 
 
+class PlatformCopy(unittest.TestCase):
+    def test_no_copy_lists_macos_next_to_the_no_usb_install(self):
+        # "Windows, macOS or Linux" reads as if macOS can do the no-USB move.
+        for m in re.finditer(r"Windows, macOS or Linux", APP):
+            near = APP[m.start():m.end() + 160]
+            self.assertIn("USB", APP[max(0, m.start() - 120):m.end() + 160])
+            self.assertIn("only", near.lower(), "macOS copy must say USB-only")
+
+    def test_cli_routes_are_a_disclosure_with_prerequisites(self):
+        m = re.search(r'el\("details", \{ class: "advanced" \}.+?"summary".+?text: "([^"]+)"', APP, re.S)
+        self.assertIsNotNone(m)
+        self.assertTrue(m.group(1).startswith("Already running Linux?"))
+        for needle in ("terminal", "reboot", "bootc system"):
+            self.assertIn(needle, APP[m.start():m.start() + 1500])
+
+
 class StartLinks(unittest.TestCase):
     def test_recommendations_are_linked(self):
         for href in ("https://www.virtualbox.org/",

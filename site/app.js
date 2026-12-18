@@ -251,7 +251,7 @@
   function downloadHint(x) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
-      " for Windows, macOS or Linux, then press the button again."];
+      " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again."];
     return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download it for " + a.name }),
       ", open it once, then press the button again. " + a.firstRun + " ",
       el("a", { href: x.download, text: "Other systems" })];
@@ -844,7 +844,7 @@
       el("a", { href: "#verify" }, [icon("shield"), "Check the signature"])
     ] : [
       el("span", {}, [icon("laptop"), (x.mode === "move" ? "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes" : "") : "Writes") +
-        (x.eh.link ? " a USB installer from " + (x.eh.link.indexOf("bootables=") >= 0 ? "Windows or Linux" : "Windows, macOS or Linux") : "")]),
+        (x.eh.link ? " a USB installer from " + (x.eh.link.indexOf("bootables=") >= 0 ? "Windows or Linux" : "Windows or Linux, or from macOS (USB installer only)") : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
     return [row, hint, context];
@@ -865,7 +865,7 @@
       if (x.eh.migrateLink) steps.push(el("p", { text: "On " + platformNames(x.eh.migratePlatforms) + ", Escape Hatch installs " + title(e) +
         " on the computer itself: no USB stick and no BIOS settings. It shows what will happen and asks before it changes anything." }));
       if (x.eh.link) steps.push(el("p", { text: (x.eh.migrateLink ? "It can also write a USB installer for " : "Escape Hatch writes a USB installer for ") +
-        title(e) + (x.eh.link.indexOf("bootables=") >= 0 ? " from Windows or Linux." : " from Windows, macOS or Linux.") }));
+        title(e) + (x.eh.link.indexOf("bootables=") >= 0 ? " from Windows or Linux." : " from Windows or Linux, or from macOS, where a USB installer is the only option.") }));
       var usable = x.moveHere || x.buildHere;
       kids.push(el("div", { class: "installbox" }, [
         el("div", { class: "ehtitle" }, [mark, "Install with Escape Hatch"])].concat(steps, [
@@ -905,10 +905,10 @@
         el("a", { href: "start.html", text: "Trying Linux for the first time? Read this first" }), "."]));
     }
     kids.push(el("details", { class: "advanced" }, [
-      el("summary", { text: "Already running Linux like this? Commands for experienced users" }),
+      el("summary", { text: "Already running Linux? Commands for experienced users" }),
       el("div", { class: "sub" }, [
         el("h3", { id: "switch", text: "Switch from a system like this" }),
-        el("p", { text: "For a computer that already runs a bootc system (a system delivered as one signed package, like this one). You need a terminal; the switch takes effect when you reboot:" }),
+        el("p", { text: "Skip this unless you already use Linux. It needs: a computer that already runs a bootc system (a system delivered as one signed package, like this one), a terminal, and a reboot, because the switch takes effect when the computer restarts:" }),
         cmdBlock(cmd, "switch command")
       ]),
       el("div", { class: "sub" }, [

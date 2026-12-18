@@ -36,7 +36,7 @@
 <button type="button" class="iconbtn mobile-only" data-search-close aria-label="Close search"><span data-icon="x"></span></button>
 </div>
 <div class="top-actions">
-<a class="pill" href="https://github.com/tuna-os/escape-hatch/releases/latest" title="Get Escape Hatch"><span data-icon="download"></span><span class="pill-text">Get Escape Hatch</span></a>
+<a class="pill" href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download title="Get Escape Hatch"><span data-icon="download"></span><span class="pill-text">Get Escape Hatch</span></a>
 <div class="tools">
 <button type="button" class="iconbtn" data-theme-toggle aria-label="Switch between light and dark" title="Switch between light and dark"><span data-icon="moon" class="theme-moon"></span><span data-icon="sun" class="theme-sun"></span></button>
 <a class="iconbtn" href="https://github.com/tuna-os/bootables" aria-label="Bootables on GitHub" title="Bootables on GitHub"><span data-icon="github"></span></a>
@@ -48,7 +48,7 @@
 <a href="./" data-nav="browse"><span data-icon="compass"></span>Browse</a>
 <a href="start.html" data-nav="start"><span data-icon="compass"></span>New to Linux?</a>
 <a href="servers.html" data-nav="servers"><span data-icon="code"></span>Servers and base images</a>
-<a href="https://github.com/tuna-os/escape-hatch/releases/latest"><span data-icon="download"></span>Get Escape Hatch</a>
+<a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download><span data-icon="download"></span>Get Escape Hatch</a>
 <a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit an image</a>
 <a href="./#how" data-nav="how"><span data-icon="shield"></span>How signing works</a>
 </nav>
@@ -62,6 +62,17 @@
 <section class="wrap pagehead">
 <h1>Trying Linux for the first time?</h1>
 <p>Bootables is a shelf of complete Linux desktops. Each one is a whole system for your computer &mdash; the screen you see, the apps, the updates &mdash; made by its own team. This page answers the questions that matter before you install anything, in plain language.</p>
+</section>
+<section class="wrap ehdl" id="download" aria-labelledby="download-title">
+<h2 id="download-title">Download Escape Hatch</h2>
+<p>Escape Hatch is the free app that installs a desktop from this site. Pick your computer to download the latest version.</p>
+<ul class="ehdl-list">
+<li><a class="btn ghost" data-eh-os="windows" href="https://github.com/tuna-os/escape-hatch/releases/latest/download/TunaOS-Media-Writer-Windows-x64.msi"><span data-icon="download"></span>Windows</a></li>
+<li><a class="btn ghost" data-eh-os="macos" href="https://github.com/tuna-os/escape-hatch/releases/latest/download/TunaOS-Media-Writer-macOS.dmg"><span data-icon="download"></span>macOS</a></li>
+<li><a class="btn ghost" data-eh-os="linux" href="https://github.com/tuna-os/escape-hatch/releases/latest/download/TunaOS-Media-Writer-Linux-x86_64.flatpak"><span data-icon="download"></span>Linux</a></li>
+<li><a class="btn ghost" data-eh-os="linux-arm" href="https://github.com/tuna-os/escape-hatch/releases/latest/download/TunaOS-Media-Writer-Linux-aarch64.flatpak"><span data-icon="download"></span>Linux on ARM</a></li>
+</ul>
+<p class="ehdl-more">Open the file once after it downloads. Older versions and checksums are on the <a href="https://github.com/tuna-os/escape-hatch/releases">Escape Hatch releases page</a>.</p>
 </section>
 <section class="wrap faq" aria-label="Questions first-time visitors ask">
 <h2>What am I actually installing?</h2>
@@ -80,12 +91,12 @@
 <h2>Do I need a USB stick?</h2>
 <p>Only for some desktops. On Windows or Linux, a desktop whose page shows <strong>Install on this computer</strong> needs no USB stick: Escape Hatch, the free installer app linked from every desktop page, installs it on the computer you are using. Every other desktop, and every desktop on a Mac, needs a USB stick you can erase: Escape Hatch writes the installer to it, and you start the computer from it. Either way, open the desktop's page here on the computer you want to change.</p>
 <h2>Windows warns me about Escape Hatch. Is that normal?</h2>
-<p>Yes, for now. Escape Hatch does not have a publisher signature from Microsoft yet, so your browser may say the file "isn't commonly downloaded", and Windows may say "Windows protected your PC". If you got the file from the <a href="https://github.com/tuna-os/escape-hatch/releases/latest">Escape Hatch releases page</a>, choose <strong>Keep</strong> in the browser, then <strong>More info</strong> and <strong>Run anyway</strong> in Windows.</p>
+<p>Yes, for now. Escape Hatch does not have a publisher signature from Microsoft yet, so your browser may say the file "isn't commonly downloaded", and Windows may say "Windows protected your PC". If you got the file from Bootables or the <a href="https://github.com/tuna-os/escape-hatch/releases/latest">Escape Hatch releases page</a>, choose <strong>Keep</strong> in the browser, then <strong>More info</strong> and <strong>Run anyway</strong> in Windows.</p>
 <p>Two cases stop the install on Windows. If Windows says <strong>Smart App Control</strong> blocked the file, you cannot use Escape Hatch on that PC; do not turn Smart App Control off, because Windows cannot turn it on again without a reinstall. And if your drive is encrypted with <strong>BitLocker</strong>, which many Windows 11 laptops turn on, Install on this computer stops; search the Start menu for "Manage BitLocker" to check, and use a USB installer instead.</p>
 <h2>Will my Wi-Fi, printer, games and apps work?</h2>
 <p>Most ordinary hardware works, including Wi-Fi on most laptops, but not everything: some fingerprint readers, webcams and very new graphics cards can be troublesome, and a desktop built for NVIDIA graphics cards is the safer pick if you have one. Windows apps do not run as-is; most people find a Linux version or a web version of what they use. Games are the bright spot &mdash; a gaming desktop such as <a href="image.html?id=bazzite">Bazzite</a> ships Steam and game-ready drivers. If something essential does not work, that desktop's website and community are the place to ask; they know their system best.</p>
 <h2>What happens during install?</h2>
-<p>You <a href="https://github.com/tuna-os/escape-hatch/releases/latest">download Escape Hatch</a>, open it once, then press Install on the desktop's page here. Escape Hatch checks the desktop's signature, shows what will change, and asks you to confirm before anything happens. The computer restarts during the install &mdash; that is normal. With Install on this computer, you sign in with the password you chose in Escape Hatch; after a USB install, you finish by creating your user account on the new desktop. Keep the computer plugged in, and give it unhurried time rather than starting right before you need it.</p>
+<p>You <a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download>download Escape Hatch</a>, open it once, then press Install on the desktop's page here. Escape Hatch checks the desktop's signature, shows what will change, and asks you to confirm before anything happens. The computer restarts during the install &mdash; that is normal. With Install on this computer, you sign in with the password you chose in Escape Hatch; after a USB install, you finish by creating your user account on the new desktop. Keep the computer plugged in, and give it unhurried time rather than starting right before you need it.</p>
 <h2>Who made this desktop, and why should I trust it?</h2>
 <p>Each desktop is built and hosted by its own team, named on its page. "Signed" means the team stamps each release with a tamper-proof signature, and Bootables checks that stamp every night; a desktop whose signature stops matching is hidden. That proves the desktop really comes from its team &mdash; it does not prove the team is perfect, so the featured, non-experimental desktops are the sensible first pick. <a href="./#how">More on how signing works</a>.</p>
 <h2>Where do I get help?</h2>
@@ -107,7 +118,7 @@
 </ul></div>
 <div><h2>Install</h2><ul>
 <li><a href="start.html">Trying Linux for the first time?</a></li>
-<li><a href="https://github.com/tuna-os/escape-hatch/releases/latest">Download Escape Hatch</a></li>
+<li><a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download>Download Escape Hatch</a></li>
 <li><a href="https://github.com/tuna-os/escape-hatch">Escape Hatch source</a></li>
 <li><a href="./#how">How signing works</a></li>
 </ul></div>

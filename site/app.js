@@ -25,6 +25,33 @@
     if (/Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua)) return "linux";
     return "";
   }
+  // The Escape Hatch file for this visitor's computer, or null when the system
+  // is unknown (a phone, say). ARM Linux gets the aarch64 Flatpak.
+  function ehFile(os) {
+    var a = EH_ASSETS[os];
+    if (!a) return null;
+    if (os === "linux" && /aarch64|arm64/i.test((navigator.userAgent || "") + " " + (navigator.platform || "")))
+      return "TunaOS-Media-Writer-Linux-aarch64.flatpak";
+    return a.file;
+  }
+  // Every plain "Get Escape Hatch" link (data-eh-download) downloads the app
+  // for this computer in one click. With no known system it opens the list of
+  // downloads on start.html; with no JavaScript it stays the release page.
+  function wireDownloads() {
+    var os = visitorOS(), file = ehFile(os);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-eh-download]"), function (a) {
+      if (file) {
+        a.href = EH_DOWNLOAD + "/download/" + file;
+        a.title = "Download Escape Hatch for " + EH_ASSETS[os].name;
+      } else {
+        a.href = "start.html#download";
+      }
+      var label = a.querySelector("[data-eh-label]");
+      if (label && file) label.textContent = "Download for " + EH_ASSETS[os].name;
+    });
+    var mine = file && document.querySelector('[data-eh-os="' + (/aarch64/.test(file) ? "linux-arm" : os) + '"]');
+    if (mine) mine.classList.add("mine");
+  }
 
   // ------------------------------------------------------------ helpers
   function el(tag, attrs, kids) {
@@ -225,14 +252,14 @@
     var a = EH_ASSETS[x.os];
     if (!a) return ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
       " for Windows, macOS or Linux, then press the button again."];
-    return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + a.file, text: "Download it for " + a.name }),
+    return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download it for " + a.name }),
       ", open it once, then press the button again. " + a.firstRun + " ",
       el("a", { href: x.download, text: "Other systems" })];
   }
   function downloadStep(x) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), "."];
-    return [el("a", { href: x.download.replace(/\/?$/, "/download/") + a.file, text: "Download Escape Hatch for " + a.name }),
+    return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download Escape Hatch for " + a.name }),
       " and open it once. " + a.firstRun];
   }
   function platformNames(list) {
@@ -264,6 +291,7 @@
   // ---------------------------------------------------- page chrome
   function chrome() {
     fillIcons();
+    wireDownloads();
     var bar = document.querySelector("[data-topbar]");
     var root = document.documentElement;
     var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;

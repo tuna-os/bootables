@@ -364,6 +364,15 @@
   }
 
   // ------------------------------------------------------------ browse
+  // A listing we may point a first-time visitor at: stable, maintained,
+  // passing its checks, and not pitched at experienced users. The
+  // "New here? Start with…" badge and "start here" variant label are
+  // newcomer recommendations, so they only appear for these listings —
+  // never on experimental, pre-alpha, stale or experienced-user desktops.
+  function newcomerSafe(e) {
+    return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
+      !/pre-alpha|experimental|experienced users/i.test(e.summary || "");
+  }
   function productCard(list, familySummaries) {
     var main = recommended(list);
     var meta = [main.desktopName, main.base].filter(Boolean).join(" · ");
@@ -374,9 +383,10 @@
       flags(main)
     ];
     if (list.length > 1) {
-      kids.push(el("p", { class: "starthere", text: "New here? Start with " + (main.variant || "the standard version") + "." }));
+      var safe = newcomerSafe(main);
+      if (safe) kids.push(el("p", { class: "starthere", text: "New here? Start with " + (main.variant || "the standard version") + "." }));
       kids.push(el("div", { class: "variants", role: "group", "aria-label": "Variants of " + main.name }, list.map(function (e) {
-        var start = e.id === main.id;
+        var start = safe && e.id === main.id;
         return el("a", { class: "variant" + (start ? " start" : ""), href: page(e),
           text: (e.variant || "Standard") + (start ? " \u00b7 start here" : ""),
           "aria-label": title(e) + (start ? " (recommended starting point)" : "") });
@@ -407,8 +417,7 @@
   var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
   function featuredEligible(e) {
     var mode = ehInfo(e).mode;
-    return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
-      !/pre-alpha|experimental/i.test(e.summary || "") && (mode === "move" || mode === "link");
+    return newcomerSafe(e) && (mode === "move" || mode === "link");
   }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
@@ -924,8 +933,11 @@
   function variantHelp(e, siblings) {
     if (siblings.length < 2) return null;
     var rec = recommended(siblings);
+    var safe = newcomerSafe(rec);
     var kids = [el("h2", { text: "Which version should I pick?" })];
-    if (e.id === rec.id) {
+    if (!safe) {
+      kids.push(el("p", { text: "None of these versions is a recommended first desktop yet. The descriptions below say what each one is for." }));
+    } else if (e.id === rec.id) {
       kids.push(el("p", { text: "This is the recommended starting point for most people. The other versions below are for specific hardware or needs." }));
     } else {
       kids.push(el("p", {}, ["Most people should start with ", el("a", { href: page(rec), text: title(rec) }),
@@ -937,7 +949,7 @@
       var gloss = variantGloss(s);
       return el("li", {}, [
         s.id === e.id ? el("strong", { text: title(s) }) : el("a", { href: page(s), text: title(s) }),
-        s.id === rec.id ? " \u2014 start here. " : " \u2014 ",
+        safe && s.id === rec.id ? " \u2014 start here. " : " \u2014 ",
         gloss || s.summary || ""
       ]);
     });
@@ -988,8 +1000,11 @@
           by,
           quiet.length ? el("div", { class: "quiet" }, [quiet.join(" · ")]) : null
         ])]),
+        // Plain-language one-liner before any install button or command:
+        // a newcomer should know what this is before being asked to install it.
+        e.summary ? el("p", { class: "lead", text: e.summary }) : null,
         siblings.length > 1 ? el("div", { class: "variants", role: "group", "aria-label": "Variants" }, siblings.map(function (s) {
-          var start = s.id === recommended(siblings).id;
+          var start = newcomerSafe(s) && s.id === recommended(siblings).id;
           var label = (s.variant || "Standard") + (start ? " \u00b7 start here" : "");
           return s.id === e.id ? el("span", { class: "variant current", "aria-current": "page", text: label })
             : el("a", { class: "variant" + (start ? " start" : ""), href: page(s), text: label,
@@ -1001,9 +1016,10 @@
       ].concat(installHero(e, x)));
       main.appendChild(el("section", { class: "hero", "aria-label": "Overview" }, [left, el("div", { class: "bigicon" }, [tile("")])]));
 
-      var about = [el("h2", { text: "About this image" }), el("p", { class: "lead", text: e.summary || title(e) })];
+      var about = [el("h2", { text: "About this image" })];
       var desc = (e.description || "").trim();
-      if (desc && desc !== e.summary) about.push(el("p", { class: "prose", text: desc }));
+      // The summary already leads the hero above; About carries the longer text.
+      about.push(el("p", { class: "prose", text: desc && desc !== e.summary ? desc : (e.summary || title(e)) }));
       var similar = null;
       if (x.mode === "none") {
         var pool = cat.entries.filter(function (s) {

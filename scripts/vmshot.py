@@ -83,11 +83,21 @@ def cmd_credentials(args) -> int:
         "sysusers.extra": f'u {USER} 1000 "Bootables demo" /home/{USER} /bin/bash\n',
         # systemd-sysusers only takes a password credential for root, so a
         # small unit sets the demo password before the login screen starts.
+        # Systems without systemd-sysusers (NixOS makes its accounts with
+        # userborn) skip sysusers.extra, so the unit also makes the account
+        # when it is missing. Icefish asks for a first account on a text
+        # screen until one exists; this unit runs before it.
         "systemd.extra-unit.bootables-demo-password.service": (
             "[Unit]\nDescription=Set the Bootables demo password\n"
-            "After=systemd-sysusers.service\nBefore=display-manager.service systemd-user-sessions.service\n"
+            "After=systemd-sysusers.service userborn.service\n"
+            "Before=display-manager.service systemd-user-sessions.service\n"
             "[Service]\nType=oneshot\n"
-            f"ExecStart=/bin/sh -c \"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
+            "Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin\n"
+            f"ExecStart=/bin/sh -c \"id {USER} >/dev/null 2>&1 || {{ "
+            f"useradd -m -c 'Bootables demo' -s $$(command -v bash || echo /bin/sh) {USER} && "
+            f"mkdir -p /home/{USER}/.config && touch /home/{USER}/.config/gnome-initial-setup-done && "
+            f"chown -R {USER}: /home/{USER}/.config; }}; "
+            f"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
         "tmpfiles.extra": (f"d /home/{USER} 0700 {USER} {USER} -\n"
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
                            f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
@@ -96,6 +106,13 @@ def cmd_credentials(args) -> int:
     if args.debug:
         # Test runs write what happened to the demo account to the serial log.
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
+                  "systemctl status bootables-demo-password --no-pager | tail -15; "
+                  "getent passwd | grep -v nologin; getent passwd 1000; grep -h ':1000:' /usr/lib/passwd /usr/share/factory/etc/passwd 2>/dev/null; "
+                  "loginctl list-sessions --no-pager; "
+                  "ps -eo user:12,pid,ppid,args --sort=pid | grep -v ']$$' | tail -90; "
+                  "journalctl -b --no-pager -o short-monotonic | grep -iE 'xfwl4|xfce4-session|gdm-wayland|session-worker|gnome-session' | head -60; "
+                  "ls /usr/share/wayland-sessions /usr/share/xsessions; cat /var/lib/AccountsService/users/demo /etc/gdm/custom.conf; "
+                  "journalctl -b --no-pager -o short-monotonic _UID=$$(id -u demo) | tail -60; "
                   "readlink -f /etc/systemd/system/display-manager.service; "
                   "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
                   "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80; "
@@ -103,7 +120,9 @@ def cmd_credentials(args) -> int:
                   "journalctl -b --no-pager -o short-monotonic -p warning "
                   "| grep -iE 'niri|egl|gbm|drm|gpu|render|mesa|xorg|wayland|composit|seat|session|plasma|xfce' | tail -60")
         creds["systemd.extra-unit.bootables-debug.service"] = (
-            "[Unit]\nDescription=Bootables debug report\nAfter=display-manager.service\n"
+            # No ordering after the display manager: a debug report is most
+            # useful when the display manager never starts.
+            "[Unit]\nDescription=Bootables debug report\nDefaultDependencies=no\n"
             "[Service]\nType=oneshot\n"
             f"ExecStart=/bin/sh -c \"sleep 420; {{ echo BOOTABLES-DEBUG-START; {report}; echo BOOTABLES-DEBUG-END; }} > /dev/ttyS0 2>&1\"\n")
         wants.append("bootables-debug.service")

@@ -1,0 +1,24 @@
+# Listed by the Bootables team.
+id: wolffish-xfce
+name: Wolffish
+variant: XFCE
+summary: XFCE on Wolfi, Chainguard's minimal Linux. Experimental.
+image: ghcr.io/tuna-os/wolffish
+tag: xfce
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: xfce
+base: Wolfi
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+- wolfi
+maintainers:
+- hanthor
+experimental: true

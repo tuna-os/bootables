@@ -1,0 +1,24 @@
+# Listed by the Bootables team.
+id: icefish-gnome
+name: Icefish
+variant: GNOME
+summary: GNOME on NixOS, as a sealed bootc image. Experimental, with no rollback yet.
+image: ghcr.io/tuna-os/icefish
+tag: gnome
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/(tunaOS|icefish)/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: NixOS
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS/tree/main/icefish
+keywords:
+- tunaos
+- nixos
+maintainers:
+- hanthor
+experimental: true

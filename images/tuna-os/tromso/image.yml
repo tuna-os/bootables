@@ -1,0 +1,23 @@
+# Listed by the Bootables team.
+id: tromso
+name: Tromso
+summary: KDE Plasma 6 built from source with BuildStream. Alpha.
+image: ghcr.io/tuna-os/tromso
+tag: latest
+source: tuna-os/tromso
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tromso/\.github/workflows/[^@]+@refs/heads/main$
+desktop: kde
+base: Freedesktop SDK
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tromso
+keywords:
+- tunaos
+- buildstream
+maintainers:
+- hanthor
+experimental: true

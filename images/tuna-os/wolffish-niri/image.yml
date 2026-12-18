@@ -1,0 +1,24 @@
+# Listed by the Bootables team.
+id: wolffish-niri
+name: Wolffish
+variant: Niri
+summary: Niri on Wolfi, Chainguard's minimal Linux. Experimental.
+image: ghcr.io/tuna-os/wolffish
+tag: niri
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: niri
+base: Wolfi
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+- wolfi
+maintainers:
+- hanthor
+experimental: true

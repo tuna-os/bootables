@@ -22,3 +22,5 @@ screenshots:
   - url: https://raw.githubusercontent.com/apollo-linux/apollo/main/docs/landing-screenshot.png
     caption: "The Apollo GNOME desktop"
     credit: "Screenshot from the Apollo docs"
+logo: https://raw.githubusercontent.com/apollo-linux/apollo/32b95ceadc30a67cf91e5234dc708790f9efdee7/mkosi.extra/usr/share/pixmaps/apollo-logo.svg
+color: "#8f05e0"

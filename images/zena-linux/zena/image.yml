@@ -20,3 +20,5 @@ screenshots:
   - url: https://github.com/user-attachments/assets/e07900a3-0b7a-4ec4-90cc-f5452eb53279
     caption: "The Zena desktop"
     credit: "Screenshot from the Zena README"
+logo: https://raw.githubusercontent.com/zena-linux/zena/67e220fc23d467981534961b57aebb4b8f34407c/system-files/assets/logos/zena-logo.png
+color: "#38b8f8"

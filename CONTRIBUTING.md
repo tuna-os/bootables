@@ -73,6 +73,30 @@ screenshots:
 The site downloads linked screenshots each night and shrinks them to WebP. If a
 link stops working, it keeps the last copy it had.
 
+**Logo and colour.** You can link your project's official logo and give its
+brand colour. Installers such as Escape Hatch load the logo from your link and
+show it next to your image's name, and use the colour as their accent while
+your image is picked. The catalog never copies the logo.
+
+```yaml
+logo: https://raw.githubusercontent.com/you/your-image/<commit>/logo.svg
+logoDark: https://raw.githubusercontent.com/you/your-image/<commit>/logo-white.png  # optional
+color: "#3550ec"
+```
+
+- `logo` is an SVG or PNG on your own GitHub or your homepage. Pin it to a
+  commit, so the picture people see only changes when you change the link.
+- `logoDark` is for a logo that is dark or black, so it still shows on a dark
+  background.
+- `color` is `#RRGGBB`, from your logo or website. Installers keep text readable
+  on it themselves.
+- An SVG must not run script, hold HTML or load other files. The check warns if
+  it does, or if a link stops working.
+- Only link a logo whose licence lets others show it unchanged to name your
+  project. [docs/logos.md](docs/logos.md) lists where each logo came from.
+
+A change to these three fields alone needs no new image check or boot test.
+
 Every image with a desktop is also booted in a virtual machine once a week. The
 VM signs in to a demo account (user `demo`, password `bootables`, handed in
 through systemd credentials, so the installed image is not changed) and the
@@ -148,6 +172,8 @@ bot flags something a person should look at:
 - a screenshot is under 1024 pixels wide or not shaped like a whole screen, or a
   linked screenshot is not on the owner's GitHub (`github.com/<owner>/` or
   `raw.githubusercontent.com/<owner>/`) or the listing's homepage;
+- a new or changed `logo` or `logoDark` link is not on the owner's GitHub or the
+  listing's homepage;
 - the pull request changes anything outside `images/`.
 
 These rules apply to a new listing, a change by someone not yet a maintainer, and

@@ -20,3 +20,5 @@ keywords:
 - tunaos
 maintainers:
 - hanthor
+logo: https://raw.githubusercontent.com/tuna-os/tunaOS/d12a9bc6b393793ade6caffdf4616086c916cf78/installer-medium/frontends/gnome/app-icon/fish.svg
+color: "#2f9e8f"

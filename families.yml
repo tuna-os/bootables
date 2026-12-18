@@ -52,11 +52,6 @@
   summary: A desktop that looks like the 1990s, on Fedora Atomic XFCE.
   homepage: https://blues.win/95/docs
   owners: [winblues]
-- id: apollo
-  name: Apollo
-  summary: GNOME on Arch Linux. Pre-alpha.
-  homepage: https://docs.getapollo.dev
-  owners: [apollo-linux]
 - id: amyos
   name: Amy OS
   summary: A minimal KDE Plasma desktop.

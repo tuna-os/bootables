@@ -75,8 +75,8 @@ should be — without searching any term off-site.
 
 ## 4. Featured curation (#40)
 
-The featured carousel currently leads with Apollo ("Pre-alpha, so expect
-missing pieces"), with Dakota and T2-Atomic marked Experimental, while
+The featured carousel previously led with Apollo (since removed, #26), with
+Dakota and T2-Atomic marked Experimental, while
 mature desktops such as Bazzite and Bluefin are not featured. Selection in
 `site/app.js` (`featuredArea`) is mechanical — screenshots, Escape-Hatch
 openable, one per family — with no maturity filter and no published

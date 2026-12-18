@@ -635,10 +635,10 @@
         chips.appendChild(el("label", { class: "facetwrap" }, [el("span", { class: "facetlabel", text: f.label }), sel]));
       });
       var ehBtn = null;
-      if (ehCount && ehCount < entries.length) {
+      if (!servers && ehCount && ehCount < entries.length) {
         ehBtn = el("button", { class: "seg toggle", type: "button", "aria-pressed": ehOnly ? "true" : "false",
-          title: "Show only desktops that install with Escape Hatch" },
-          [icon("download"), "Only Escape Hatch installs"]);
+          title: "Filter the list to desktops that Escape Hatch can install" },
+          [icon("download"), "Only images that install with Escape Hatch"]);
         ehBtn.addEventListener("click", function () { ehOnly = !ehOnly; update(); });
         chips.appendChild(ehBtn);
       }

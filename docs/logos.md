@@ -23,7 +23,6 @@ the project, unchanged.
 | tuna-os (all) | TunaOS app icon, the fish from Noto Emoji | Apache-2.0 (Noto Emoji, licence file beside the icon) | `#2f9e8f`, TunaOS's accent in Escape Hatch |
 | secureblue (all) | `docs/secureblue.svg` | Apache-2.0 (repository licence; the file has no header of its own) | `#0da6f2`, from the logo |
 | zena-linux (all) | `zena-logo.png` shipped in the image | Apache-2.0 | `#38b8f8`, from the logo |
-| apollo-linux (all) | `apollo-logo.svg` shipped in the image | Apache-2.0 | `#8f05e0`, from the logo |
 | astrovm `amyos` | `amy-logo-black.png`, with `amy-logo-white.png` for dark backgrounds | Apache-2.0 | none (the logo is black and white) |
 | razorfinos-org (all) | `assets/logo.png` | Apache-2.0 | `#4a89a8`, from the logo |
 

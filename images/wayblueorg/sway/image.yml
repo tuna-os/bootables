@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: sway
 name: wayblue Sway
-summary: Fedora Atomic with the Sway Wayland compositor, set up with few opinions.
+summary: 'Sway: tiling desktop much like i3. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/sway
 tag: latest
 source: wayblueorg/wayblue

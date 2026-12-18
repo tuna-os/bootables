@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: sericea-main-hardened
 name: secureblue Sericea
-summary: A Fedora Atomic desktop hardened for security, with extra protections turned on by default.
+summary: 'The Sway tiling desktop, hardened. Keyboard-driven, with no mouse-first menus; for experienced users.'
 image: ghcr.io/secureblue/sericea-main-hardened
 tag: latest
 source: secureblue/secureblue

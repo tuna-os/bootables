@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: cosmic-main-hardened
 name: secureblue COSMIC
-summary: A Fedora Atomic desktop hardened for security, with extra protections turned on by default.
+summary: 'The COSMIC desktop, hardened. Newest of the four and still young; pick it to try COSMIC.'
 image: ghcr.io/secureblue/cosmic-main-hardened
 tag: latest
 source: secureblue/secureblue

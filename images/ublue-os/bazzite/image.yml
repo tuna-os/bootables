@@ -29,3 +29,5 @@ screenshots:
     credit: "Screenshot from the Bazzite README"
 logo: https://raw.githubusercontent.com/ublue-os/bazzite/90e2611e76215e414593646712c655e1b0fe5392/system_files/desktop/shared/usr/share/ublue-os/bazzite/logo.svg
 color: "#8a2be2"
+recommended: true
+variantNote: Start here. Works on almost any PC and has the Steam gaming setup ready; pick another version only for NVIDIA cards, a handheld, or developer tools.

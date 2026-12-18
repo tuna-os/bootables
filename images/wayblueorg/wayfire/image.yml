@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: wayfire
 name: wayblue Wayfire
-summary: Fedora Atomic with the Wayfire Wayland compositor, set up with few opinions.
+summary: 'Wayfire: floating desktop with 3D-style effects. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/wayfire
 tag: latest
 source: wayblueorg/wayblue

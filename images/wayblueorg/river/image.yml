@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: river
 name: wayblue river
-summary: Fedora Atomic with the river Wayland compositor, set up with few opinions.
+summary: 'River: small, dynamic tiling desktop. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/river
 tag: latest
 source: wayblueorg/wayblue

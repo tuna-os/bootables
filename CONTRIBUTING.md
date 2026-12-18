@@ -232,3 +232,8 @@ start with `recommended: true` in its `image.yml` (at most one per name),
 and give hardware- or audience-specific variants a plain-language
 `variantNote`, such as "For older NVIDIA graphics cards." When no listing
 is marked, the site recommends the plain, no-variant listing.
+
+**Variant choice.** If your image has several variants, mark the one a newcomer
+should start with using `recommended: true` on that listing (one per product).
+`variantNote` is an optional one-sentence note, up to 160 characters, on who a
+variant is for; the site shows it in the variant picker. Both are optional.

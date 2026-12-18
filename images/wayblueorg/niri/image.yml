@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: niri
 name: wayblue Niri
-summary: Fedora Atomic with the Niri Wayland compositor, set up with few opinions.
+summary: 'Niri: tiling desktop where windows scroll sideways. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/niri
 tag: latest
 source: wayblueorg/wayblue

@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: hyprland
 name: wayblue Hyprland
-summary: Fedora Atomic with the Hyprland Wayland compositor, set up with few opinions.
+summary: 'Hyprland: animated tiling desktop, keyboard-driven. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/hyprland
 tag: latest
 source: wayblueorg/wayblue

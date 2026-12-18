@@ -50,11 +50,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           base=${BASE_SHA:-$(git merge-base origin/main HEAD)}
-          git diff --name-only "$base"...HEAD -- images/ \
-            | awk -F/ 'NF>=4 {print $1"/"$2"/"$3}' | sort -u > changed.txt
-          # Only folders that still exist (a removed listing has nothing to check).
-          : > check.txt
-          while read -r d; do [ -f "$d/image.yml" ] && echo "$d" >> check.txt; done < changed.txt
+          git diff --name-only "$base"...HEAD -- images/ > changed-files.txt
+          # Folders that still exist (a removed listing has nothing to check),
+          # less those where only the logo links or colour changed.
+          python3 scripts/bootables.py needs-check --changed changed-files.txt --base "$base" > check.txt
           echo "count=$(wc -l < check.txt)" >> "$GITHUB_OUTPUT"
           cat check.txt
 

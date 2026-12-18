@@ -18,3 +18,5 @@ keywords:
 - security
 - hardened
 maintainers: []
+logo: https://raw.githubusercontent.com/secureblue/secureblue/7aeea6d15953680cae7a0146eed3df8a2bbb8867/docs/secureblue.svg
+color: "#0da6f2"

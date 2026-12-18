@@ -119,6 +119,18 @@
       }
     },
     "icon": {"type": "string", "pattern": "^icon\\.(svg|png)$"},
+    "logo": {
+      "description": "Link to the project's own official logo: an SVG or PNG file the project publishes itself, on its GitHub or its website, pinned to a commit where it can be. Installers such as Escape Hatch load it from this link to show next to the image's name; the catalog never copies it. Only list a logo whose licence lets others show it unchanged to name the project, and say where it came from in docs/logos.md.",
+      "type": "string", "maxLength": 500, "pattern": "^https://[^\\s?#]+\\.(svg|png)$"
+    },
+    "logoDark": {
+      "description": "Optional link to a version of the logo for dark backgrounds, for a logo that is dark or black. Same rules as logo.",
+      "type": "string", "maxLength": 500, "pattern": "^https://[^\\s?#]+\\.(svg|png)$"
+    },
+    "color": {
+      "description": "The project's own brand colour as #RRGGBB, taken from its logo or website. Installers such as Escape Hatch use it as their accent while this image is picked.",
+      "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
     "experimental": {"description": "True for images that are not ready for daily use.", "type": "boolean"},
     "recommended": {"description": "True for the one variant of this product a newcomer should start with. At most one listing per name should set it; when none does, the site recommends the plain (no-variant) listing.", "type": "boolean"},
     "variantNote": {"description": "Optional one-sentence, plain-language note on who this variant is for, shown in the variant picker. Describe the person or hardware, not the stack.", "type": "string", "maxLength": 160},

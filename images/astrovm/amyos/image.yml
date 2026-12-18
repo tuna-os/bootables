@@ -17,3 +17,5 @@ homepage: https://github.com/astrovm/amyos
 keywords:
 - minimal
 maintainers: []
+logo: https://raw.githubusercontent.com/astrovm/amyos/669953a4c7fec9ddeb623c816c26261241e8b31c/repo_files/amy-logo-black.png
+logoDark: https://raw.githubusercontent.com/astrovm/amyos/669953a4c7fec9ddeb623c816c26261241e8b31c/repo_files/amy-logo-white.png

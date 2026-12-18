@@ -430,8 +430,51 @@ def check_listing(path: Path) -> dict:
                 download_image(s["url"])
             except Exception as exc:  # noqa: BLE001
                 res["warnings"].append(f"screenshot {s['url']} could not be downloaded: {exc}")
+    for field in ("logo", "logoDark"):
+        if data.get(field):
+            try:
+                res["warnings"] += [f"{field} {data[field]} {p}" for p in logo_problems(download_logo(data[field]), data[field])]
+            except Exception as exc:  # noqa: BLE001
+                res["warnings"].append(f"{field} {data[field]} could not be downloaded: {exc}")
     res["ok"] = not res["problems"]
     return res
+
+
+# ---------------------------------------------------------------- logos
+
+LOGO_MAX_BYTES = 1024 * 1024
+
+
+def download_logo(url: str) -> bytes:
+    """A logo, read the way an installer reads it. raw.githubusercontent.com
+    serves SVG as text/plain, so the type is checked from the bytes instead."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        if not r.geturl().startswith("https://"):
+            raise ValueError("redirected away from https")
+        body = r.read(LOGO_MAX_BYTES + 1)
+    if len(body) > LOGO_MAX_BYTES:
+        raise ValueError("over 1 MB")
+    return body
+
+
+def logo_problems(body: bytes, url: str) -> list[str]:
+    """Why a logo file can't be shown: not the format its link says, or an SVG
+    that runs script or loads anything from another file or site."""
+    if url.lower().endswith(".png"):
+        return [] if body.startswith(b"\x89PNG\r\n\x1a\n") else ["is not a PNG file"]
+    head = body[:4096].lstrip().lower()
+    if not (head.startswith(b"<svg") or head.startswith(b"<?xml") or head.startswith(b"<!--")) or b"<svg" not in body[:65536].lower():
+        return ["is not an SVG file"]
+    text = body.decode("utf-8", "replace").lower()
+    problems = []
+    if "<script" in text or re.search(r"\son[a-z]+\s*=", text):
+        problems.append("is an SVG with script in it")
+    if "<foreignobject" in text:
+        problems.append("is an SVG with HTML in it")
+    if re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text):
+        problems.append("is an SVG that loads something from another file or site")
+    return problems
 
 
 def cmd_check(args) -> int:
@@ -721,6 +764,23 @@ def screenshot_flags(data: dict, owner: str, read_file) -> list[str]:
     return flags
 
 
+def own_link(url: str, owner: str, data: dict) -> bool:
+    """A link on the owner's GitHub or the listing's homepage (or a subdomain of it)."""
+    home = urllib.parse.urlparse(str(data.get("homepage", ""))).hostname or ""
+    u = urllib.parse.urlparse(str(url))
+    host, path = (u.hostname or "").lower(), u.path.lower()
+    return (host in ("raw.githubusercontent.com", "github.com") and path.startswith(f"/{owner.lower()}/")) \
+        or bool(home and (host == home or host.endswith("." + home)))
+
+
+def logo_flags(data: dict, owner: str) -> list[str]:
+    """Logo links that need a person to look at them: not on the project's own
+    GitHub or homepage. The logo is shown as the project's own mark, so a person
+    checks that it is the project's and that its licence allows that."""
+    return [f"{field} {shown(data[field])} is not on {owner}'s GitHub or the listing's homepage"
+            for field in ("logo", "logoDark") if data.get(field) and not own_link(data[field], owner, data)]
+
+
 # ---- the decision
 
 def changed_listings(changed: list[str]) -> tuple[set[tuple[str, str]], list[str]]:
@@ -733,6 +793,47 @@ def changed_listings(changed: list[str]) -> tuple[set[tuple[str, str]], list[str
         else:
             reasons.append(f"changes {shown(f)}, which is outside a listing")
     return listings, reasons
+
+
+# Fields that only change how a listing looks in installers and on the site.
+LOOK_FIELDS = ("logo", "logoDark", "color")
+
+
+def look_only(base: dict | None, head: dict | None, files: list[str]) -> bool:
+    """True when a listing's change touches only its logo links and colour in
+    image.yml, so the image itself needs no new check or boot test."""
+    if not isinstance(base, dict) or not isinstance(head, dict) or any(Path(f).name != "image.yml" for f in files):
+        return False
+    def strip(d):
+        return {k: v for k, v in d.items() if k not in LOOK_FIELDS}
+    return strip(base) == strip(head) and any(base.get(k) != head.get(k) for k in LOOK_FIELDS)
+
+
+def files_by_listing(changed: list[str]) -> dict[tuple[str, str], list[str]]:
+    out: dict[tuple[str, str], list[str]] = {}
+    for f in changed:
+        parts = Path(f).parts
+        if len(parts) >= 4 and parts[0] == "images":
+            out.setdefault((parts[1], parts[2]), []).append(f)
+    return out
+
+
+def cmd_needs_check(args) -> int:
+    """Print each changed listing folder whose image needs the check and the boot
+    test: every change except one to its logo links and colour alone."""
+    changed = [line.strip() for line in Path(args.changed).read_text().splitlines() if line.strip()]
+    for (owner, id_), files in sorted(files_by_listing(changed).items()):
+        head_path = ROOT / "images" / owner / id_ / "image.yml"
+        if not head_path.is_file():
+            continue
+        shown_base = subprocess.run(["git", "show", f"{args.base}:images/{owner}/{id_}/image.yml"],
+                                    capture_output=True, text=True, cwd=ROOT)
+        base = yaml.safe_load(shown_base.stdout) if shown_base.returncode == 0 else None
+        if look_only(base, load(head_path), files):
+            print(f"images/{owner}/{id_}: only its logo or colour changed, so it needs no new check", file=sys.stderr)
+            continue
+        print(f"images/{owner}/{id_}")
+    return 0
 
 
 def boot_job_name(owner: str, id_: str) -> str:
@@ -748,6 +849,7 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
     read_head_file(owner, id, path) returns the bytes of a file in the listing at
     the pull request's head, or None."""
     listings, reasons = changed_listings(changed)
+    by_listing = files_by_listing(changed)
     advice: list[str] = []
     notes: list[str] = []
     base_listings = [(p.parent.parent.name, load(p)) for p in sorted((base_root / "images").glob("*/*/image.yml"))]
@@ -798,8 +900,13 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
         if base is None or not is_maint:
             reasons += [f"{where}: {f}" for f in
                         screenshot_flags(head, owner, lambda name, o=owner, i=id_: read_head_file(o, i, name))]
+        # A new or changed logo link is looked at: it is shown as the project's own mark.
+        if base is None or any(head.get(k) != base.get(k) for k in ("logo", "logoDark")):
+            reasons += [f"{where}: {f}" for f in logo_flags(head, owner)]
         result = jobs.get(boot_job_name(owner, id_))
-        if result == "success":
+        if result is None and look_only(base, head, by_listing.get((owner, id_), [])):
+            notes.append(f"{where}: only its logo or colour changed, so it needs no boot test")
+        elif result == "success":
             notes.append(f"{where}: passed the boot test")
         elif result is None and is_maint and "amd64" not in (head.get("architectures") or []):
             notes.append(f"{where}: not booted, since it has no amd64 build")
@@ -1314,7 +1421,8 @@ def cmd_build(args) -> int:
         old = prev.get(data["id"], {})
         e = {k: data[k] for k in ("id", "name", "variant", "summary", "image", "tag", "otherTags", "source", "signature",
                                   "desktop", "base", "backend", "architectures", "homepage", "documentation", "license",
-                                  "keywords", "maintainers", "experimental", "recommended", "variantNote") if k in data}
+                                  "keywords", "maintainers", "experimental", "recommended", "variantNote",
+                                  "logo", "logoDark", "color") if k in data}
         e["owner"] = p.parent.parent.name
         e["family"] = family_for(e["owner"], families)
         e["desktopName"] = data.get("desktopName") or DESKTOP_NAMES.get(data["desktop"], data["desktop"])
@@ -1531,12 +1639,16 @@ def main() -> int:
     b.add_argument("--out", default="_site")
     b.add_argument("--no-download", action="store_true", help="skip linked screenshots (offline builds)")
     b.add_argument("--vm-shots", help="folder of screenshots taken by the VM screenshots workflow")
+    n = sub.add_parser("needs-check", help="print the changed listing folders whose image needs checking and booting")
+    n.add_argument("--changed", required=True, help="file of changed paths, one per line")
+    n.add_argument("--base", required=True, help="the commit to compare with")
     i = sub.add_parser("issue")
     i.add_argument("--body", required=True)
     i.add_argument("--author", required=True)
     i.add_argument("--number", required=True)
     args = ap.parse_args()
-    return {"validate": cmd_validate, "check": cmd_check, "policy": cmd_policy, "report": cmd_report, "build": cmd_build, "issue": cmd_issue}[args.cmd](args)
+    return {"validate": cmd_validate, "check": cmd_check, "policy": cmd_policy, "report": cmd_report, "build": cmd_build, "issue": cmd_issue,
+            "needs-check": cmd_needs_check}[args.cmd](args)
 
 
 if __name__ == "__main__":

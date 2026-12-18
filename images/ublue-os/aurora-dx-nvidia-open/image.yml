@@ -22,3 +22,5 @@ keywords:
 - developer
 - nvidia
 maintainers: []
+logo: https://raw.githubusercontent.com/ublue-os/aurora-docs/deea4b76ed2bed2afecce872a242959dc5890cc1/static/img/aurora-logo.svg
+color: "#2eb9df"

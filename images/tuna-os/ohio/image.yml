@@ -29,3 +29,5 @@ screenshots:
   - url: https://raw.githubusercontent.com/tuna-os/ohio/ci-screenshots/verification/desktop-fastfetch.png
     caption: "Ohio on first boot, with its welcome tour"
     credit: "Screenshot from Ohio's own CI"
+logo: https://raw.githubusercontent.com/tuna-os/tunaOS/d12a9bc6b393793ade6caffdf4616086c916cf78/installer-medium/frontends/gnome/app-icon/fish.svg
+color: "#2f9e8f"

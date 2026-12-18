@@ -23,3 +23,5 @@ screenshots:
   - url: https://raw.githubusercontent.com/ublue-os/bazzite/main/repo_content/gamemode.png
     caption: "Steam Game Mode"
     credit: "Screenshot from the Bazzite README"
+logo: https://raw.githubusercontent.com/ublue-os/bazzite/90e2611e76215e414593646712c655e1b0fe5392/system_files/desktop/shared/usr/share/ublue-os/bazzite/logo.svg
+color: "#8a2be2"

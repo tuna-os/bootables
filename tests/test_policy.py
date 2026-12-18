@@ -161,6 +161,51 @@ class NotMisleading(unittest.TestCase):
             self.assertIn(want, text)
 
 
+class Logos(unittest.TestCase):
+    SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#3550ec"/></svg>'
+
+    def test_files(self):
+        self.assertEqual(bootables.logo_problems(self.SVG, "https://x.example/logo.svg"), [])
+        self.assertEqual(bootables.logo_problems(b"<?xml version='1.0'?>\n" + self.SVG, "https://x.example/logo.svg"), [])
+        self.assertEqual(bootables.logo_problems(png(64, 64), "https://x.example/logo.png"), [])
+        self.assertIn("not a PNG", bootables.logo_problems(self.SVG, "https://x.example/logo.png")[0])
+        self.assertIn("not an SVG", bootables.logo_problems(b"<html></html>", "https://x.example/logo.svg")[0])
+        risky = {b'<svg><script>alert(1)</script></svg>': "script",
+                 b'<svg onload="alert(1)"></svg>': "script",
+                 b'<svg><foreignObject><p>x</p></foreignObject></svg>': "HTML",
+                 b'<svg><image href="https://evil.example/x.png"/></svg>': "another file",
+                 b'<svg><use xlink:href="other.svg#a"/></svg>': "another file"}
+        for body, want in risky.items():
+            self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
+        self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',
+                                                 "https://x.example/logo.svg"), [], "links inside the file are fine")
+
+    def test_links_on_the_projects_own_github_or_site(self):
+        own = listing(homepage="https://acme.example", logo="https://raw.githubusercontent.com/acme/acme-os/abc/logo.svg",
+                      logoDark="https://docs.acme.example/logo-dark.png")
+        self.assertEqual(bootables.logo_flags(own, "acme"), [])
+        other = listing(logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg")
+        self.assertIn("not on acme's GitHub", bootables.logo_flags(other, "acme")[0])
+
+    def test_schema(self):
+        import jsonschema
+        check = jsonschema.Draft202012Validator(bootables.SCHEMA)
+        good = listing(logo="https://raw.githubusercontent.com/acme/acme-os/abc/logo.svg", color="#3550ec")
+        self.assertEqual(list(check.iter_errors(good)), [])
+        for bad in ({"logo": "http://acme.example/logo.svg"}, {"logo": "https://acme.example/logo.gif"},
+                    {"logo": "https://acme.example/logo.svg?x=1"}, {"color": "blue"}, {"color": "#35e"}):
+            self.assertTrue(list(check.iter_errors(listing(**bad))), bad)
+
+    def test_a_change_to_the_logo_or_colour_alone(self):
+        base = listing()
+        yml = ["images/acme/acme-os/image.yml"]
+        self.assertTrue(bootables.look_only(base, listing(logo="https://acme.example/l.svg", color="#112233"), yml))
+        self.assertFalse(bootables.look_only(base, listing(), yml), "no change at all")
+        self.assertFalse(bootables.look_only(base, listing(color="#112233", tag="latest"), yml))
+        self.assertFalse(bootables.look_only(base, listing(color="#112233"), yml + ["images/acme/acme-os/screenshots/a.png"]))
+        self.assertFalse(bootables.look_only(None, listing(color="#112233"), yml), "a new listing")
+
+
 class ScreenshotFiles(unittest.TestCase):
     def test_format_size_and_extension(self):
         self.assertEqual(bootables.screenshot_problems("a.png", png(1280, 720)), [])
@@ -214,6 +259,19 @@ class Decide(unittest.TestCase):
         self.assertIn("did not pass", d["reasons"][0])
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertIn("did not run", d["reasons"][0])
+
+    def test_maintainer_logo_update_needs_no_boot(self):
+        self.head[("acme", "acme-os")] = listing(logo="https://raw.githubusercontent.com/acme/acme-os/abc/logo.svg",
+                                                 color="#3550ec")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertTrue(d["automerge"], d)
+        self.assertIn("no boot test", " ".join(d["notes"]))
+
+    def test_logo_from_somewhere_else_waits(self):
+        self.head[("acme", "acme-os")] = listing(logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertFalse(d["automerge"])
+        self.assertIn("not on acme's GitHub", " ".join(d["reasons"]))
 
     def test_maintainer_update_without_amd64_needs_no_boot(self):
         self.head[("acme", "acme-os")] = listing(architectures=["arm64"])

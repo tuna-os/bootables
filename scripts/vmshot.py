@@ -109,7 +109,7 @@ def cmd_credentials(args) -> int:
                   "systemctl status bootables-demo-password --no-pager | tail -15; "
                   "getent passwd | grep -v nologin; getent passwd 1000; grep -h ':1000:' /usr/lib/passwd /usr/share/factory/etc/passwd 2>/dev/null; "
                   "loginctl list-sessions --no-pager; "
-                  "ps -eo user:12,pid,ppid,args --sort=pid | grep -v ']$' | tail -90; "
+                  "ps -eo user:12,pid,ppid,args --sort=pid | grep -v ']$$' | tail -90; "
                   "journalctl -b --no-pager -o short-monotonic | grep -iE 'xfwl4|xfce4-session|gdm-wayland|session-worker|gnome-session' | head -60; "
                   "ls /usr/share/wayland-sessions /usr/share/xsessions; cat /var/lib/AccountsService/users/demo /etc/gdm/custom.conf; "
                   "journalctl -b --no-pager -o short-monotonic _UID=$$(id -u demo) | tail -60; "

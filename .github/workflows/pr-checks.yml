@@ -133,7 +133,6 @@ jobs:
           backend: ${{ matrix.backend }}
           desktop: ${{ matrix.desktop }}
           require: "true"
-          debug: "true"  # TEMPORARY: investigation, remove before merging
 
       - name: Keep the screenshots
         if: always()

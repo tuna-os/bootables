@@ -95,5 +95,44 @@ class BundleCerts(unittest.TestCase):
         self.assertEqual(bootables.bundle_certs("not json"), [])
 
 
+class TargetsFromCatalog(unittest.TestCase):
+    """Mirror the helper's Catalog.Model(): only targets the app offers."""
+
+    @staticmethod
+    def docs():
+        def target(key, ref, available=True):
+            return {"targetKey": key, "publication": {"ref": ref}, "availability": {"available": available}}
+        snapshot = {"snapshotDigest": "d", "targets": [
+            target("wolffish:gnome:linux/amd64", "ghcr.io/tuna-os/wolffish:gnome"),
+            target("wolffish:tuna:linux/amd64", "ghcr.io/tuna-os/wolffish:tuna"),
+            target("wolffish:base:linux/amd64", "ghcr.io/tuna-os/wolffish:base"),
+            target("bonito:kde:linux/amd64", "ghcr.io/tuna-os/bonito:kde", available=False),
+            target("bonito:gnome:linux/arm64", "ghcr.io/tuna-os/bonito:gnome"),
+            target("bonito:niri:linux/amd64", "ghcr.io/tuna-os/bonito:niri"),
+        ]}
+        config = {"selection": {"facets": [{"id": "desktop", "values": [{"id": "gnome"}, {"id": "kde"}, {"id": "niri"}]}]}}
+
+        def leaf(key, desktop, kind="target"):
+            return {"id": key, "source": {"kind": kind, "targetKey": key}, "facets": {"desktop": [desktop]}}
+        guided = {"snapshotDigest": "d", "leaves": [
+            leaf("wolffish:gnome:linux/amd64", "gnome"),
+            leaf("wolffish:tuna:linux/amd64", "tuna"),
+            leaf("wolffish:base:linux/amd64", "none"),
+            leaf("bonito:kde:linux/amd64", "kde"),
+            leaf("bonito:gnome:linux/arm64", "gnome"),
+        ]}
+        return snapshot, config, guided
+
+    def test_only_offered_targets(self):
+        out = bootables.targets_from_catalog(*self.docs())
+        self.assertEqual(out, {"ghcr.io/tuna-os/wolffish:gnome": "wolffish:gnome:linux/amd64"},
+                         "tuna and base are no desktop facet values, kde is unavailable, arm64 is not amd64, "
+                         "and niri has no guided leaf")
+
+    def test_broken_documents_give_no_targets(self):
+        self.assertEqual(bootables.targets_from_catalog({}, {}, {}), {})
+        self.assertEqual(bootables.targets_from_catalog({"targets": [None]}, {"selection": None}, {"leaves": [3]}), {})
+
+
 if __name__ == "__main__":
     unittest.main()

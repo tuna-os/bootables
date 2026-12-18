@@ -1183,38 +1183,72 @@ def escape_hatch_signer(data: dict, signer: str | None, key_cache: dict) -> dict
     return {"key": name, "keySha256": key_cache[url], "args": ["--signed-by-key", name, "--key-sha256", key_cache[url]]}
 
 
-ESCAPE_HATCH_CATALOG = "https://iso.tunaos.org/catalog-snapshot.json"
-ESCAPE_HATCH_CATALOG_COPY = ("https://raw.githubusercontent.com/tuna-os/escape-hatch/main/"
-                             "helper/internal/catalog/embedded/catalog-snapshot.json")
+# Escape Hatch's catalog is three documents. The helper downloads them from
+# iso.tunaos.org and falls back to the copies built into it
+# (escape-hatch helper/internal/catalog/catalog.go, DefaultBaseURL and Files).
+ESCAPE_HATCH_CATALOG_SOURCES = (
+    "https://iso.tunaos.org",
+    "https://raw.githubusercontent.com/tuna-os/escape-hatch/main/helper/internal/catalog/embedded",
+)
+ESCAPE_HATCH_CATALOG_FILES = ("catalog-snapshot.json", "builder-config.json", "guided-catalog.json")
 ESCAPE_HATCH_DOWNLOAD = "https://github.com/tuna-os/escape-hatch/releases/latest"
 ESCAPE_HATCH_SCHEME = "tunaos-media-writer"
 
 
+def targets_from_catalog(snapshot, config, guided) -> dict[str, str]:
+    """Image reference (repository:tag) -> the target id a build?target= link
+    takes, for the targets the helper actually offers. This mirrors the
+    helper's Catalog.Model(): a guided leaf naming its own target, available,
+    on linux/amd64, whose desktop is one of the builder config's desktop facet
+    values. A target outside that (wolffish:tuna, say: "tuna" is no desktop
+    facet value) is not offered, so its listing gets a bootables= link instead."""
+    try:
+        desktops = set()
+        for f in (config.get("selection") or {}).get("facets") or []:
+            if isinstance(f, dict) and f.get("id") == "desktop":
+                desktops |= {v.get("id") for v in f.get("values") or [] if isinstance(v, dict)}
+        entries = {t.get("targetKey"): t for t in snapshot.get("targets") or [] if isinstance(t, dict)}
+        out = {}
+        for leaf in guided.get("leaves") or []:
+            if not isinstance(leaf, dict):
+                continue
+            src = leaf.get("source") or {}
+            key = leaf.get("id") or ""
+            if src.get("kind") != "target" or src.get("targetKey") != key or not key.endswith(":linux/amd64"):
+                continue
+            t = entries.get(key)
+            if not t or not (t.get("availability") or {}).get("available"):
+                continue
+            desktop = ((leaf.get("facets") or {}).get("desktop") or [None])[0]
+            ref = (t.get("publication") or {}).get("ref")
+            if ref and desktop in desktops:
+                out.setdefault(ref, key)
+        return out
+    except AttributeError:
+        return {}
+
+
 def escape_hatch_targets() -> dict[str, str]:
-    """Escape Hatch's own catalog: image reference (repository:tag) -> the target
-    id its deep link takes. Escape Hatch's links name only its own targets, so a
-    listing gets a link only when Escape Hatch offers that exact image."""
-    data, problems = None, []
+    """Escape Hatch's own targets: a listing gets a build?target= link only
+    when the helper offers that exact image (see targets_from_catalog)."""
+    problems = []
     # iso.tunaos.org turns away clients with no user agent, so send one. The
     # copy kept in Escape Hatch's repository is the fallback.
-    for url in (ESCAPE_HATCH_CATALOG, ESCAPE_HATCH_CATALOG_COPY):
+    for base in ESCAPE_HATCH_CATALOG_SOURCES:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                data = json.load(r)
-            break
+            docs = []
+            for name in ESCAPE_HATCH_CATALOG_FILES:
+                req = urllib.request.Request(f"{base}/{name}", headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    docs.append(json.load(r))
+            snapshot, config, guided = docs
+            if guided.get("snapshotDigest") != snapshot.get("snapshotDigest"):
+                raise ValueError("guided-catalog.json does not bind catalog-snapshot.json")
+            return targets_from_catalog(snapshot, config, guided)
         except Exception as exc:  # noqa: BLE001
-            problems.append(f"{url}: {exc}")
-    if data is None:
-        print(f"::warning::Escape Hatch's catalog could not be read ({'; '.join(problems)}); no install links this time")
-        return {}
-    out = {}
-    for t in data.get("targets", []):
-        key = t.get("targetKey") or ""
-        ref = (t.get("publication") or {}).get("ref")
-        if ref and key.endswith(":linux/amd64") and (t.get("availability") or {}).get("available"):
-            out.setdefault(ref, key)
-    return out
+            problems.append(f"{base}: {exc}")
+    print(f"::warning::Escape Hatch's catalog could not be read ({'; '.join(problems)}); no target links this time")
+    return {}
 
 
 ESCAPE_HATCH_MIGRATE_CATALOG = "https://raw.githubusercontent.com/tuna-os/escape-hatch/main/catalog/catalog.json"

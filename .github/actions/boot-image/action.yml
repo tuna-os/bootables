@@ -119,23 +119,32 @@ runs:
           extra=(--composefs-backend)
           filesystems=(btrfs ext4)
         fi
+        # A sealed image (a prebuilt, signed boot image such as Icefish's UKI)
+        # refuses extra kernel arguments, so when bootc says so the same
+        # filesystem is tried again without them. Its boot then has no
+        # serial log and may stop at a first-boot prompt.
+        kargs=(--karg console=ttyS0,115200 --karg console=tty0 --karg systemd.firstboot=off)
         for fs in "${filesystems[@]}"; do
-          rm -f /mnt/vm/disk.raw
-          truncate -s 40G /mnt/vm/disk.raw
-          args=()
-          if [ -n "$fs" ]; then args=(--filesystem "$fs"); fi
-          if sudo podman run --rm --privileged --pid=host \
-               --security-opt label=type:unconfined_t \
-               -v /var/lib/containers:/var/lib/containers -v /dev:/dev -v /mnt/vm:/output \
-               -v /run/udev:/run/udev:ro \
-               -v /mnt/vm/policy.json:/etc/containers/policy.json:ro \
-               "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
-               --karg console=ttyS0,115200 --karg console=tty0 \
-               --karg systemd.firstboot=off \
-               "${extra[@]}" "${args[@]}" /output/disk.raw; then
-            echo "installed${fs:+ with $fs}"
-            exit 0
-          fi
+          for with_kargs in yes no; do
+            rm -f /mnt/vm/disk.raw
+            truncate -s 40G /mnt/vm/disk.raw
+            args=()
+            if [ -n "$fs" ]; then args=(--filesystem "$fs"); fi
+            these_kargs=()
+            if [ "$with_kargs" = yes ]; then these_kargs=("${kargs[@]}"); fi
+            if sudo podman run --rm --privileged --pid=host \
+                 --security-opt label=type:unconfined_t \
+                 -v /var/lib/containers:/var/lib/containers -v /dev:/dev -v /mnt/vm:/output \
+                 -v /run/udev:/run/udev:ro \
+                 -v /mnt/vm/policy.json:/etc/containers/policy.json:ro \
+                 "$REF" bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+                 "${these_kargs[@]}" \
+                 "${extra[@]}" "${args[@]}" /output/disk.raw 2>&1 | tee /mnt/vm/install.log; then
+              echo "installed${fs:+ with $fs}${these_kargs[*]:+ with kernel arguments}"
+              exit 0
+            fi
+            grep -q "Cannot use externally specified kernel arguments" /mnt/vm/install.log || break
+          done
         done
         echo "::warning::$OWNER/$ID: bootc install to-disk failed with every filesystem tried"
         printf '{"ok": false, "mode": "install", "reason": "bootc install to-disk failed with every filesystem tried"}\n' > boot-result/result.json

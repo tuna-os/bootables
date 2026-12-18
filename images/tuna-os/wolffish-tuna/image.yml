@@ -1,0 +1,25 @@
+# Listed by the Bootables team.
+id: wolffish-tuna
+name: Wolffish
+variant: Tuna Desktop
+summary: Tuna Desktop on Wolfi, Chainguard's minimal Linux. Experimental.
+image: ghcr.io/tuna-os/wolffish
+tag: tuna
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: tuna
+desktopName: Tuna Desktop
+base: Wolfi
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+- wolfi
+maintainers:
+- hanthor
+experimental: true

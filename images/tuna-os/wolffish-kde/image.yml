@@ -1,0 +1,24 @@
+# Listed by the Bootables team.
+id: wolffish-kde
+name: Wolffish
+variant: KDE Plasma
+summary: KDE Plasma on Wolfi, Chainguard's minimal Linux. Experimental.
+image: ghcr.io/tuna-os/wolffish
+tag: kde
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: kde
+base: Wolfi
+backend: composefs
+architectures:
+- amd64
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+- wolfi
+maintainers:
+- hanthor
+experimental: true

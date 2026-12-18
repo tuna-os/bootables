@@ -107,6 +107,8 @@ def cmd_credentials(args) -> int:
         # Test runs write what happened to the demo account to the serial log.
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
                   "systemctl status bootables-demo-password --no-pager | tail -15; "
+                  "getent passwd | grep -v nologin; getent passwd 1000; grep -h ':1000:' /usr/lib/passwd /usr/share/factory/etc/passwd 2>/dev/null; "
+                  "loginctl list-sessions --no-pager; loginctl show-session 2 --no-pager | grep -E 'Name|Class|Type|Service|Remote'; "
                   "ls /usr/share/wayland-sessions /usr/share/xsessions; cat /var/lib/AccountsService/users/demo /etc/gdm/custom.conf; "
                   "journalctl -b --no-pager -o short-monotonic _UID=$$(id -u demo) | tail -60; "
                   "readlink -f /etc/systemd/system/display-manager.service; "

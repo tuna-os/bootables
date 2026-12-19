@@ -3,6 +3,7 @@ id: bazzite-deck-nvidia
 name: Bazzite Deck
 variant: NVIDIA
 summary: 'Bazzite Deck for NVIDIA cards: a console-like setup that starts straight into Steam.'
+variantNote: For handheld or living-room PCs that boot straight into Steam and have an NVIDIA card.
 image: ghcr.io/ublue-os/bazzite-deck-nvidia
 tag: stable
 otherTags:

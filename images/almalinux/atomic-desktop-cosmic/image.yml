@@ -2,7 +2,8 @@
 id: atomic-desktop-cosmic
 name: AlmaLinux Atomic
 variant: COSMIC
-summary: AlmaLinux 10 with a basic desktop, and a good base for your own Atomic AlmaLinux image.
+summary: AlmaLinux 10 with the COSMIC desktop, and a good base for your own Atomic AlmaLinux image.
+variantNote: Pick this to try System76's new COSMIC desktop; it is newer and less polished.
 image: quay.io/almalinuxorg/atomic-desktop-cosmic
 tag: latest
 source: AlmaLinux/atomic-desktop

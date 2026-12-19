@@ -2,7 +2,8 @@
 id: atomic-desktop-kde
 name: AlmaLinux Atomic
 variant: KDE Plasma
-summary: AlmaLinux 10 with a basic desktop, and a good base for your own Atomic AlmaLinux image.
+summary: AlmaLinux 10 with the KDE Plasma desktop, and a good base for your own Atomic AlmaLinux image.
+variantNote: Pick this if you like a Windows-style desktop you can customise.
 image: quay.io/almalinuxorg/atomic-desktop-kde
 tag: latest
 source: AlmaLinux/atomic-desktop

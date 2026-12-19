@@ -2,7 +2,8 @@
 id: atomic-desktop-gnome
 name: AlmaLinux Atomic
 variant: GNOME
-summary: AlmaLinux 10 with a basic desktop, and a good base for your own Atomic AlmaLinux image.
+summary: AlmaLinux 10 with the GNOME desktop, and a good base for your own Atomic AlmaLinux image.
+variantNote: 'Start here if you are unsure: GNOME is the simplest, most familiar-looking desktop.'
 image: quay.io/almalinuxorg/atomic-desktop-gnome
 tag: latest
 source: AlmaLinux/atomic-desktop

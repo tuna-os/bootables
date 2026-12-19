@@ -3,6 +3,7 @@ id: bazzite-dx-nvidia
 name: Bazzite
 variant: Developer, NVIDIA
 summary: Bazzite's developer edition for NVIDIA cards.
+variantNote: Developer tools for people with an NVIDIA card. Skip it if you only want to play and browse.
 image: ghcr.io/ublue-os/bazzite-dx-nvidia
 tag: stable
 otherTags:

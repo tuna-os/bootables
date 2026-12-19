@@ -3,6 +3,7 @@ id: razorfin-dx-nvidia-open
 name: Razorfin
 variant: Developer NVIDIA Open
 summary: Razorfin with developer tools and the open NVIDIA driver.
+variantNote: 'Developer tools plus the open NVIDIA driver: for coders with an RTX 20-series, GTX 16-series or newer card.'
 image: ghcr.io/razorfinos-org/razorfin-dx-nvidia-open
 tag: stable
 otherTags:

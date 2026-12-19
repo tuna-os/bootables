@@ -3,6 +3,7 @@ id: bazzite-deck-gnome
 name: Bazzite Deck
 variant: GNOME
 summary: Bazzite Deck that starts straight into Steam, with GNOME as its desktop mode.
+variantNote: For handheld PCs (like the Steam Deck) or living-room PCs that boot into Steam, if you prefer GNOME on the desktop.
 image: ghcr.io/ublue-os/bazzite-deck-gnome
 tag: stable
 otherTags:

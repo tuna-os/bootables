@@ -3,6 +3,7 @@ id: razorfin-dx
 name: Razorfin
 variant: Developer
 summary: 'Razorfin with developer tools added: virtual machines, Docker and more.'
+variantNote: Adds tools for people who write software (containers, VS Code, virtual machines). Skip it if you only want to use the computer.
 image: ghcr.io/razorfinos-org/razorfin-dx
 tag: stable
 otherTags:

@@ -2,7 +2,8 @@
 id: zena-nvidia
 name: Zena
 variant: NVIDIA
-summary: Zena for NVIDIA graphics cards.
+summary: Zena with the NVIDIA driver built in, for PCs with an NVIDIA graphics card.
+variantNote: Pick this only if your PC has an NVIDIA graphics card. If you are not sure, choose plain Zena.
 image: ghcr.io/zena-linux/zena-nvidia
 tag: latest
 source: Zena-Linux/Zena

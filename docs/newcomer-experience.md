@@ -92,8 +92,8 @@ Direction:
 - **Published criteria:** a short "How featuring works" note in the repo
   (and a line on the site), so listing authors know the bar and the
   selection stops looking arbitrary.
-- Related, not blocking: #26 (Remove Apollo) and #27 (Remove all Zirconium
-  images). The maturity gate is correct whether or not those land.
+- Related, not blocking: #26 (Apollo) and #27 (Zirconium) were removed at the
+  owners' request. The maturity gate is correct either way.
 
 ## 5. Guided variant choice (#41)
 
@@ -144,7 +144,7 @@ Direction:
   must not imply macOS can do the no-USB move.
 - **No-Escape-Hatch images** say so plainly and point newcomers to a
   similar image that has the guided path, instead of showing only CLI
-  commands. (Zirconium Hawaii's honest "No official installer yet" is the
+  commands. (An honest "No official installer yet" is the
   right tone; add the signpost.)
 
 ## 7. Reassurance / FAQ layer (#39)
@@ -273,4 +273,4 @@ catalog format break.
 - #41 — Guided variant choice; differentiated siblings (§5)
 - #42 — Escape Hatch primary; demote CLI routes; macOS copy (§6)
 - #43 — Minor UX fixes checklist (§9, §10)
-- Related: #26 (Remove Apollo), #27 (Remove all Zirconium images)
+- Related: #26 (Apollo) and #27 (Zirconium) were removed at the owners' request

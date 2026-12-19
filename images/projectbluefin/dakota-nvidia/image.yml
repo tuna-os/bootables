@@ -3,6 +3,7 @@ id: dakota-nvidia
 name: Dakota
 variant: NVIDIA
 summary: Dakota with the NVIDIA driver, for NVIDIA graphics cards. Experimental.
+variantNote: Pick this only if your PC has an NVIDIA graphics card. If you are not sure, choose plain Dakota.
 image: ghcr.io/projectbluefin/dakota-nvidia
 tag: stable
 source: projectbluefin/dakota

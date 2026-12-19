@@ -51,7 +51,8 @@ class Siblings(unittest.TestCase):
             self.assertEqual(errors(d), [], d["id"])
 
     def test_variant_families_have_notes(self):
-        for owner, name in (("ublue-os", "Aurora"), ("ublue-os", "Bluefin"), ("razorfinos-org", "Razorfin")):
+        for owner, name in (("ublue-os", "Aurora"), ("ublue-os", "Bluefin"), ("razorfinos-org", "Razorfin"),
+                            ("zena-linux", "Zena"), ("projectbluefin", "Dakota")):
             for d in self.listings(owner):
                 if d["name"] == name and d.get("variant"):
                     self.assertTrue(d.get("variantNote"), d["id"])

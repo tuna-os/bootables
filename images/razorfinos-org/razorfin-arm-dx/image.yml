@@ -3,6 +3,7 @@ id: razorfin-arm-dx
 name: Razorfin
 variant: ARM Developer
 summary: Razorfin ARM with developer tools added.
+variantNote: For 64-bit ARM computers, plus developer tools for people who write software.
 image: ghcr.io/razorfinos-org/razorfin-arm-dx
 tag: stable
 otherTags:

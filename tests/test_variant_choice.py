@@ -50,6 +50,17 @@ class Siblings(unittest.TestCase):
         for d in ds:
             self.assertEqual(errors(d), [], d["id"])
 
+    def test_variant_families_have_notes(self):
+        for owner, name in (("ublue-os", "Aurora"), ("ublue-os", "Bluefin"), ("razorfinos-org", "Razorfin")):
+            for d in self.listings(owner):
+                if d["name"] == name and d.get("variant"):
+                    self.assertTrue(d.get("variantNote"), d["id"])
+                    self.assertEqual(errors(d), [], d["id"])
+
+    def test_almalinux_summaries_differ(self):
+        s = [d["summary"] for d in self.listings("almalinux")]
+        self.assertEqual(len(s), len(set(s)))
+
 
 if __name__ == "__main__":
     unittest.main()

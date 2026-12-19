@@ -3,6 +3,7 @@ id: aurora-dx
 name: Aurora
 variant: Developer
 summary: 'Aurora with developer tools built in: containers, VS Code, virtual machines and more.'
+variantNote: Adds tools for people who write software (containers, VS Code, virtual machines). Skip it if you only want to use the computer.
 image: ghcr.io/ublue-os/aurora-dx
 tag: stable
 otherTags:

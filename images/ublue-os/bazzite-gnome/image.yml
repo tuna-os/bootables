@@ -3,6 +3,7 @@ id: bazzite-gnome
 name: Bazzite
 variant: GNOME
 summary: The Bazzite gaming desktop with GNOME instead of KDE Plasma.
+variantNote: Pick this if you prefer the GNOME look over KDE Plasma. Otherwise start with the standard Bazzite.
 image: ghcr.io/ublue-os/bazzite-gnome
 tag: stable
 otherTags:

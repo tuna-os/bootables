@@ -3,6 +3,7 @@ id: aurora-dx-nvidia-open
 name: Aurora
 variant: Developer, NVIDIA
 summary: Aurora's developer edition for NVIDIA RTX 20-series, GTX 16-series and newer, with the open driver.
+variantNote: 'Developer tools plus the open NVIDIA driver: for coders with an RTX 20-series, GTX 16-series or newer card.'
 image: ghcr.io/ublue-os/aurora-dx-nvidia-open
 tag: stable
 otherTags:

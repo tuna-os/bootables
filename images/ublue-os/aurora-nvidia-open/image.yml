@@ -3,6 +3,7 @@ id: aurora-nvidia-open
 name: Aurora
 variant: NVIDIA
 summary: Aurora for NVIDIA RTX 20-series, GTX 16-series and newer, with the open driver.
+variantNote: Pick this if you have an NVIDIA RTX 20-series, GTX 16-series or newer card; it uses the open driver.
 image: ghcr.io/ublue-os/aurora-nvidia-open
 tag: stable
 otherTags:

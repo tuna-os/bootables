@@ -3,6 +3,7 @@ id: bazzite-deck-nvidia-gnome
 name: Bazzite Deck
 variant: GNOME, NVIDIA
 summary: Bazzite Deck for NVIDIA cards, with GNOME as its desktop mode.
+variantNote: For handheld or living-room PCs with an NVIDIA card that boot into Steam, with GNOME as the desktop.
 image: ghcr.io/ublue-os/bazzite-deck-nvidia-gnome
 tag: stable
 otherTags:

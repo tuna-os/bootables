@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: qtile
 name: wayblue Qtile
-summary: Fedora Atomic with the Qtile Wayland compositor, set up with few opinions.
+summary: 'Qtile: tiling desktop configured in Python. Fedora Atomic, few opinions.'
 image: ghcr.io/wayblueorg/qtile
 tag: latest
 source: wayblueorg/wayblue

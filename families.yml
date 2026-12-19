@@ -22,11 +22,6 @@
   summary: Fedora Atomic desktops hardened for security.
   homepage: https://secureblue.dev
   owners: [secureblue]
-- id: zirconium
-  name: Zirconium
-  summary: Niri desktops with Dank Material Shell, on Fedora or Freedesktop SDK.
-  homepage: https://github.com/zirconium-dev/zirconium
-  owners: [zirconium-dev]
 - id: wayblue
   name: wayblue
   summary: Fedora Atomic with a Wayland compositor of your choice.

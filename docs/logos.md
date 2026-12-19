@@ -31,7 +31,6 @@ the project, unchanged.
 | Listings | Why |
 |---|---|
 | ublue-os base images (`base-main`, `silverblue-main`, `kinoite-main`, `ucore*`) | The Universal Blue logo is an SVG wrapped round a masked picture, which installers can't draw reliably. A plain SVG from the project would fix this. |
-| zirconium-dev | No logo in the repository. |
 | wayblueorg | No logo file in the repository. |
 | almalinux | AlmaLinux's trademark policy gives no licence for the artwork and limits use with rebuilds. Ask the AlmaLinux OS Foundation before adding it. |
 | bootcrew (`arch-bootc`, `debian-bootc`, `opensuse-bootc`) | bootcrew has no logo of its own, and the Arch, Debian and openSUSE trademark policies don't allow their logos on a third-party build. |

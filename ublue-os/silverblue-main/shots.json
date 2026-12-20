@@ -1,8 +1,8 @@
 {
  "id": "silverblue-main",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/silverblue-main@sha256:68f3fd744adebbb3e8daeb3b42cffbd6eecc679ae6ef6d57afc50994a5bfd064",
- "takenAt": "2026-12-14T03:12:11Z",
+ "ref": "ghcr.io/ublue-os/silverblue-main@sha256:4cdb8c9af210ce077293302bf3d6fa673d88f20a1c8221c0371da628a4aa623b",
+ "takenAt": "2026-12-20T14:13:04Z",
  "shots": [
   {
    "file": "1.webp",

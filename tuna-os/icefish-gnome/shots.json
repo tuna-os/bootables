@@ -1,0 +1,20 @@
+{
+ "id": "icefish-gnome",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:07642034254211cdb8fb39a0fcfba19766190e894ed19a793df6398e8ed01d68",
+ "takenAt": "2026-12-20T13:17:08Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

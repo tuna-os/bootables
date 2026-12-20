@@ -1,0 +1,16 @@
+{
+ "id": "icefish-xfce",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:927828924d7d0b3cd0de96e840ebe536e3731fa303daf5606e5e582385d4379e",
+ "takenAt": "2026-12-20T13:19:26Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

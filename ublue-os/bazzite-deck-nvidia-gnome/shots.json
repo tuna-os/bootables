@@ -1,15 +1,19 @@
 {
  "id": "bazzite-deck-nvidia-gnome",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia-gnome@sha256:79965466291625bb768247e0890c1dbd639241143f525fc11f6846121133733b",
- "takenAt": "2026-12-14T02:42:51Z",
+ "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia-gnome@sha256:61704f2b34e365e526d5c31d3ee65856ea56835e9bddec857570678d9d963dd6",
+ "takenAt": "2026-12-20T13:54:48Z",
  "shots": [
   {
    "file": "1.webp",
-   "caption": "Signed in"
+   "caption": "First screen after booting"
   },
   {
    "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
    "caption": "After pressing the Super key"
   }
  ]

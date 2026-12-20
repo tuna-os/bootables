@@ -1,8 +1,8 @@
 {
  "id": "kinoite-main",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/kinoite-main@sha256:7ce7b75a8c0789630af5477acdb102a224c2b6a15a1cf61a054d17779426953c",
- "takenAt": "2026-12-14T03:11:43Z",
+ "ref": "ghcr.io/ublue-os/kinoite-main@sha256:13752004323103e3ecfe6fe88af0339de6621568c6b4aa2d7b54b56d84c12286",
+ "takenAt": "2026-12-20T14:15:39Z",
  "shots": [
   {
    "file": "1.webp",

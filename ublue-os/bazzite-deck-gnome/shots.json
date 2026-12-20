@@ -1,8 +1,8 @@
 {
  "id": "bazzite-deck-gnome",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-deck-gnome@sha256:be11b5c54727ca91cbb17ab576bbf71a688abc3674bbcf1999e7242cf530cd21",
- "takenAt": "2026-12-14T02:41:43Z",
+ "ref": "ghcr.io/ublue-os/bazzite-deck-gnome@sha256:6c633f0655a8fac2f74e9c523be4ebf5ec78545c2c0716dc74e9b432c8295bdc",
+ "takenAt": "2026-12-20T13:46:46Z",
  "shots": [
   {
    "file": "1.webp",

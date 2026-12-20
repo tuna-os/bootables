@@ -1,8 +1,8 @@
 {
  "id": "grouper-gnome",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/grouper@sha256:79e50338026f021e3925ca9296e6c61e52876d71f6eee7fba2e95d0dc610b06e",
- "takenAt": "2026-12-14T02:16:02Z",
+ "ref": "ghcr.io/tuna-os/grouper@sha256:120237cd67b17e37934fa63bdb639d389fafd88248461cedddcb9ac9da6db6f5",
+ "takenAt": "2026-12-20T13:07:39Z",
  "shots": [
   {
    "file": "1.webp",

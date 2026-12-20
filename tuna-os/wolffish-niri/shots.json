@@ -1,0 +1,16 @@
+{
+ "id": "wolffish-niri",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/wolffish@sha256:37c42e79e38c9ee95408b0a1516629def95ff9e70ca42379ddd9ec01f94527a7",
+ "takenAt": "2026-12-20T13:29:27Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

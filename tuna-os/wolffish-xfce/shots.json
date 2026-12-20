@@ -1,0 +1,16 @@
+{
+ "id": "wolffish-xfce",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/wolffish@sha256:04b7cc81ab7826d72209b726144d3f7dc59d97ae85397edeffa4c0effe00ee5a",
+ "takenAt": "2026-12-20T13:28:07Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

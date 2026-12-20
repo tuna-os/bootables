@@ -1,0 +1,20 @@
+{
+ "id": "icefish-kde",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:edd4d1aa0da03e82b213255becb6e110980240608c9d8281de018b78e244a421",
+ "takenAt": "2026-12-20T13:15:13Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

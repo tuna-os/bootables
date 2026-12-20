@@ -1,8 +1,8 @@
 {
  "id": "razorfin",
  "owner": "razorfinos-org",
- "ref": "ghcr.io/razorfinos-org/razorfin@sha256:d567ddaf58c3c697f91cafef78b8e57df882f96111eed643eecda17b5e7e7bea",
- "takenAt": "2026-12-14T23:50:27Z",
+ "ref": "ghcr.io/razorfinos-org/razorfin@sha256:5c4dbd6ecbb549c93fee1428a895817cce4256b5ea71a6ff1c59ecf43ce88397",
+ "takenAt": "2026-12-20T12:50:35Z",
  "shots": [
   {
    "file": "1.webp",

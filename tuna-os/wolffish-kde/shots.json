@@ -1,0 +1,20 @@
+{
+ "id": "wolffish-kde",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/wolffish@sha256:5f41014584b43c9346e701054e7bf0665cdef0dff67cf6da720418bd3ce098c6",
+ "takenAt": "2026-12-20T13:25:34Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

@@ -1,8 +1,8 @@
 {
  "id": "marlin-niri",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/marlin@sha256:330f03cf6976cc5cd5ef706c4cb50dd06b780eba906e715b3fcc5d95ea0f4ed6",
- "takenAt": "2026-12-14T09:52:21Z",
+ "ref": "ghcr.io/tuna-os/marlin@sha256:e8860008ab05a0269f9197cb800db0c9dbfba3d0edd8e16d944d5212a5f6f7e6",
+ "takenAt": "2026-12-20T13:23:24Z",
  "shots": [
   {
    "file": "1.webp",

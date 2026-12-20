@@ -1,8 +1,8 @@
 {
  "id": "aurora-dx-nvidia-open",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/aurora-dx-nvidia-open@sha256:fed0b32ac429fd0c4d5890ec654705c34d661ecba0362ba27f274454c7d851ef",
- "takenAt": "2026-12-14T02:41:37Z",
+ "ref": "ghcr.io/ublue-os/aurora-dx-nvidia-open@sha256:a67f4a62e85ef91a7a5c70ac07eb19b6222776dbd3eadf33263f2c3ab2bc2377",
+ "takenAt": "2026-12-20T13:44:54Z",
  "shots": [
   {
    "file": "1.webp",

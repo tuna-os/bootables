@@ -1,8 +1,8 @@
 {
  "id": "sericea-main-hardened",
  "owner": "secureblue",
- "ref": "ghcr.io/secureblue/sericea-main-hardened@sha256:5a44c58a0184161ee0917d266a50ffd7244bad9ea5f7e6e47239d3db5b6acbd1",
- "takenAt": "2026-12-14T02:11:11Z",
+ "ref": "ghcr.io/secureblue/sericea-main-hardened@sha256:2ece0d71960f0da021b8a148412bf6df89155567907edbf39caa244bd884446c",
+ "takenAt": "2026-12-20T13:01:28Z",
  "shots": [
   {
    "file": "1.webp",

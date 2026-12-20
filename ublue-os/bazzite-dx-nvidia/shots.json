@@ -1,8 +1,8 @@
 {
  "id": "bazzite-dx-nvidia",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-dx-nvidia@sha256:4db3983592b5a4990b8edb230d56800dc02c171081b20e61e42c10e53d2aef85",
- "takenAt": "2026-12-14T02:54:49Z",
+ "ref": "ghcr.io/ublue-os/bazzite-dx-nvidia@sha256:0d90a23944343f2e43f1fea35ef2e366b4ac09ea61411f1758940d4c48ee4bc9",
+ "takenAt": "2026-12-20T13:56:15Z",
  "shots": [
   {
    "file": "1.webp",

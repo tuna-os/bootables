@@ -1,0 +1,20 @@
+{
+ "id": "wolffish-cosmic",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/wolffish@sha256:558aeca44622abcae34345179cd77473299d49bf6713782c828e9f15d04ffe35",
+ "takenAt": "2026-12-20T13:23:39Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

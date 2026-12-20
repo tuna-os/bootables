@@ -1,0 +1,20 @@
+{
+ "id": "icefish-cosmic",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:3c744766317ad77e7fefdf9d187a4f64bddf589a367d5b7db91b711277a204dc",
+ "takenAt": "2026-12-20T13:15:58Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

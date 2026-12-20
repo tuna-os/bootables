@@ -1,8 +1,8 @@
 {
  "id": "albacore-gnome",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/albacore@sha256:9fa3a4e283fd230bc238754bb4365c4e2d83e2c4b25b86588d8448349a602dbb",
- "takenAt": "2026-12-14T02:10:36Z",
+ "ref": "ghcr.io/tuna-os/albacore@sha256:1926afd078a56202442805cf8743c835ae65e6fed258242535791f928edbf768",
+ "takenAt": "2026-12-20T12:58:37Z",
  "shots": [
   {
    "file": "1.webp",

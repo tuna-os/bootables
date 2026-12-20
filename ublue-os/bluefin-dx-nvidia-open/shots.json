@@ -1,8 +1,8 @@
 {
  "id": "bluefin-dx-nvidia-open",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bluefin-dx-nvidia-open@sha256:3836218d7dad2bdf53ec8dbd167cfdaded2a5a378f9a642e307923f39afc4204",
- "takenAt": "2026-12-14T03:12:04Z",
+ "ref": "ghcr.io/ublue-os/bluefin-dx-nvidia-open@sha256:22059be5ea4130b159c64947f041a3089eb75d341380314dbae83a3a8cb8efa7",
+ "takenAt": "2026-12-20T14:10:43Z",
  "shots": [
   {
    "file": "1.webp",

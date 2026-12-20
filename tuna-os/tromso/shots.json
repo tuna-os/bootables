@@ -1,0 +1,20 @@
+{
+ "id": "tromso",
+ "owner": "tuna-os",
+ "ref": "ghcr.io/tuna-os/tromso@sha256:176cf968442c9c145e0768f86ed4b4e5efeada1fa38f52e0f8266a7333eb108f",
+ "takenAt": "2026-12-20T13:26:09Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  }
+ ]
+}

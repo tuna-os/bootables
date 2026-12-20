@@ -1,8 +1,8 @@
 {
  "id": "bluefin-dx",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bluefin-dx@sha256:d9e92b426061f8290838fd8ea49058596ccd3ecde852495ab755fea41545e8fe",
- "takenAt": "2026-12-14T03:09:00Z",
+ "ref": "ghcr.io/ublue-os/bluefin-dx@sha256:d6bd7d165efceb6cd3467a8c9ee307c84e743723c59a7c2ee3648735d84cc06e",
+ "takenAt": "2026-12-20T14:10:35Z",
  "shots": [
   {
    "file": "1.webp",

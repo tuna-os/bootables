@@ -1,12 +1,20 @@
 {
  "id": "bazzite-nvidia",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-nvidia@sha256:079ecff1e3abac5002f87c092bba2f68350a9a11725fcaf92aa8a70a49357d38",
- "takenAt": "2026-12-14T03:01:57Z",
+ "ref": "ghcr.io/ublue-os/bazzite-nvidia@sha256:6ed31e8c2e4f354eae10c0c5aba7e86a126bd2c273e10b2b91fea34e3bcc6a3b",
+ "takenAt": "2026-12-20T14:03:30Z",
  "shots": [
   {
    "file": "1.webp",
    "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
   }
  ]
 }

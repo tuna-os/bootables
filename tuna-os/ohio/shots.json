@@ -2,7 +2,7 @@
  "id": "ohio",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/ohio@sha256:e0f299f688187cf2e6380a320040bb688bb195963bd5466810e10eddcb0c752e",
- "takenAt": "2026-12-14T04:22:31Z",
+ "takenAt": "2026-12-20T13:22:18Z",
  "shots": [
   {
    "file": "1.webp",

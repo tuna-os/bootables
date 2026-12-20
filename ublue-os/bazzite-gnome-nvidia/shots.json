@@ -1,8 +1,8 @@
 {
  "id": "bazzite-gnome-nvidia",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia@sha256:fdd20a774bc7a7051b59524e93e1408e6623e757291ec33db683ed2e936a40d5",
- "takenAt": "2026-12-14T03:03:30Z",
+ "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia@sha256:abdb2ebb4fe3933b9ec18edddf8232e89d6b51ed30835992fc7a3fed81fbb430",
+ "takenAt": "2026-12-20T14:04:11Z",
  "shots": [
   {
    "file": "1.webp",

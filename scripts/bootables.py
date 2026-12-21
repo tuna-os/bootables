@@ -1606,9 +1606,20 @@ def cmd_issue(args) -> int:
         image, tag = image_ref.rsplit(":", 1)
     else:
         image, tag = image_ref, "latest"
-    source = get("Source repository").removeprefix("https://github.com/").strip("/")
+    source = get("Source repository").removeprefix("https://github.com/")
+    if source.endswith("/") and not source.startswith("/"):
+        source = source[:-1]
     owner = source.split("/")[0].lower()
     id_ = re.sub(r"[^a-z0-9-]+", "-", get("Listing id").lower()).strip("-")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", source):
+        print("Invalid source repository; expected owner/repository.", file=sys.stderr)
+        return 1
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", owner):
+        print("Invalid source repository owner.", file=sys.stderr)
+        return 1
+    if not id_:
+        print("Listing id must not be empty.", file=sys.stderr)
+        return 1
     sig_kind = get("How is it signed?")
     if sig_kind.startswith("Keyless"):
         wf = get("Signing workflow") or ".github/workflows/build.yml"
@@ -1629,6 +1640,11 @@ def cmd_issue(args) -> int:
     if get("Homepage"):
         data["homepage"] = get("Homepage")
     dest = IMAGES / owner / id_
+    images_root = IMAGES.resolve()
+    dest = dest.resolve()
+    if not dest.is_relative_to(images_root) or dest == images_root:
+        print("Listing destination must be inside images/.", file=sys.stderr)
+        return 1
     dest.mkdir(parents=True, exist_ok=True)
     with (dest / "image.yml").open("w") as fh:
         fh.write(f"# Submitted by @{args.author} in issue #{args.number}. Add screenshots in a PR to this branch.\n")

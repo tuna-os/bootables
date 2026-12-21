@@ -112,7 +112,11 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
     except Exception as e:  # noqa: BLE001
         return [f"{rel(path)}: cannot read YAML: {e}"]
     validator = jsonschema.Draft202012Validator(SCHEMA)
-    for e in sorted(validator.iter_errors(data), key=lambda e: list(e.path)):
+    try:
+        found = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
+    except RecursionError:  # a YAML alias can make a value contain itself
+        return [f"{rel(path)}: values are nested too deeply"]
+    for e in found:
         where = "/".join(str(p) for p in e.path) or "(top)"
         errs.append(f"{rel(path)}: {where}: {e.message}")
     if errs:
@@ -172,7 +176,7 @@ def signature_problems(data: dict) -> list[str]:
             errs.append(f"signature.keyless.identityRegexp must start with {want} so only {src_owner}'s workflows can sign it")
         try:
             re.compile(rx)
-        except re.error as e:
+        except (re.error, OverflowError, RecursionError) as e:
             errs.append(f"signature.keyless.identityRegexp is not a valid regular expression: {e}")
     else:
         key_owner = sig["key"].split("/")[3]

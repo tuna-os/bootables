@@ -89,6 +89,16 @@ python3 scripts/bootables.py check images/tuna-os/ohio   # needs skopeo and cosi
 python3 scripts/bootables.py build --out _site && python3 -m http.server -d _site
 ```
 
+To run the tests, and to fuzz the reading and validation of listing YAML
+(`-seed=N` makes a run repeatable; a crash is saved to a `crash-<hash>` file that
+you can pass back to replay it):
+
+```sh
+python3 -m unittest discover -s tests
+pip install -r tests/requirements-fuzz.txt   # Atheris needs a Python version it has wheels for, such as 3.14
+python3 tests/fuzz_listing.py -runs=10000
+```
+
 ## Listing your image
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1077,7 +1077,7 @@
   // Said once above the cards: the buttons do nothing without the app.
   function systemsHint() {
     var x = { os: visitorOS(), download: EH_DOWNLOAD };
-    return el("p", { class: "ehhint" }, ["Write a USB installer opens Escape Hatch, which downloads the project's own installer and checks that it arrived intact. "]
+    return el("p", { class: "ehhint" }, ["\"Write a USB installer\" opens Escape Hatch, which downloads the project's own installer and checks that it arrived intact. "]
       .concat(EH_ASSETS[x.os] ? downloadHint(x) : ["Don't have Escape Hatch? ",
         el("a", { href: x.download, text: "Download it" }), " for your computer, open it once, then press the button again."]));
   }

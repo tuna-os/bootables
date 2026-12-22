@@ -28,7 +28,7 @@ import os
 import re
 import subprocess
 import sys
-import urllib.error
+import time
 import urllib.request
 from pathlib import Path
 
@@ -41,6 +41,7 @@ SHOTS_OWNER = "_systems"
 RULES = ("readOnlyRoot", "imageBased", "sandboxedApps")
 USER_AGENT = "bootables-catalog (+https://github.com/tuna-os/bootables)"
 CHUNK = 1024 * 1024
+RETRY_WAIT = 10  # seconds
 
 
 def paths(root: Path = SYSTEMS) -> list[Path]:
@@ -186,26 +187,30 @@ def links_of(boot: dict) -> tuple[list[str], str | None]:
     return [fill(u, latest) for u in boot["urls"]], fill(boot["sha256"], latest) if "sha256" in boot else None
 
 
-def blocks(url: str, tries: int = 5):
+def blocks(url: str, tries: int = 8):
     """The bytes at url. These files are gigabytes, and a connection that
     breaks off looks like the end of the file: go on from there."""
     done, total = 0, None
     for left in reversed(range(tries)):
         try:
             with request(url, start=done) as r:
-                if done and r.status != 206:
-                    raise RuntimeError(f"{url} broke off, and its server cannot resume a download")
+                # 200: this answer starts again, so pass over what we have.
+                skip = done if r.status == 200 else 0
                 if total is None and (length := r.headers.get("Content-Length")):
                     total = int(length)
                 while block := r.read(CHUNK):
+                    block, skip = block[skip:], max(0, skip - len(block))
                     done += len(block)
-                    yield block
+                    if block:
+                        yield block
         except OSError as e:
-            if isinstance(e, urllib.error.HTTPError) or not left:
+            if not done or not left:
                 raise
+            print(e, file=sys.stderr)
         if total is None or done >= total:
             return
         print(f"broke off after {done} of {total} bytes", file=sys.stderr)
+        time.sleep(RETRY_WAIT)
     raise RuntimeError(f"{url} kept breaking off")
 
 

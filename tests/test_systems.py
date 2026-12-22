@@ -104,17 +104,21 @@ class Fetch(unittest.TestCase):
     def test_a_broken_off_download_goes_on_from_there(self):
         whole = b"0123456789"
 
-        def server(resumes, each):
+        def read(answers):
+            """answers: (does it resume, where it breaks off) per request"""
+            left = iter(answers)
+
             def request(url, start=0):
-                if not resumes:
+                resumes, end = next(left)
+                if start and not resumes:
                     start = 0
-                return answer(whole[start:start + each], len(whole) - start, 206 if start else 200)
-            return mock.patch.object(systems, "request", request)
-        with server(True, 4):
-            self.assertEqual(b"".join(systems.blocks("https://acme.example/a")), whole)
-        for resumes, each in ((False, 4), (True, 1)):  # starts again; never gets there
-            with server(resumes, each), self.assertRaises(RuntimeError):
-                b"".join(systems.blocks("https://acme.example/a"))
+                return answer(whole[start:end], len(whole) - start, 206 if start else 200)
+            with mock.patch.object(systems, "request", request), mock.patch.object(systems, "RETRY_WAIT", 0):
+                return b"".join(systems.blocks("https://acme.example/a", tries=len(answers)))
+        self.assertEqual(read([(True, 4), (True, 7), (True, 10)]), whole)
+        self.assertEqual(read([(True, 4), (False, 3), (False, 6), (True, 10)]), whole)
+        with self.assertRaises(RuntimeError):
+            read([(True, 4), (True, 5)])
 
     def test_newest_version_fills_the_links(self):
         self.assertEqual(systems.newest("x_20261201 x_20261205", r"x_(\d{8})"), "20261205")

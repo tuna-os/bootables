@@ -1,0 +1,18 @@
+id: steamos
+name: SteamOS
+summary: Valve's system for the Steam Deck and similar gaming computers, with a full KDE Plasma desktop behind Steam.
+desktop: kde
+base: Arch Linux
+homepage: https://store.steampowered.com/steamos
+download: https://store.steampowered.com/steamos/buildyourown
+source: https://steamdeck-packages.steamos.cloud/archlinux-mirror/sources/
+architectures: [amd64]
+readOnlyRoot:
+  how: The system files are read-only unless you turn that off.
+  evidence: https://partner.steamgames.com/doc/steamhardware/steamdeck/faq
+imageBased:
+  how: Updates come as a whole system image.
+  evidence: https://partner.steamgames.com/doc/steamhardware/steamdeck/faq
+sandboxedApps:
+  how: Valve recommends Flatpak for apps from outside Steam.
+  evidence: https://partner.steamgames.com/doc/steamhardware/steamdeck/faq

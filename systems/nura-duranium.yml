@@ -1,0 +1,28 @@
+id: nura-duranium
+name: Nura Duranium
+summary: The sealed edition of Nura, once called postmarketOS, for phones and for ordinary PCs.
+desktop: gnome
+desktopName: GNOME, KDE Plasma or COSMIC
+base: Alpine Linux
+homepage: https://nura.eco/
+download: https://duranium.nura.eco/
+source: https://gitlab.nura.eco/nura/duranium-build
+architectures: [amd64, arm64]
+readOnlyRoot:
+  how: The system files (/usr) are read-only and checked at every start.
+  evidence: https://nura.eco/blog/2026/03/17/introducing-duranium/
+imageBased:
+  how: Updates are complete, verified images rather than individual packages.
+  evidence: https://nura.eco/blog/2026/03/17/introducing-duranium/
+sandboxedApps:
+  how: Flatpak is the main way to install apps.
+  evidence: https://nura.eco/blog/2026/03/17/introducing-duranium/
+experimental: true
+boot:
+  latest:
+    url: https://duranium.nura.eco/images/generic-x86_64/edge/immutable/gnome/
+    pattern: generic-x86_64_gnome_edge_([0-9]+)\.raw\.zst
+  urls:
+  - https://duranium.nura.eco/images/generic-x86_64/edge/immutable/gnome/generic-x86_64_gnome_edge_{latest}.raw.zst
+  unpack: zst
+  format: raw

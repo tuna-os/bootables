@@ -1,0 +1,23 @@
+id: gnome-os
+name: GNOME OS
+summary: The GNOME project's own system, with the newest GNOME desktop exactly as its makers build it.
+desktop: gnome
+base: GNOME OS
+homepage: https://os.gnome.org/
+download: https://os.gnome.org/
+source: https://gitlab.gnome.org/GNOME/gnome-build-meta
+architectures: [amd64, arm64]
+readOnlyRoot:
+  how: The system files (/usr) are on sealed partitions that the computer verifies as it reads them.
+  evidence: https://gitlab.gnome.org/GNOME/gnome-build-meta/-/tree/HEAD/files/secure-repart-config/main
+imageBased:
+  how: Updates fetch a complete new system image, and the version before it stays installed.
+  evidence: https://os.gnome.org/docs/using.html
+sandboxedApps:
+  how: There is no traditional package manager; graphical apps are Flatpaks.
+  evidence: https://os.gnome.org/docs/using.html
+experimental: true
+boot:
+  urls:
+  - https://os.gnome.org/download/stable/51/gnome_os_x86_64.iso
+  format: iso

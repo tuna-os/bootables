@@ -1,0 +1,28 @@
+id: arkane-linux
+name: Arkane Linux
+summary: A tidy GNOME desktop on Arch Linux that installs each update as a new system beside the old one.
+desktop: gnome
+base: Arch Linux
+homepage: https://www.arkanelinux.org/
+download: https://www.arkanelinux.org/downloads/
+source: https://github.com/arkanelinux/arkdep
+architectures: [amd64]
+readOnlyRoot:
+  how: The root filesystem is read-only; experts can unlock it.
+  evidence: https://docs.arkanelinux.org/quickstart/
+imageBased:
+  how: Updates are ready-made system images; the old system stays for going back.
+  evidence: https://www.arkanelinux.org/
+sandboxedApps:
+  how: Most core apps are Flatpaks, and the project recommends Flatpak and containers for the rest.
+  evidence: https://docs.arkanelinux.org/quickstart/
+experimental: true
+installer:
+  latest:
+    url: https://www.arkanelinux.org/downloads/
+    pattern: arkanelinux-([0-9]{4}\.[0-9]{2}\.[0-9]{2})-uefi_only\.iso
+  urls:
+  - https://download.arkanelinux.org/iso/arkanelinux-{latest}/arkanelinux-{latest}-uefi_only.iso
+  sha256: https://download.arkanelinux.org/iso/arkanelinux-{latest}/arkanelinux-{latest}-uefi_only.iso.sha256sum
+  note: The installer needs an internet connection and a disk of at least 64 GB.
+boot: installer

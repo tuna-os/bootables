@@ -3,3 +3,4 @@ status.json
 changed.txt
 check.txt
 __pycache__/
+crash-*

@@ -1,0 +1,3 @@
+# For tests/fuzz_listing.py only; the catalog tool and the unit tests don't need it.
+-r ../scripts/requirements.txt
+atheris>=3

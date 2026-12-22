@@ -375,8 +375,19 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
             if after is not None and difference(small(base), small(after)) >= 2.0:
                 shot = after
         consider(shot, name if word in name.lower() else f"{name}, {what}")
-        # The helper stops the app. No Alt+F4: on a desktop with no window
-        # focused it opens the log out dialog (XFCE, Plasma).
+        # Close the window from the keyboard while one is open: an app that
+        # hands off to a service started at login (Thunar, Bazaar) keeps its
+        # window when its own process stops. Keys go only while the screen
+        # still differs from the desktop, since Alt+F4 on a bare desktop
+        # opens the log out dialog (XFCE, Plasma).
+        for keys in (("alt", "f4"), ("ctrl", "q"), ("ctrl", "w")):
+            try:
+                if difference(small(base), small(cam.frame())) < 2.0:
+                    break
+            except RuntimeError:
+                break
+            chord(qmp, *keys)
+            time.sleep(3)
         try:
             show.ask("close")
         except OSError:

@@ -44,6 +44,9 @@ find_app() {
       if [ -f "$d/$id.desktop" ] && usable "$d/$id.desktop"; then echo "$d/$id.desktop"; return 0; fi
     done
   done
+  # Many panel and applet dialogs also say DesktopSettings, so settings
+  # comes only from the known list.
+  [ "$1" = settings ] && return 1
   for d in $DIRS; do
     for f in "$d"/*.desktop; do
       [ -f "$f" ] || continue
@@ -59,8 +62,16 @@ as_user() {
   else su -s /bin/sh "$U" -c '"$0" "$@"' -- "$@"; fi
 }
 
+# The demo account's processes, to tell which ones opening an app started.
+demo_pids() {
+  for d in /proc/[0-9]*; do
+    [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] && echo "${d#/proc/}"
+  done
+}
+
 # What to stop when closing: a Flatpak app id, or the program's name.
 STOP=""
+BEFORE=""
 open_app() {
   f=$(find_app "$1") || { echo "none"; return; }
   env_lines=$(session_env) || { echo "nosession"; return; }
@@ -70,9 +81,12 @@ open_app() {
     *flatpak\ run*) STOP="flatpak:$(printf '%s\n' "$ex" | awk '{print $NF}')";;
     *) prog=${ex%% *}; STOP="prog:${prog##*/}";;
   esac
+  BEFORE=" $(demo_pids | tr '\n' ' ') "
+  # GTK 4 apps try the GPU first and can show nothing on a plain virtual
+  # screen, so they draw in software here.
   # shellcheck disable=SC2046
   (cd "$H" && as_user env $(printf '%s\n' "$env_lines" | tr '\n' ' ') HOME="$H" USER="$U" LOGNAME="$U" \
-     setsid sh -c "$ex" </dev/null >/dev/null 2>&1 &)
+     GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 setsid sh -c "$ex" </dev/null >/dev/null 2>&1 &)
   extra=""
   if [ "$1" = terminal ] && command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; fi
   echo "opened$extra $name"
@@ -83,7 +97,18 @@ close_app() {
     flatpak:*) flatpak kill "${STOP#flatpak:}" >/dev/null 2>&1;;
     prog:*) pkill -u "$U" -f "${STOP#prog:}" >/dev/null 2>&1;;
   esac
+  # Apps that hand off to a running service or a D-Bus activated copy
+  # (Thunar, Xfce Terminal, app stores) leave their window open, so also
+  # stop whatever the demo account started since the app was opened,
+  # except the session's own buses and services.
+  for pid in $(demo_pids); do
+    case "$BEFORE" in *" $pid "*) continue;; esac
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
+    kill "$pid" 2>/dev/null
+  done
   STOP=""
+  BEFORE=""
   echo "closed"
 }
 

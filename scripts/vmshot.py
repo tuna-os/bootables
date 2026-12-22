@@ -277,6 +277,20 @@ class Camera:
             self.qmp.call("screendump", filename=str(f.resolve()), format="png")
         return f
 
+    def wait_for_change(self, base: Path, max_seconds: float, label: str) -> bool:
+        """Wait until the screen differs from base, for up to max_seconds."""
+        start, ref = time.monotonic(), small(base)
+        while time.monotonic() - start < max_seconds:
+            time.sleep(3)
+            try:
+                d = difference(ref, small(self.frame()))
+            except RuntimeError:
+                return False
+            print(f"{label}: {time.monotonic() - start:5.0f}s waiting for a window: change {d:.2f}")
+            if d >= 2.0:
+                return True
+        return False
+
     def settle(self, every: int, calm_needed: int, min_seconds: float, max_seconds: float, label: str) -> Path | None:
         start = time.monotonic()
         prev, last, calm = None, None, 0
@@ -304,8 +318,8 @@ class Showcase:
     demo session and answers "opened NAME", "none" or "nosession"; "close"
     stops it again."""
 
-    ROLES = (("files", "the file manager"), ("software", "the app store"),
-             ("settings", "the settings app"), ("terminal", "the terminal"))
+    ROLES = (("files", "the file manager", "file"), ("software", "the app store", "store"),
+             ("settings", "the settings app", "settings"), ("terminal", "the terminal", "terminal"))
 
     def __init__(self, path: str):
         self.sock = socket.socket(socket.AF_UNIX)
@@ -329,7 +343,8 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
     except OSError as exc:
         print(f"no showcase helper: {exc}")
         return
-    for role, what in Showcase.ROLES:
+    base = cam.frame()
+    for role, what, word in Showcase.ROLES:
         try:
             answer = show.ask(f"open {role}")
         except OSError as exc:
@@ -343,12 +358,22 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
         words = answer.split(" ", 2)
         fetch = len(words) > 2 and words[1] == "fastfetch"
         name = words[2] if fetch else (answer.split(" ", 1)[1] if " " in answer else role)
-        # A first start can be slow (an app store reads its sources).
-        shot = cam.settle(5, 2, 12, 90, role)
+        # A first start can be slow (an app store reads its sources), so
+        # wait for the window to appear before waiting for it to settle.
+        if not cam.wait_for_change(base, 90, role):
+            print(f"{role}: no window appeared")
+        shot = cam.settle(5, 2, 10, 60, role)
         if role == "terminal":
             type_text(qmp, "fastfetch\n" if fetch else "cat /etc/os-release\n")
             shot = cam.settle(3, 2, 6, 30, role)
-        consider(shot, f"{name}, {what}")
+        elif shot is not None:
+            # Close a first-run or error dialog the app opened over itself,
+            # unless Esc closed the app instead.
+            press(qmp, "esc")
+            after = cam.settle(3, 2, 6, 20, role)
+            if after is not None and difference(small(base), small(after)) >= 2.0:
+                shot = after
+        consider(shot, name if word in name.lower() else f"{name}, {what}")
         # The helper stops the app. No Alt+F4: on a desktop with no window
         # focused it opens the log out dialog (XFCE, Plasma).
         try:
@@ -356,6 +381,7 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
         except OSError:
             return
         cam.settle(3, 2, 6, 30, f"closed {role}")
+        base = cam.frame()
 
 
 def cmd_capture(args) -> int:

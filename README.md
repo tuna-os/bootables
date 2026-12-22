@@ -91,6 +91,13 @@ python3 scripts/bootables.py check images/tuna-os/ohio   # needs skopeo and cosi
 python3 scripts/bootables.py build --out _site && python3 -m http.server -d _site
 ```
 
+To lint the Python code (the rules are in `ruff.toml`):
+
+```sh
+pip install -r tests/requirements-lint.txt
+ruff check scripts tests
+```
+
 To run the tests, and to fuzz the reading and validation of listing YAML
 (`-seed=N` makes a run repeatable; a crash is saved to a `crash-<hash>` file that
 you can pass back to replay it):

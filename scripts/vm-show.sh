@@ -1,0 +1,331 @@
+#!/bin/sh
+# Bootables showcase helper, run as root in the VM. The screenshot script on
+# the host asks over a virtio port to open one kind of app in the demo
+# account's session ("open files"), and later to close it ("close files").
+# Each request gets one line back.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin
+port=/dev/virtio-ports/org.bootables.show
+i=0
+while [ ! -e "$port" ] && [ $i -lt 120 ]; do sleep 1; i=$((i + 1)); done
+[ -e "$port" ] || exit 0
+U=demo
+H=/home/$U
+DIRS="/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications $H/.local/share/flatpak/exports/share/applications /run/current-system/sw/share/applications /etc/profiles/per-user/$U/share/applications"
+
+# The environment of a process in the demo account's graphical session:
+# the shell, panel or compositor when one is running, since helper
+# processes (Flatpak's bus proxy, say) can carry a different one.
+SESSION_PROCS="gnome-shell plasmashell kwin_wayland cosmic-panel cosmic-comp xfce4-panel xfce4-session xfwl4 niri sway Hyprland labwc wayfire gala budgie-panel mate-panel cinnamon lxqt-panel pantheon-panel"
+session_env() {
+  UID_DEMO=$(id -u "$U" 2>/dev/null) || return 1
+  for pass in session other; do
+    for d in /proc/[0-9]*; do
+      [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
+      comm=$(cat "$d/comm" 2>/dev/null) || continue
+      case " $SESSION_PROCS " in *" $comm "*) known=yes;; *) known=no;; esac
+      if [ $pass = session ]; then [ $known = yes ] || continue
+      else case $comm in bwrap|xdg-dbus-proxy|flatpak*) continue;; esac; fi
+      if env_of "$d"; then return 0; fi
+    done
+  done
+  return 1
+}
+
+env_of() {
+  e=$(tr '\0' '\n' < "$1/environ" 2>/dev/null) || return 1
+  printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || return 1
+  printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || return 1
+  echo "session environment from $(cat "$1/comm")" >&2
+  printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
+}
+
+usable() { grep -q '^Exec=' "$1" && ! grep -qE '^(NoDisplay|Hidden)=true' "$1"; }
+
+find_app() {
+  case $1 in
+    files) want=FileManager
+      prefer="org.gnome.Nautilus org.kde.dolphin com.system76.CosmicFiles io.elementary.files thunar Thunar org.xfce.thunar nemo pcmanfm-qt";;
+    software) want=PackageManager
+      prefer="io.github.kolunmi.Bazaar org.gnome.Software org.kde.discover com.system76.CosmicStore io.elementary.appcenter";;
+    settings) want=DesktopSettings
+      prefer="org.gnome.Settings gnome-control-center systemsettings org.kde.systemsettings com.system76.CosmicSettings io.elementary.settings xfce-settings-manager org.xfce.settings.manager";;
+    terminal) want=TerminalEmulator
+      prefer="org.gnome.Ptyxis org.gnome.Console org.gnome.Terminal org.kde.konsole com.system76.CosmicTerm xfce4-terminal org.xfce.terminal io.elementary.terminal Alacritty foot kitty com.mitchellh.ghostty";;
+    *) return 1;;
+  esac
+  for id in $prefer; do
+    for d in $DIRS; do
+      if [ -f "$d/$id.desktop" ] && usable "$d/$id.desktop"; then echo "$d/$id.desktop"; return 0; fi
+    done
+  done
+  # Many panel and applet dialogs also say DesktopSettings, so settings
+  # comes only from the known list.
+  [ "$1" = settings ] && return 1
+  for d in $DIRS; do
+    for f in "$d"/*.desktop; do
+      [ -f "$f" ] || continue
+      if grep -q "^Categories=.*$want" "$f" && usable "$f"; then echo "$f"; return 0; fi
+    done
+  done
+  return 1
+}
+
+as_user() {
+  if command -v runuser >/dev/null 2>&1; then runuser -u "$U" -- "$@"
+  elif command -v setpriv >/dev/null 2>&1; then setpriv --reuid="$UID_DEMO" --regid="$(id -g "$U")" --init-groups -- "$@"
+  else su -s /bin/sh "$U" -c '"$0" "$@"' -- "$@"; fi
+}
+
+# The demo account's processes, to tell which ones opening an app started.
+demo_pids() {
+  for d in /proc/[0-9]*; do
+    [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] && echo "${d#/proc/}"
+  done
+}
+
+# What to stop when closing: a Flatpak app id, or the program's name.
+STOP=""
+BEFORE=""
+# A fresh system has its Flatpak remotes but not yet their catalogue, and
+# an app store opened then shows an error. Fetch the catalogues as soon as
+# the network is up, and open a store only once one is there.
+appstream_ready() {
+  for d in /var/lib/flatpak/appstream/*/*/active; do [ -e "$d" ] && return 0; done
+  return 1
+}
+
+store_ready() {
+  command -v flatpak >/dev/null 2>&1 || return 0
+  if [ -z "$(flatpak remotes --system --columns=name 2>/dev/null)" ]; then
+    # Discover only lists Flatpak apps here, so it would show an error.
+    case $1 in *discover*) return 1;; esac
+    return 0
+  fi
+  i=0
+  while ! appstream_ready && [ $i -lt 16 ]; do sleep 5; i=$((i + 1)); done
+  appstream_ready
+}
+
+open_app() {
+  f=$(find_app "$1") || { echo "none"; return; }
+  if [ "$1" = software ] && ! store_ready "$f"; then
+    echo "store not ready: no app catalogue" >&2
+    echo "none"; return
+  fi
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g')
+  name=$(sed -n 's/^Name=//p' "$f" | head -n 1)
+  # Settings opens on the page that shows the look, where the app takes one.
+  if [ "$1" = settings ]; then
+    case ${ex%% *} in
+      *gnome-control-center) ex="${ex%% *} appearance";;
+      *cosmic-settings) ex="${ex%% *} appearance";;
+      *systemsettings) ex="${ex%% *} kcm_lookandfeel";;
+    esac
+  fi
+  case $ex in
+    *flatpak\ run*) STOP="flatpak:$(printf '%s\n' "$ex" | awk '{print $NF}')";;
+    *) prog=${ex%% *}; STOP="prog:${prog##*/}";;
+  esac
+  BEFORE=" $(demo_pids | tr '\n' ' ') "
+  # GTK 4 apps try the GPU first and can show nothing on a plain virtual
+  # screen, so they draw in software here.
+  # SHELL too, or Konsole warns that it can't find one.
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ') GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1"
+  vars="$vars SHELL=$(getent passwd "$U" | cut -d: -f7)"
+  echo "open $1: $ex" >&2
+  # Start it as a process of the demo account. Without runuser or setpriv
+  # (GNOME OS), start it as a unit of the account's own service manager.
+  if command -v runuser >/dev/null 2>&1 || command -v setpriv >/dev/null 2>&1 || \
+     ! command -v systemd-run >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
+       setsid sh -c "$ex" </dev/null >>/tmp/bootables-show.log 2>&1 &)
+    echo "started directly" >&2
+  else
+    envargs=""
+    for kv in $vars; do envargs="$envargs -E $kv"; done
+    # shellcheck disable=SC2086
+    timeout 20 systemd-run --machine="$U@.host" --user --collect --quiet $envargs -- sh -c "$ex" >&2
+    echo "started with systemd-run" >&2
+  fi
+  extra=""
+  if [ "$1" = terminal ]; then
+    if command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; else write_hello; extra=" hello"; fi
+  fi
+  echo "opened$extra $name"
+}
+
+# A short system summary for the terminal picture where fastfetch is missing.
+write_hello() {
+  cat > /tmp/bootables-hello.sh <<'HELLO'
+. /etc/os-release
+c=$(printf '\033[1;36m'); b=$(printf '\033[1m'); r=$(printf '\033[0m')
+clear
+printf '\n  %s%s%s\n\n' "$b" "${PRETTY_NAME:-$NAME}" "$r"
+printf '  %s%-9s%s %s\n' "$c" Kernel "$r" "$(uname -r)"
+printf '  %s%-9s%s %s\n' "$c" Desktop "$r" "${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown})"
+printf '  %s%-9s%s %s\n' "$c" CPU "$r" "$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)"
+printf '  %s%-9s%s %s MiB\n' "$c" Memory "$r" "$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)"
+printf '  %s%-9s%s %s\n' "$c" Shell "$r" "${SHELL##*/}"
+[ -n "$IMAGE_ID" ] && printf '  %s%-9s%s %s\n' "$c" Image "$r" "$IMAGE_ID"
+command -v flatpak >/dev/null 2>&1 && printf '  %s%-9s%s %s\n' "$c" Flatpaks "$r" "$(flatpak list --app 2>/dev/null | wc -l)"
+printf '\n'
+HELLO
+  chmod 0644 /tmp/bootables-hello.sh
+}
+
+# Close first-run windows that would sit behind the showcase apps.
+tidy() {
+  for prog in plasma-welcome gnome-tour io.elementary.o yafti; do
+    pkill -u "$U" -x "$prog" >/dev/null 2>&1
+  done
+  # A process name stops at 15 characters, so match COSMIC's by command line.
+  pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
+  echo "tidied"
+}
+
+# COSMIC keeps its tiling gap in the theme. A wide gap for the medley lets
+# the wallpaper show between the tiles; nogaps puts the old one back.
+gaps() {
+  [ -n "$H" ] || { echo "none"; return; }
+  n=0
+  for theme in Dark Light; do
+    dir="$H/.config/cosmic/com.system76.CosmicTheme.$theme/v1"
+    as_user mkdir -p "$dir" 2>/dev/null || continue
+    if [ "$1" = on ]; then
+      [ -f "$dir/gaps" ] && [ ! -f "$dir/gaps.bootables" ] && as_user cp "$dir/gaps" "$dir/gaps.bootables"
+      printf '(0, 56)' | as_user tee "$dir/gaps" >/dev/null && n=$((n + 1))
+    elif [ -f "$dir/gaps.bootables" ]; then
+      as_user mv "$dir/gaps.bootables" "$dir/gaps" && n=$((n + 1))
+    else
+      rm -f "$dir/gaps" && n=$((n + 1))
+    fi
+  done
+  [ $n -gt 0 ] && echo "gaps $1" || echo "none"
+}
+
+# Lay out the open windows for the medley picture, oldest at the back, where
+# the desktop lets a script place them (Plasma, through a KWin script).
+arrange() {
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+  case " $vars " in *XDG_CURRENT_DESKTOP=KDE*) ;; *) echo "none"; return;; esac
+  cat > /tmp/bootables-arrange.js <<'JS'
+var spots = [[760, 70, 1080, 640], [60, 150, 860, 560], [620, 520, 860, 440]];
+var all = workspace.stackingOrder;
+var wins = [];
+for (var i = 0; i < all.length; i++) {
+    var w = all[i];
+    if (w.normalWindow && !w.minimized && !w.skipTaskbar) wins.push(w);
+}
+for (var j = 0; j < wins.length && j < spots.length; j++) {
+    var s = spots[j], w = wins[j];
+    if (w.setMaximize) w.setMaximize(false, false);
+    var g = {x: s[0], y: s[1], width: s[2], height: s[3]};
+    if ("frameGeometry" in w) w.frameGeometry = g; else w.geometry = g;
+}
+JS
+  chmod 0644 /tmp/bootables-arrange.js
+  # shellcheck disable=SC2086,SC2016
+  # qdbus is not on every Plasma system; busctl comes with systemd.
+  if (cd "$H" && as_user env $vars sh -c '
+      if q=$(command -v qdbus6 || command -v qdbus); then
+        id=$($q org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/bootables-arrange.js bootables) || exit 1
+        $q org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run || $q org.kde.KWin /$id org.kde.kwin.Script.run
+        sleep 1
+        $q org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript bootables
+      else
+        id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /tmp/bootables-arrange.js bootables | cut -d" " -f2) || exit 1
+        [ -n "$id" ] || exit 1
+        busctl --user call org.kde.KWin /Scripting/Script$id org.kde.kwin.Script run || busctl --user call org.kde.KWin /$id org.kde.kwin.Script run || exit 1
+        sleep 1
+        busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s bootables
+      fi' >&2); then
+    echo "arranged"
+  else
+    echo "none"
+  fi
+}
+
+# Switch the session to its dark style, where the desktop has one.
+dark() {
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+  case " $vars " in
+    *XDG_CURRENT_DESKTOP=KDE*) cmd="plasma-apply-colorscheme BreezeDark";;
+    *XDG_CURRENT_DESKTOP=*GNOME*|*XDG_CURRENT_DESKTOP=Pantheon*|*XDG_CURRENT_DESKTOP=Budgie*)
+      cmd="gsettings set org.gnome.desktop.interface color-scheme prefer-dark";;
+    *) echo "none"; return;;
+  esac
+  # shellcheck disable=SC2086
+  if (cd "$H" && as_user env $vars HOME="$H" sh -c "$cmd" >&2); then echo "dark"; else echo "none"; fi
+}
+
+# Stop the demo account's processes that aren't in the list given.
+close_new() {
+  for pid in $(demo_pids); do
+    case "$1" in *" $pid "*) continue;; esac
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
+    kill "$pid" 2>/dev/null && killed="$killed $pid"
+  done
+  # A window that hangs on the way out (a store still loading) stays on
+  # screen, so stop what is left for good.
+  sleep 2
+  for pid in $killed; do kill -9 "$pid" 2>/dev/null; done
+  killed=""
+}
+
+close_app() {
+  case $STOP in
+    flatpak:*) flatpak kill "${STOP#flatpak:}" >/dev/null 2>&1;;
+    prog:*) pkill -u "$U" -f "${STOP#prog:}" >/dev/null 2>&1;;
+  esac
+  # Apps that hand off to a running service or a D-Bus activated copy
+  # (Thunar, Xfce Terminal, app stores) leave their window open, so also
+  # stop whatever the demo account started since the app was opened,
+  # except the session's own buses and services.
+  close_new "$BEFORE"
+  STOP=""
+  BEFORE=""
+  echo "closed"
+}
+
+# COSMIC reads its tiling gap from the theme when the session starts, so set
+# the wide gap now, before anyone signs in.
+if command -v cosmic-comp >/dev/null 2>&1 && UID_DEMO=$(id -u "$U" 2>/dev/null) && [ -d "$H" ]; then
+  gaps on >/dev/null 2>&1
+fi
+
+if command -v flatpak >/dev/null 2>&1; then
+  (for _ in 1 2 3 4 5 6 7 8 9 10; do
+     flatpak update --appstream --system -y >>/tmp/bootables-appstream.log 2>&1 && appstream_ready && break
+     sleep 15
+   done) &
+fi
+
+# A read on the port ends at once while the host has nothing connected to
+# it, so keep opening it again until the screenshot script connects.
+while :; do
+  exec 3<>"$port"
+  while IFS= read -r line <&3; do
+    # shellcheck disable=SC2086
+    set -- $line
+    case $1 in
+      open) open_app "$2" >&3;;
+      close) close_app >&3;;
+      ping) echo pong >&3;;
+      tidy) tidy >&3;;
+      mark) session_env >/dev/null 2>&1; MARK=" $(demo_pids | tr '\n' ' ') "; echo "marked" >&3;;
+      closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
+      dark) dark >&3;;
+      arrange) arrange >&3;;
+      gaps) gaps on >&3;;
+      nogaps) gaps off >&3;;
+      *) echo "unknown" >&3;;
+    esac
+  done
+  exec 3>&-
+  sleep 2
+done

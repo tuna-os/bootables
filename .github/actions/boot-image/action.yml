@@ -40,6 +40,10 @@ inputs:
     description: Print small JPEG previews of the screenshots into the log
     required: false
     default: "false"
+  showcase:
+    description: After signing in, also open the system's own file manager, app store, settings and terminal and keep a screenshot of each
+    required: false
+    default: "false"
   require:
     description: Fail the step when the VM does not reach a signed-in desktop or a login prompt
     required: false
@@ -160,6 +164,7 @@ runs:
         DISPLAY_MODE: ${{ inputs.desktop == 'none' && 'plain' || inputs.display }}
         DEBUG_REPORT: ${{ inputs.debug == 'true' && 'true' || '' }}
         PREVIEW: ${{ inputs.preview == 'true' && '--preview' || '' }}
+        SHOW: ${{ inputs.showcase == 'true' && format('--show /mnt/vm/show.sock --desktop {0}', inputs.desktop) || '' }}
         VMSHOT: ${{ github.workspace }}/scripts/vmshot.py
       run: |
         sudo podman rmi -f "$REF" >/dev/null || true
@@ -177,14 +182,14 @@ runs:
               # SDL window on a virtual X screen. QEMU can't dump a 3D
               # screen, so vmshot reads the frames from X.
               pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
+              screen=(-device virtio-vga-gl,xres=1920,yres=1080 -display sdl,gl=on)
               export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99 ;;
             egl-headless)
               node=$(ls /dev/dri/renderD* | head -1)
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display "egl-headless,rendernode=$node")
+              screen=(-device virtio-vga-gl,xres=1920,yres=1080 -display "egl-headless,rendernode=$node")
               export LIBGL_ALWAYS_SOFTWARE=1 ;;
             *)
-              screen=(-device virtio-vga,xres=1600,yres=900 -display none)
+              screen=(-device virtio-vga,xres=1920,yres=1080 -display none)
               unset VMSHOT_X11_DISPLAY ;;
           esac
           echo "booting with a $mode screen"
@@ -194,6 +199,9 @@ runs:
             -drive file=/mnt/vm/disk.raw,format=raw,if=virtio \
             "${screen[@]}" \
             -nic user,model=virtio-net-pci \
+            -device virtio-serial-pci \
+            -chardev socket,id=show,path=/mnt/vm/show.sock,server=on,wait=off \
+            -device virtserialport,chardev=show,name=org.bootables.show \
             -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
             -serial file:/mnt/vm/serial.log &
           local qemu=$!
@@ -202,7 +210,7 @@ runs:
               --out shots --id "$ID" --owner "$OWNER" --ref "$REF" --result "$result" || true
           else
             python3 "$VMSHOT" capture --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
-              --out shots --id "$ID" --owner "$OWNER" --ref "$REF" --result "$result" $PREVIEW || true
+              --out shots --id "$ID" --owner "$OWNER" --ref "$REF" --result "$result" $PREVIEW $SHOW || true
           fi
           if [ -n "$DEBUG_REPORT" ]; then
             # Give the debug report time to reach the serial log.

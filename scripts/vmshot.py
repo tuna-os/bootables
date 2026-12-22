@@ -15,9 +15,12 @@ Used by .github/workflows/vm-screenshots.yml:
   vmshot.py capture --qmp SOCKET --frames DIR --out DIR --id ID --owner OWNER --ref REF
       Wait for the first screen to settle and keep it, sign in to the demo
       account with the keyboard and keep the desktop, then press the Super key
-      and keep what that shows. Text consoles, blank screens and repeats of the
-      screen before are left out. With --result FILE, also write whether the
-      VM reached a signed-in desktop (the boot test on pull requests).
+      and keep what that shows. With --show SOCKET, then open the system's own
+      file manager, app store, settings and terminal one at a time through the
+      helper in scripts/vm-show.sh, and keep each. Text consoles, blank screens
+      and repeats of the screen before are left out. With --result FILE, also
+      write whether the VM reached a signed-in desktop (the boot test on pull
+      requests).
 
   vmshot.py console --qmp SOCKET --serial FILE --frames DIR --out DIR --id ID --owner OWNER --ref REF --result FILE
       For an image with no desktop: wait for a login prompt on the serial
@@ -102,7 +105,14 @@ def cmd_credentials(args) -> int:
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
                            f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
     }
-    wants = ["bootables-demo-password.service"]
+    # The showcase helper (scripts/vm-show.sh) opens apps in the demo
+    # session when the screenshot script asks over a virtio port. It reads
+    # its script from the system credential of the same name.
+    creds["bootables.show"] = Path(__file__).with_name("vm-show.sh").read_text()
+    creds["systemd.extra-unit.bootables-show.service"] = (
+        "[Unit]\nDescription=Bootables showcase helper\nAfter=bootables-demo-password.service\n"
+        "[Service]\nExecStart=/bin/sh /run/credentials/@system/bootables.show\n")
+    wants = ["bootables-demo-password.service", "bootables-show.service"]
     if args.debug:
         # Test runs write what happened to the demo account to the serial log.
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
@@ -117,6 +127,8 @@ def cmd_credentials(args) -> int:
                   "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
                   "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80; "
                   "ls -l /dev/dri; systemctl --failed --no-pager; "
+                  "systemctl status bootables-show --no-pager | tail -20; ls -l /dev/virtio-ports /run/credentials/@system; "
+                  "journalctl -b --no-pager -o short-monotonic -u bootables-show | tail -40; cat /tmp/bootables-show.log; "
                   "journalctl -b --no-pager -o short-monotonic -p warning "
                   "| grep -iE 'niri|egl|gbm|drm|gpu|render|mesa|xorg|wayland|composit|seat|session|plasma|xfce' | tail -60")
         creds["systemd.extra-unit.bootables-debug.service"] = (
@@ -180,11 +192,13 @@ def difference(a, b) -> float:
     return ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
 
 
-def looks_like_desktop(path: Path) -> tuple[bool, str]:
+def looks_like_desktop(path: Path, apps: bool = False) -> tuple[bool, str]:
     """A graphical desktop has many colours; a text console or blank screen has few.
 
     Pixels are sampled without smoothing, because smoothing blends the
-    letters of a console into many in-between colours."""
+    letters of a console into many in-between colours. A picture of apps the
+    showcase opened skips the dark console test, because a dark theme with a
+    terminal full of text looks the same to it."""
     from PIL import Image, ImageFilter, ImageStat
     im = Image.open(path).convert("RGB").resize((320, 180), Image.NEAREST)
     pixels = list(im.getdata())
@@ -199,18 +213,26 @@ def looks_like_desktop(path: Path) -> tuple[bool, str]:
     # a dark login screen has a few large shapes.
     edges = Image.open(path).convert("L").resize((640, 360)).filter(ImageFilter.FIND_EDGES)
     busy = sum(1 for p in edges.getdata() if p > 60) / (640 * 360)
-    if dark > 0.85 and busy > 0.03:
+    if dark > 0.85 and busy > 0.03 and not apps:
         return False, f"the screen is {dark:.0%} dark and full of small text, so it is probably a text console"
     return True, f"{len(colours)} colours, {dark:.0%} dark, {busy:.1%} detail"
 
 
 KEYS = {c: c for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
-KEYS.update({"\n": "ret", " ": "spc"})
+KEYS.update({"\n": "ret", " ": "spc", "/": "slash", ".": "dot", "-": "minus"})
+
+
+# Characters typed with Shift held.
+SHIFTED = {":": "semicolon"}
 
 
 def type_text(qmp: QMP, text: str) -> None:
     for c in text:
-        qmp.call("send-key", keys=[{"type": "qcode", "data": KEYS[c]}])
+        if c in SHIFTED:
+            keys = [{"type": "qcode", "data": "shift"}, {"type": "qcode", "data": SHIFTED[c]}]
+        else:
+            keys = [{"type": "qcode", "data": KEYS[c]}]
+        qmp.call("send-key", keys=keys)
         time.sleep(0.15)
 
 
@@ -242,7 +264,7 @@ def qemu_window_box(display):
             return (x, y, x + w, y + h)
     except (OSError, subprocess.SubprocessError, KeyError, ValueError):
         pass
-    return (0, 0, 1600, 900)
+    return (0, 0, 1920, 1080)
 
 
 class Camera:
@@ -265,6 +287,20 @@ class Camera:
             self.qmp.call("screendump", filename=str(f.resolve()), format="png")
         return f
 
+    def wait_for_change(self, base: Path, max_seconds: float, label: str) -> bool:
+        """Wait until the screen differs from base, for up to max_seconds."""
+        start, ref = time.monotonic(), small(base)
+        while time.monotonic() - start < max_seconds:
+            time.sleep(3)
+            try:
+                d = difference(ref, small(self.frame()))
+            except RuntimeError:
+                return False
+            print(f"{label}: {time.monotonic() - start:5.0f}s waiting for a window: change {d:.2f}")
+            if d >= 2.0:
+                return True
+        return False
+
     def settle(self, every: int, calm_needed: int, min_seconds: float, max_seconds: float, label: str) -> Path | None:
         start = time.monotonic()
         prev, last, calm = None, None, 0
@@ -286,16 +322,429 @@ class Camera:
         return last
 
 
+class Showcase:
+    """Talks to the showcase helper in the VM (scripts/vm-show.sh) over a
+    virtio port: "open ROLE" opens the system's own app of that kind in the
+    demo session and answers "opened NAME", "none" or "nosession"; "close"
+    stops it again."""
+
+    ROLES = (("files", "the file manager", "file"), ("software", "the app store", "store"),
+             ("settings", "the settings app", "settings"), ("terminal", "the terminal", "terminal"))
+
+    def __init__(self, path: str):
+        self.sock = socket.socket(socket.AF_UNIX)
+        # Finding the session and an app can take a while on a busy VM.
+        self.sock.settimeout(90)
+        self.sock.connect(path)
+        self.f = self.sock.makefile("rw")
+
+    def ask(self, line: str) -> str:
+        self.f.write(line + "\n")
+        self.f.flush()
+        return self.f.readline().strip()
+
+
+# Keys that maximize the focused window, by the listing's desktop. The
+# terminal picture is taken maximized so system info isn't wrapped.
+MAXIMIZE = {"gnome": ("meta_l", "up"), "pantheon": ("meta_l", "up"), "kde": ("meta_l", "pgup"),
+            "xfce": ("alt", "f10"), "cosmic": ("meta_l", "m"), "niri": ("meta_l", "f"),
+            "tuna": ("meta_l", "up")}
+
+
+def close_window(qmp: "QMP", cam: "Camera", base: Path) -> None:
+    """Close the window from the keyboard while one is open: an app that
+    hands off to a service started at login (Thunar, Bazaar) keeps its
+    window when its own process stops. Keys go only while the screen still
+    differs from the desktop, since Alt+F4 on a bare desktop opens the log
+    out dialog (XFCE, Plasma)."""
+    for keys in (("alt", "f4"), ("ctrl", "q"), ("ctrl", "w")):
+        try:
+            if difference(small(base), small(cam.frame())) < 2.0:
+                return
+        except RuntimeError:
+            return
+        chord(qmp, *keys)
+        time.sleep(3)
+
+
+def key_steps(qmp: "QMP", steps) -> None:
+    """Press keys in turn: a tuple is a chord, ("key", n) presses key n times."""
+    for step in steps:
+        if isinstance(step, tuple) and len(step) == 2 and isinstance(step[1], int):
+            for _ in range(step[1]):
+                press(qmp, step[0])
+                time.sleep(0.08)
+        elif isinstance(step, tuple):
+            chord(qmp, *step)
+        else:
+            press(qmp, step)
+        time.sleep(0.6)
+
+
+# How each window of the medley is placed, by desktop: keys pressed once its
+# window has settled. GNOME, Pantheon and Xfce move a window from the
+# keyboard with Alt+F7 and resize it with Alt+F8. Plasma is laid out by a
+# KWin script and COSMIC by its own tiling, once all are open. Other
+# desktops keep their own placement (niri and sway tile).
+def kbd_resize(wider: int, taller: int) -> list:
+    """Grow the focused window from the keyboard (Alt+F8, then arrows)."""
+    return [("alt", "f8"), ("right", max(0, wider)), ("down", max(0, taller)), "ret"]
+
+
+# The medley terminal grows to at least this size, so a system's own
+# fastfetch logo and its longer lines fit without wrapping or scrolling.
+TERMINAL_SIZE = (1000, 700)
+
+
+def kbd_move(right: int, down: int) -> list:
+    """Move the focused window by keyboard (Alt+F7, then arrows of 10 pixels)."""
+    return [("alt", "f7"), ("right" if right >= 0 else "left", abs(right)),
+            ("down" if down >= 0 else "up", abs(down)), "ret"]
+
+
+# Desktops whose windows the medley moves from the keyboard (Alt+F7, then
+# arrows), with how far one arrow moves a window: Mutter (GNOME, Pantheon)
+# moves 10 pixels and xfwm4 16. Each window's place is measured on screen
+# before and after the move, so a desktop that moves further or places new
+# windows somewhere else still ends up right.
+MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
+# Keys pressed once every window of the medley is open, and again after the
+# picture: COSMIC's own tiling (Super+Y) lays them out side by side.
+ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
+# The app store goes first, so it sits at the back in the middle; the file
+# manager and the terminal come in front of it on either side.
+MEDLEY = ("software", "files", "terminal")
+# Where windows are measured, the store opens last, so nothing that animates
+# (a store's banner) is on screen while the others are measured; it is sent
+# to the back afterwards.
+MEASURED_ORDER = ("files", "terminal", "software")
+# COSMIC's tiling gives the second window opened half the screen and splits
+# the other half between the first and third, so the terminal goes second:
+# a system's own fastfetch logo needs the width.
+TILED_ORDER = {"cosmic": ("software", "terminal", "files")}
+
+
+def content_box(path: Path) -> tuple[int, int, int, int]:
+    """The part of the frame the guest draws on (some sessions pick a
+    smaller mode and leave the rest black)."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    return im.point(lambda p: 255 if p > 12 else 0).getbbox() or (0, 0, *im.size)
+
+
+def window_box(before: Path, after: Path, cell: int = 16):
+    """The box of the largest area that changed between two frames: the
+    window that opened or moved in between."""
+    from PIL import Image, ImageChops
+    a, b = Image.open(before).convert("L"), Image.open(after).convert("L")
+    if a.size != b.size:
+        return None
+    d = ImageChops.difference(a, b).point(lambda p: 255 if p > 24 else 0)
+    gw, gh = d.size[0] // cell, d.size[1] // cell
+    g = d.resize((gw, gh), Image.BOX)
+    on = {(x, y) for y in range(gh) for x in range(gw) if g.getpixel((x, y)) > 24}
+    seen: set = set()
+    best: list = []
+    for start in on:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, comp = [start], []
+        while stack:
+            x, y = stack.pop()
+            comp.append((x, y))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    n = (x + dx, y + dy)
+                    if n in on and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+        if len(comp) > len(best):
+            best = comp
+    if len(best) < 40:
+        return None
+    xs, ys = [c[0] for c in best], [c[1] for c in best]
+    return (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
+
+
+def detail(path: Path, box) -> float:
+    """How much fine detail a part of the frame holds: an app store that
+    loaded shows icons and text, an empty one almost none."""
+    from PIL import Image, ImageFilter
+    im = Image.open(path).convert("L").crop(box)
+    edges = im.filter(ImageFilter.FIND_EDGES)
+    return sum(1 for p in edges.getdata() if p > 60) / max(1, im.size[0] * im.size[1])
+
+
+# A store window with less detail than this stayed empty.
+EMPTY_STORE = 0.008
+
+
+def medley_spot(role: str, box, screen) -> tuple[int, int]:
+    """Where a window's top-left corner goes: the store at the upper right,
+    the file manager at the left, the terminal low in the middle, each kept
+    inside the screen with wallpaper around."""
+    x0, y0, x1, y1 = screen
+    w, h = box[2] - box[0], box[3] - box[1]
+    if role == "software":
+        x, y = x1 - w - 40, y0 + 50
+    elif role == "files":
+        x, y = x0 + 40, y0 + 150
+    else:
+        x, y = x0 + (x1 - x0 - w) // 2 + 60, y1 - h - 70
+    x = max(x0 + 10, min(x, x1 - w - 10))
+    y = max(y0 + 40, min(y, y1 - h - 20))
+    return x, y
+
+
+def move_window(qmp: "QMP", cam: "Camera", step: int, before: Path, box, spot, label: str):
+    """Move the focused window until its measured place is the spot."""
+    sx = sy = float(step)
+    for _ in range(3):
+        dx, dy = spot[0] - box[0], spot[1] - box[1]
+        # Measuring is only good to a cell of 16 pixels, so close is enough.
+        if abs(dx) <= max(16, sx) and abs(dy) <= max(16, sy):
+            break
+        nx, ny = round(dx / sx), round(dy / sy)
+        key_steps(qmp, kbd_move(nx, ny))
+        now = cam.settle(2, 2, 3, 15, label)
+        moved = window_box(before, now) if now else None
+        if moved is None:
+            break
+        # Learn how far one arrow really moves a window here.
+        if abs(nx) >= 3 and abs(moved[0] - box[0]) > 2:
+            sx = abs(moved[0] - box[0]) / abs(nx)
+        if abs(ny) >= 3 and abs(moved[1] - box[1]) > 2:
+            sy = abs(moved[1] - box[1]) / abs(ny)
+        box = moved
+        print(f"{label}: now at {box[0]},{box[1]} for {spot[0]},{spot[1]}")
+    return box
+
+
+def alt_tab(qmp: "QMP", times: int) -> None:
+    """Hold Alt and press Tab a few times, to raise an older window."""
+    def ev(key: str, down: bool) -> dict:
+        return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": key}}}
+    qmp.call("input-send-event", events=[ev("alt", True)])
+    time.sleep(0.3)
+    for _ in range(times):
+        qmp.call("input-send-event", events=[ev("tab", True)])
+        time.sleep(0.1)
+        qmp.call("input-send-event", events=[ev("tab", False)])
+        time.sleep(0.5)
+    qmp.call("input-send-event", events=[ev("alt", False)])
+    time.sleep(1.5)
+
+
+def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) -> None:
+    """Open a few of the system's apps together and keep one picture of them
+    over its own desktop."""
+    base = cam.frame()
+    show.ask("mark")
+    opened = 0
+    step = MOVE_STEP.get(desktop)
+    screen = content_box(base)
+    order = MEASURED_ORDER if step else TILED_ORDER.get(desktop, MEDLEY)
+    placed: list[str] = []
+    for role in order:
+        before = cam.frame()
+        want = role
+        answer = show.ask(f"open {role}")
+        print(f"medley {role}: {answer}")
+        if answer == "nosession":
+            break
+        if role == "software" and not answer.startswith("opened"):
+            # No store, or its catalogue isn't there: Settings takes its place.
+            want = "settings"
+            answer = show.ask("open settings")
+            print(f"medley software: {answer} in place of the store")
+        if not answer.startswith("opened"):
+            continue
+        words = answer.split(" ", 2)
+        extra = words[1] if len(words) > 2 and words[1] in ("fastfetch", "hello") else ""
+        cur = cam.frame()
+        if not cam.wait_for_change(cur, 90, f"medley {role}"):
+            print(f"medley {role}: no window appeared")
+            continue
+        opened += 1
+        cam.settle(5, 3, 45, 150, f"medley {role}") if role == "software" else cam.settle(4, 2, 8, 60, f"medley {role}")
+        if role == "software":
+            press(qmp, "esc")
+            cam.settle(3, 2, 6, 20, "medley software")
+        if want == "software":
+            now = cam.frame()
+            box = window_box(before, now)
+            if box and detail(now, box) < EMPTY_STORE:
+                print(f"medley software: the store stayed empty ({detail(now, box):.4f}), so Settings takes its place")
+                show.ask("close")
+                cam.settle(3, 2, 6, 30, "medley software")
+                before = cam.frame()
+                answer = show.ask("open settings")
+                print(f"medley software: {answer} in place of the store")
+                if not (answer.startswith("opened") and cam.wait_for_change(before, 90, "medley settings")):
+                    opened -= 1
+                    continue
+                cam.settle(4, 2, 8, 60, "medley settings")
+        if step:
+            now = cam.frame()
+            box = window_box(before, now)
+            print(f"medley {role}: window at {box}")
+            if box and role == "terminal":
+                w, h = box[2] - box[0], box[3] - box[1]
+                grow = (round((TERMINAL_SIZE[0] - w) / step), round((TERMINAL_SIZE[1] - h) / step))
+                if grow[0] > 0 or grow[1] > 0:
+                    key_steps(qmp, kbd_resize(*grow))
+                    now = cam.settle(2, 2, 3, 15, "medley terminal")
+                    box = (window_box(before, now) if now else None) or box
+                    print(f"medley terminal: grown to {box}")
+            if box:
+                move_window(qmp, cam, step, before, box, medley_spot(role, box, screen), f"medley {role}")
+            placed.append(role)
+        if role == "terminal":
+            # Plain fastfetch, so the system's own logo and settings show (an
+            # image's shell can point it at its own branded config). Smaller
+            # text lets all of it, logo included, fit a window of normal size.
+            for _ in range(2):
+                chord(qmp, "ctrl", "minus")
+                time.sleep(0.3)
+            type_text(qmp, "clear\n")
+            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+                      .get(extra, "cat /etc/os-release\n"))
+        cam.settle(3, 2, 6, 30, f"medley {role}")
+    if opened >= 2:
+        if step and placed and placed[-1] == "software" and len(placed) >= 2:
+            # Send the store to the back: raise the older windows over it,
+            # the terminal last so it ends on top.
+            for _ in placed[:-1]:
+                alt_tab(qmp, len(placed) - 1)
+            cam.settle(2, 2, 3, 15, "medley order")
+        if desktop in ARRANGE_ALL:
+            # Wide gaps between the tiles let the wallpaper show.
+            print(f"medley gaps: {show.ask('gaps')}")
+            chord(qmp, *ARRANGE_ALL[desktop])
+            cam.settle(3, 2, 6, 30, "medley tiling")
+        elif desktop == "kde":
+            # Plasma places windows from a KWin script the helper runs.
+            print(f"medley arrange: {show.ask('arrange')}")
+            cam.settle(3, 2, 6, 30, "medley arrange")
+        consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together", True)
+        if desktop in ARRANGE_ALL:
+            chord(qmp, *ARRANGE_ALL[desktop])
+            print(f"medley gaps: {show.ask('nogaps')}")
+            time.sleep(2)
+    for _ in range(opened + 1):
+        try:
+            if difference(small(base), small(cam.frame())) < 2.0:
+                break
+        except RuntimeError:
+            break
+        chord(qmp, "alt", "f4")
+        time.sleep(2)
+    show.ask("closeall")
+    cam.settle(3, 2, 6, 30, "closed medley")
+
+
+def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") -> None:
+    """Open the system's own apps one at a time and keep a picture of each,
+    then the app grid and the dark style where the desktop has them."""
+    try:
+        show = Showcase(path)
+        if show.ask("ping") != "pong":
+            print("the showcase helper did not answer")
+            return
+        # Close first-run windows (Plasma's welcome) so they don't sit
+        # behind every app picture.
+        print(f"tidy: {show.ask('tidy')}")
+    except OSError as exc:
+        print(f"no showcase helper: {exc}")
+        return
+    time.sleep(3)
+    base = cam.frame()
+
+    def app(role: str, what: str, word: str, caption_suffix: str = "") -> bool:
+        nonlocal base
+        answer = show.ask(f"open {role}")
+        print(f"open {role}: {answer}")
+        if not answer.startswith("opened"):
+            return answer != "nosession"
+        words = answer.split(" ", 2)
+        extra = words[1] if len(words) > 2 and words[1] in ("fastfetch", "hello") else ""
+        name = words[2] if extra else (answer.split(" ", 1)[1] if " " in answer else role)
+        # A first start can be slow, so wait for the window to appear before
+        # waiting for it to settle. App stores load their pages from the
+        # network after the window shows, so give them longer.
+        if not cam.wait_for_change(base, 90, role):
+            print(f"{role}: no window appeared")
+        if role == "software":
+            shot = cam.settle(5, 3, 45, 150, role)
+        else:
+            shot = cam.settle(5, 2, 10, 60, role)
+        if role == "terminal":
+            if desktop in MAXIMIZE:
+                chord(qmp, *MAXIMIZE[desktop])
+                cam.settle(2, 2, 4, 15, role)
+            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+                      .get(extra, "cat /etc/os-release\n"))
+            shot = cam.settle(3, 2, 6, 30, role)
+        elif shot is not None:
+            # Close a first-run or error dialog the app opened over itself,
+            # unless Esc closed the app instead.
+            press(qmp, "esc")
+            after = cam.settle(3, 2, 6, 20, role)
+            if after is not None and difference(small(base), small(after)) >= 2.0:
+                shot = after
+            if role == "software" and shot is not None:
+                box = window_box(base, shot)
+                if box and detail(shot, box) < EMPTY_STORE:
+                    print(f"{role}: the store stayed empty, so its picture is left out")
+                    shot = None
+        caption = name if word in name.lower() else f"{name}, {what}"
+        consider(shot, caption + caption_suffix, True)
+        close_window(qmp, cam, base)
+        show.ask("close")
+        cam.settle(3, 2, 6, 30, f"closed {role}")
+        base = cam.frame()
+        return True
+
+    try:
+        # The medley first: the picture that shows the most of the system.
+        medley(qmp, cam, show, desktop, consider)
+        base = cam.frame()
+        for role, what, word in Showcase.ROLES:
+            if not app(role, what, word):
+                return
+        # GNOME's app grid: the second Super press after the overview.
+        if desktop == "gnome":
+            press(qmp, "meta_l")
+            time.sleep(2)
+            press(qmp, "meta_l")
+            consider(cam.settle(3, 2, 6, 30, "app grid"), "All apps")
+            press(qmp, "esc")
+            time.sleep(1)
+            press(qmp, "esc")
+            cam.settle(3, 2, 6, 20, "closed app grid")
+            base = cam.frame()
+        # The dark style, shown with the file manager open.
+        answer = show.ask("dark")
+        print(f"dark: {answer}")
+        if answer == "dark":
+            cam.settle(3, 2, 6, 20, "dark")
+            base = cam.frame()
+            app("files", "the file manager", "file", " in the dark style")
+    except OSError as exc:
+        print(f"showcase helper stopped answering: {exc}")
+
+
 def cmd_capture(args) -> int:
     from PIL import Image
     qmp = QMP(args.qmp)
     cam = Camera(qmp, Path(args.frames))
     taken: list[tuple[str, Path]] = []
 
-    def consider(path: Path | None, caption: str) -> None:
+    def consider(path: Path | None, caption: str, apps: bool = False) -> None:
         if path is None:
             return
-        ok, why = looks_like_desktop(path)
+        ok, why = looks_like_desktop(path, apps)
         print(f"{caption}: {why}")
         if not ok:
             print(f"::notice::{args.owner}/{args.id}: left out '{caption}' because {why}")
@@ -346,6 +795,10 @@ def cmd_capture(args) -> int:
             press(qmp, "meta_l")
             time.sleep(3)
             consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")
+            if args.show and signed_in_result(taken)["ok"]:
+                press(qmp, "esc")
+                time.sleep(3)
+                showcase(qmp, cam, args.show, consider, args.desktop)
         except RuntimeError as exc:
             print(f"signing in failed: {exc}")
     if args.preview:
@@ -356,8 +809,12 @@ def cmd_capture(args) -> int:
         for caption, f in taken:
             buf = io.BytesIO()
             im = Image.open(f).convert("RGB")
-            im.thumbnail((640, 640))
-            im.save(buf, "JPEG", quality=60)
+            # The medley is the picture to judge by eye, so it comes at full size.
+            if caption.startswith("A few of its apps"):
+                im.save(buf, "JPEG", quality=85)
+            else:
+                im.thumbnail((640, 640))
+                im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
     write_result(args.result, signed_in_result(taken))
     if not taken:
@@ -475,6 +932,8 @@ def main() -> int:
     c.add_argument("--max-seconds", type=int, default=600)
     c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
     c.add_argument("--result", help="write whether the VM reached a signed-in desktop to this JSON file")
+    c.add_argument("--show", help="the showcase helper's socket: also open and keep the system's own apps")
+    c.add_argument("--desktop", default="", help="the listing's desktop, for keys that differ between desktops")
     s = sub.add_parser("console")
     s.add_argument("--qmp", required=True)
     s.add_argument("--serial", required=True)

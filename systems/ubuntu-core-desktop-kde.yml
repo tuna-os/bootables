@@ -23,4 +23,9 @@ installer:
   - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde-installer-amd64.iso.part02
   sha256: https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/installer-SHA256SUMS
   note: Its installer is plain text. It lists the disks, and you type the name of the one to erase.
-boot: installer
+boot:
+  urls:
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde.qcow2.part01
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde.qcow2.part02
+  sha256: https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/SHA256SUMS
+  format: qcow2

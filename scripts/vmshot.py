@@ -357,6 +357,83 @@ def close_window(qmp: "QMP", cam: "Camera", base: Path) -> None:
         time.sleep(3)
 
 
+def key_steps(qmp: "QMP", steps) -> None:
+    """Press keys in turn: a tuple is a chord, ("key", n) presses key n times."""
+    for step in steps:
+        if isinstance(step, tuple) and len(step) == 2 and isinstance(step[1], int):
+            for _ in range(step[1]):
+                press(qmp, step[0])
+                time.sleep(0.08)
+        elif isinstance(step, tuple):
+            chord(qmp, *step)
+        else:
+            press(qmp, step)
+        time.sleep(0.6)
+
+
+# How each window of the medley is placed, by desktop: keys pressed once its
+# window has settled. GNOME, Pantheon and Xfce move a window from the
+# keyboard with Alt+F7 and resize it with Alt+F8; Plasma tiles it to a half.
+# Desktops not listed keep their own placement (COSMIC and Xfce cascade,
+# niri and sway tile).
+MOVE = [("alt", "f7"), ("left", 32), ("up", 14), "ret"]
+GROW_AND_MOVE = [("alt", "f8"), ("right", 22), ("down", 12), "ret",
+                 ("alt", "f7"), ("right", 30), ("down", 16), "ret"]
+ARRANGE = {
+    "gnome": {"files": MOVE, "terminal": GROW_AND_MOVE},
+    "pantheon": {"files": MOVE, "terminal": GROW_AND_MOVE},
+    "tuna": {"files": MOVE, "terminal": GROW_AND_MOVE},
+    "xfce": {"files": MOVE, "terminal": GROW_AND_MOVE},
+    "kde": {"files": [("meta_l", "left")], "terminal": [("meta_l", "right")]},
+}
+# The app store goes first, so it sits at the back in the middle; the file
+# manager and the terminal come in front of it on either side.
+MEDLEY = ("software", "files", "terminal")
+
+
+def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) -> None:
+    """Open a few of the system's apps together and keep one picture of them
+    over its own desktop."""
+    base = cam.frame()
+    show.ask("mark")
+    opened = 0
+    for role in MEDLEY:
+        answer = show.ask(f"open {role}")
+        print(f"medley {role}: {answer}")
+        if answer == "nosession":
+            break
+        if not answer.startswith("opened"):
+            continue
+        words = answer.split(" ", 2)
+        extra = words[1] if len(words) > 2 and words[1] in ("fastfetch", "hello") else ""
+        cur = cam.frame()
+        if not cam.wait_for_change(cur, 90, f"medley {role}"):
+            print(f"medley {role}: no window appeared")
+            continue
+        opened += 1
+        cam.settle(5, 3, 45, 150, f"medley {role}") if role == "software" else cam.settle(4, 2, 8, 60, f"medley {role}")
+        if role == "software":
+            press(qmp, "esc")
+            cam.settle(3, 2, 6, 20, "medley software")
+        key_steps(qmp, ARRANGE.get(desktop, {}).get(role, []))
+        if role == "terminal":
+            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+                      .get(extra, "cat /etc/os-release\n"))
+        cam.settle(3, 2, 6, 30, f"medley {role}")
+    if opened >= 2:
+        consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together")
+    for _ in range(opened + 1):
+        try:
+            if difference(small(base), small(cam.frame())) < 2.0:
+                break
+        except RuntimeError:
+            break
+        chord(qmp, "alt", "f4")
+        time.sleep(2)
+    show.ask("closeall")
+    cam.settle(3, 2, 6, 30, "closed medley")
+
+
 def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") -> None:
     """Open the system's own apps one at a time and keep a picture of each,
     then the app grid and the dark style where the desktop has them."""
@@ -415,6 +492,9 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") 
         return True
 
     try:
+        # The medley first: the picture that shows the most of the system.
+        medley(qmp, cam, show, desktop, consider)
+        base = cam.frame()
         for role, what, word in Showcase.ROLES:
             if not app(role, what, word):
                 return
@@ -514,8 +594,12 @@ def cmd_capture(args) -> int:
         for caption, f in taken:
             buf = io.BytesIO()
             im = Image.open(f).convert("RGB")
-            im.thumbnail((640, 640))
-            im.save(buf, "JPEG", quality=60)
+            # The medley is the picture to judge by eye, so it comes at full size.
+            if caption.startswith("A few of its apps"):
+                im.save(buf, "JPEG", quality=85)
+            else:
+                im.thumbnail((640, 640))
+                im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
     write_result(args.result, signed_in_result(taken))
     if not taken:

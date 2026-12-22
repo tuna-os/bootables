@@ -171,6 +171,16 @@ dark() {
   if (cd "$H" && as_user env $vars HOME="$H" sh -c "$cmd" >&2); then echo "dark"; else echo "none"; fi
 }
 
+# Stop the demo account's processes that aren't in the list given.
+close_new() {
+  for pid in $(demo_pids); do
+    case "$1" in *" $pid "*) continue;; esac
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
+    kill "$pid" 2>/dev/null
+  done
+}
+
 close_app() {
   case $STOP in
     flatpak:*) flatpak kill "${STOP#flatpak:}" >/dev/null 2>&1;;
@@ -180,12 +190,7 @@ close_app() {
   # (Thunar, Xfce Terminal, app stores) leave their window open, so also
   # stop whatever the demo account started since the app was opened,
   # except the session's own buses and services.
-  for pid in $(demo_pids); do
-    case "$BEFORE" in *" $pid "*) continue;; esac
-    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
-    case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
-    kill "$pid" 2>/dev/null
-  done
+  close_new "$BEFORE"
   STOP=""
   BEFORE=""
   echo "closed"
@@ -203,6 +208,8 @@ while :; do
       close) close_app >&3;;
       ping) echo pong >&3;;
       tidy) tidy >&3;;
+      mark) session_env >/dev/null 2>&1; MARK=" $(demo_pids | tr '\n' ' ') "; echo "marked" >&3;;
+      closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
       dark) dark >&3;;
       *) echo "unknown" >&3;;
     esac

@@ -334,38 +334,70 @@ class Showcase:
         return self.f.readline().strip()
 
 
-def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
-    """Open the system's own apps one at a time and keep a picture of each."""
+# Keys that maximize the focused window, by the listing's desktop. The
+# terminal picture is taken maximized so system info isn't wrapped.
+MAXIMIZE = {"gnome": ("meta_l", "up"), "pantheon": ("meta_l", "up"), "kde": ("meta_l", "pgup"),
+            "xfce": ("alt", "f10"), "cosmic": ("meta_l", "m"), "niri": ("meta_l", "f"),
+            "tuna": ("meta_l", "up")}
+
+
+def close_window(qmp: "QMP", cam: "Camera", base: Path) -> None:
+    """Close the window from the keyboard while one is open: an app that
+    hands off to a service started at login (Thunar, Bazaar) keeps its
+    window when its own process stops. Keys go only while the screen still
+    differs from the desktop, since Alt+F4 on a bare desktop opens the log
+    out dialog (XFCE, Plasma)."""
+    for keys in (("alt", "f4"), ("ctrl", "q"), ("ctrl", "w")):
+        try:
+            if difference(small(base), small(cam.frame())) < 2.0:
+                return
+        except RuntimeError:
+            return
+        chord(qmp, *keys)
+        time.sleep(3)
+
+
+def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") -> None:
+    """Open the system's own apps one at a time and keep a picture of each,
+    then the app grid and the dark style where the desktop has them."""
     try:
         show = Showcase(path)
         if show.ask("ping") != "pong":
             print("the showcase helper did not answer")
             return
+        # Close first-run windows (Plasma's welcome) so they don't sit
+        # behind every app picture.
+        print(f"tidy: {show.ask('tidy')}")
     except OSError as exc:
         print(f"no showcase helper: {exc}")
         return
+    time.sleep(3)
     base = cam.frame()
-    for role, what, word in Showcase.ROLES:
-        try:
-            answer = show.ask(f"open {role}")
-        except OSError as exc:
-            print(f"showcase helper stopped answering: {exc}")
-            return
+
+    def app(role: str, what: str, word: str, caption_suffix: str = "") -> bool:
+        nonlocal base
+        answer = show.ask(f"open {role}")
         print(f"open {role}: {answer}")
         if not answer.startswith("opened"):
-            if answer == "nosession":
-                return
-            continue
+            return answer != "nosession"
         words = answer.split(" ", 2)
-        fetch = len(words) > 2 and words[1] == "fastfetch"
-        name = words[2] if fetch else (answer.split(" ", 1)[1] if " " in answer else role)
-        # A first start can be slow (an app store reads its sources), so
-        # wait for the window to appear before waiting for it to settle.
+        extra = words[1] if len(words) > 2 and words[1] in ("fastfetch", "hello") else ""
+        name = words[2] if extra else (answer.split(" ", 1)[1] if " " in answer else role)
+        # A first start can be slow, so wait for the window to appear before
+        # waiting for it to settle. App stores load their pages from the
+        # network after the window shows, so give them longer.
         if not cam.wait_for_change(base, 90, role):
             print(f"{role}: no window appeared")
-        shot = cam.settle(5, 2, 10, 60, role)
+        if role == "software":
+            shot = cam.settle(5, 3, 45, 150, role)
+        else:
+            shot = cam.settle(5, 2, 10, 60, role)
         if role == "terminal":
-            type_text(qmp, "fastfetch\n" if fetch else "cat /etc/os-release\n")
+            if desktop in MAXIMIZE:
+                chord(qmp, *MAXIMIZE[desktop])
+                cam.settle(2, 2, 4, 15, role)
+            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+                      .get(extra, "cat /etc/os-release\n"))
             shot = cam.settle(3, 2, 6, 30, role)
         elif shot is not None:
             # Close a first-run or error dialog the app opened over itself,
@@ -374,26 +406,38 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
             after = cam.settle(3, 2, 6, 20, role)
             if after is not None and difference(small(base), small(after)) >= 2.0:
                 shot = after
-        consider(shot, name if word in name.lower() else f"{name}, {what}")
-        # Close the window from the keyboard while one is open: an app that
-        # hands off to a service started at login (Thunar, Bazaar) keeps its
-        # window when its own process stops. Keys go only while the screen
-        # still differs from the desktop, since Alt+F4 on a bare desktop
-        # opens the log out dialog (XFCE, Plasma).
-        for keys in (("alt", "f4"), ("ctrl", "q"), ("ctrl", "w")):
-            try:
-                if difference(small(base), small(cam.frame())) < 2.0:
-                    break
-            except RuntimeError:
-                break
-            chord(qmp, *keys)
-            time.sleep(3)
-        try:
-            show.ask("close")
-        except OSError:
-            return
+        caption = name if word in name.lower() else f"{name}, {what}"
+        consider(shot, caption + caption_suffix)
+        close_window(qmp, cam, base)
+        show.ask("close")
         cam.settle(3, 2, 6, 30, f"closed {role}")
         base = cam.frame()
+        return True
+
+    try:
+        for role, what, word in Showcase.ROLES:
+            if not app(role, what, word):
+                return
+        # GNOME's app grid: the second Super press after the overview.
+        if desktop == "gnome":
+            press(qmp, "meta_l")
+            time.sleep(2)
+            press(qmp, "meta_l")
+            consider(cam.settle(3, 2, 6, 30, "app grid"), "All apps")
+            press(qmp, "esc")
+            time.sleep(1)
+            press(qmp, "esc")
+            cam.settle(3, 2, 6, 20, "closed app grid")
+            base = cam.frame()
+        # The dark style, shown with the file manager open.
+        answer = show.ask("dark")
+        print(f"dark: {answer}")
+        if answer == "dark":
+            cam.settle(3, 2, 6, 20, "dark")
+            base = cam.frame()
+            app("files", "the file manager", "file", " in the dark style")
+    except OSError as exc:
+        print(f"showcase helper stopped answering: {exc}")
 
 
 def cmd_capture(args) -> int:
@@ -459,7 +503,7 @@ def cmd_capture(args) -> int:
             if args.show and signed_in_result(taken)["ok"]:
                 press(qmp, "esc")
                 time.sleep(3)
-                showcase(qmp, cam, args.show, consider)
+                showcase(qmp, cam, args.show, consider, args.desktop)
         except RuntimeError as exc:
             print(f"signing in failed: {exc}")
     if args.preview:
@@ -590,6 +634,7 @@ def main() -> int:
     c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
     c.add_argument("--result", help="write whether the VM reached a signed-in desktop to this JSON file")
     c.add_argument("--show", help="the showcase helper's socket: also open and keep the system's own apps")
+    c.add_argument("--desktop", default="", help="the listing's desktop, for keys that differ between desktops")
     s = sub.add_parser("console")
     s.add_argument("--qmp", required=True)
     s.add_argument("--serial", required=True)

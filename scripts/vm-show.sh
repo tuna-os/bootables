@@ -91,6 +91,14 @@ open_app() {
   env_lines=$(session_env) || { echo "nosession"; return; }
   ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g')
   name=$(sed -n 's/^Name=//p' "$f" | head -n 1)
+  # Settings opens on the page that shows the look, where the app takes one.
+  if [ "$1" = settings ]; then
+    case ${ex%% *} in
+      *gnome-control-center) ex="${ex%% *} appearance";;
+      *cosmic-settings) ex="${ex%% *} appearance";;
+      *systemsettings) ex="${ex%% *} kcm_lookandfeel";;
+    esac
+  fi
   case $ex in
     *flatpak\ run*) STOP="flatpak:$(printf '%s\n' "$ex" | awk '{print $NF}')";;
     *) prog=${ex%% *}; STOP="prog:${prog##*/}";;
@@ -116,8 +124,51 @@ open_app() {
     echo "started with systemd-run" >&2
   fi
   extra=""
-  if [ "$1" = terminal ] && command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; fi
+  if [ "$1" = terminal ]; then
+    if command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; else write_hello; extra=" hello"; fi
+  fi
   echo "opened$extra $name"
+}
+
+# A short system summary for the terminal picture where fastfetch is missing.
+write_hello() {
+  cat > /tmp/bootables-hello.sh <<'HELLO'
+. /etc/os-release
+c=$(printf '\033[1;36m'); b=$(printf '\033[1m'); r=$(printf '\033[0m')
+clear
+printf '\n  %s%s%s\n\n' "$b" "${PRETTY_NAME:-$NAME}" "$r"
+printf '  %s%-9s%s %s\n' "$c" Kernel "$r" "$(uname -r)"
+printf '  %s%-9s%s %s\n' "$c" Desktop "$r" "${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown})"
+printf '  %s%-9s%s %s\n' "$c" CPU "$r" "$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)"
+printf '  %s%-9s%s %s MiB\n' "$c" Memory "$r" "$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)"
+printf '  %s%-9s%s %s\n' "$c" Shell "$r" "${SHELL##*/}"
+[ -n "$IMAGE_ID" ] && printf '  %s%-9s%s %s\n' "$c" Image "$r" "$IMAGE_ID"
+command -v flatpak >/dev/null 2>&1 && printf '  %s%-9s%s %s\n' "$c" Flatpaks "$r" "$(flatpak list --app 2>/dev/null | wc -l)"
+printf '\n'
+HELLO
+  chmod 0644 /tmp/bootables-hello.sh
+}
+
+# Close first-run windows that would sit behind the showcase apps.
+tidy() {
+  for prog in plasma-welcome gnome-tour io.elementary.o yafti; do
+    pkill -u "$U" -x "$prog" >/dev/null 2>&1
+  done
+  echo "tidied"
+}
+
+# Switch the session to its dark style, where the desktop has one.
+dark() {
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+  case " $vars " in
+    *XDG_CURRENT_DESKTOP=KDE*) cmd="plasma-apply-colorscheme BreezeDark";;
+    *XDG_CURRENT_DESKTOP=*GNOME*|*XDG_CURRENT_DESKTOP=Pantheon*|*XDG_CURRENT_DESKTOP=Budgie*)
+      cmd="gsettings set org.gnome.desktop.interface color-scheme prefer-dark";;
+    *) echo "none"; return;;
+  esac
+  # shellcheck disable=SC2086
+  if (cd "$H" && as_user env $vars HOME="$H" sh -c "$cmd" >&2); then echo "dark"; else echo "none"; fi
 }
 
 close_app() {
@@ -151,6 +202,8 @@ while :; do
       open) open_app "$2" >&3;;
       close) close_app >&3;;
       ping) echo pong >&3;;
+      tidy) tidy >&3;;
+      dark) dark >&3;;
       *) echo "unknown" >&3;;
     esac
   done

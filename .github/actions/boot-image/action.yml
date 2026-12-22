@@ -164,7 +164,7 @@ runs:
         DISPLAY_MODE: ${{ inputs.desktop == 'none' && 'plain' || inputs.display }}
         DEBUG_REPORT: ${{ inputs.debug == 'true' && 'true' || '' }}
         PREVIEW: ${{ inputs.preview == 'true' && '--preview' || '' }}
-        SHOW: ${{ inputs.showcase == 'true' && '--show /mnt/vm/show.sock' || '' }}
+        SHOW: ${{ inputs.showcase == 'true' && format('--show /mnt/vm/show.sock --desktop {0}', inputs.desktop) || '' }}
         VMSHOT: ${{ github.workspace }}/scripts/vmshot.py
       run: |
         sudo podman rmi -f "$REF" >/dev/null || true

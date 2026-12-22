@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: vauxite
 name: Vauxite
-summary: A modern, lightweight XFCE desktop on Fedora Atomic, with Universal Blue's drivers and codecs.
+summary: A lightweight XFCE desktop on Fedora Atomic, in its full version with developer tools included.
 image: ghcr.io/winblues/vauxite
 tag: latest
 source: winblues/vauxite

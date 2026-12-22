@@ -8,7 +8,7 @@ source: alyraffauf/kyanite
 signature:
   key: https://raw.githubusercontent.com/alyraffauf/kyanite/main/cosign.pub
 desktop: kde
-base: Fedora
+base: Fedora 45
 backend: ostree
 architectures:
 - amd64

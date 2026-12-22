@@ -122,6 +122,9 @@ jobs:
               pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
               screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
               export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99
+            elif [ "$1" = qxl ]; then
+              screen=(-vga qxl -display none)
+              unset VMSHOT_X11_DISPLAY
             else
               screen=(-device virtio-vga,xres=1600,yres=900 -display none)
             fi
@@ -144,6 +147,8 @@ jobs:
           shoot plain
           # Some desktops show nothing on a plain virtual screen.
           passed || { mv /mnt/vm/frames /mnt/vm/frames-plain || true; shoot 3d; }
+          # Endless OS stops at an empty grey screen on both, but not on this one.
+          passed || { mv /mnt/vm/frames /mnt/vm/frames-3d || true; shoot qxl; }
           passed
 
       - uses: actions/upload-artifact@v7
@@ -160,6 +165,7 @@ jobs:
           path: |
             /mnt/vm/frames
             /mnt/vm/frames-plain
+            /mnt/vm/frames-3d
             /mnt/vm/serial.log
           retention-days: 7
           if-no-files-found: ignore

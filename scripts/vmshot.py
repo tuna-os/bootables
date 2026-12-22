@@ -453,6 +453,19 @@ def window_box(before: Path, after: Path, cell: int = 16):
     return (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
 
 
+def detail(path: Path, box) -> float:
+    """How much fine detail a part of the frame holds: an app store that
+    loaded shows icons and text, an empty one almost none."""
+    from PIL import Image, ImageFilter
+    im = Image.open(path).convert("L").crop(box)
+    edges = im.filter(ImageFilter.FIND_EDGES)
+    return sum(1 for p in edges.getdata() if p > 60) / max(1, im.size[0] * im.size[1])
+
+
+# A store window with less detail than this stayed empty.
+EMPTY_STORE = 0.008
+
+
 def medley_spot(role: str, box, screen) -> tuple[int, int]:
     """Where a window's top-left corner goes: the store at the upper right,
     the file manager at the left, the terminal low in the middle, each kept
@@ -521,10 +534,16 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     placed: list[str] = []
     for role in order:
         before = cam.frame()
+        want = role
         answer = show.ask(f"open {role}")
         print(f"medley {role}: {answer}")
         if answer == "nosession":
             break
+        if role == "software" and not answer.startswith("opened"):
+            # No store, or its catalogue isn't there: Settings takes its place.
+            want = "settings"
+            answer = show.ask("open settings")
+            print(f"medley software: {answer} in place of the store")
         if not answer.startswith("opened"):
             continue
         words = answer.split(" ", 2)
@@ -538,6 +557,20 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         if role == "software":
             press(qmp, "esc")
             cam.settle(3, 2, 6, 20, "medley software")
+        if want == "software":
+            now = cam.frame()
+            box = window_box(before, now)
+            if box and detail(now, box) < EMPTY_STORE:
+                print(f"medley software: the store stayed empty ({detail(now, box):.4f}), so Settings takes its place")
+                show.ask("close")
+                cam.settle(3, 2, 6, 30, "medley software")
+                before = cam.frame()
+                answer = show.ask("open settings")
+                print(f"medley software: {answer} in place of the store")
+                if not (answer.startswith("opened") and cam.wait_for_change(before, 90, "medley settings")):
+                    opened -= 1
+                    continue
+                cam.settle(4, 2, 8, 60, "medley settings")
         if step:
             now = cam.frame()
             box = window_box(before, now)
@@ -632,6 +665,11 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") 
             after = cam.settle(3, 2, 6, 20, role)
             if after is not None and difference(small(base), small(after)) >= 2.0:
                 shot = after
+            if role == "software" and shot is not None:
+                box = window_box(base, shot)
+                if box and detail(shot, box) < EMPTY_STORE:
+                    print(f"{role}: the store stayed empty, so its picture is left out")
+                    shot = None
         caption = name if word in name.lower() else f"{name}, {what}"
         consider(shot, caption + caption_suffix, True)
         close_window(qmp, cam, base)

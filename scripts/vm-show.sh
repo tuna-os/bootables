@@ -86,8 +86,32 @@ demo_pids() {
 # What to stop when closing: a Flatpak app id, or the program's name.
 STOP=""
 BEFORE=""
+# A fresh system has its Flatpak remotes but not yet their catalogue, and
+# an app store opened then shows an error. Fetch the catalogues as soon as
+# the network is up, and open a store only once one is there.
+appstream_ready() {
+  for d in /var/lib/flatpak/appstream/*/*/active; do [ -e "$d" ] && return 0; done
+  return 1
+}
+
+store_ready() {
+  command -v flatpak >/dev/null 2>&1 || return 0
+  if [ -z "$(flatpak remotes --system --columns=name 2>/dev/null)" ]; then
+    # Discover only lists Flatpak apps here, so it would show an error.
+    case $1 in *discover*) return 1;; esac
+    return 0
+  fi
+  i=0
+  while ! appstream_ready && [ $i -lt 16 ]; do sleep 5; i=$((i + 1)); done
+  appstream_ready
+}
+
 open_app() {
   f=$(find_app "$1") || { echo "none"; return; }
+  if [ "$1" = software ] && ! store_ready "$f"; then
+    echo "store not ready: no app catalogue" >&2
+    echo "none"; return
+  fi
   env_lines=$(session_env) || { echo "nosession"; return; }
   ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g')
   name=$(sed -n 's/^Name=//p' "$f" | head -n 1)
@@ -272,6 +296,13 @@ close_app() {
 # the wide gap now, before anyone signs in.
 if command -v cosmic-comp >/dev/null 2>&1 && UID_DEMO=$(id -u "$U" 2>/dev/null) && [ -d "$H" ]; then
   gaps on >/dev/null 2>&1
+fi
+
+if command -v flatpak >/dev/null 2>&1; then
+  (for _ in 1 2 3 4 5 6 7 8 9 10; do
+     flatpak update --appstream --system -y >>/tmp/bootables-appstream.log 2>&1 && appstream_ready && break
+     sleep 15
+   done) &
 fi
 
 # A read on the port ends at once while the host has nothing connected to

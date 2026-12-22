@@ -31,8 +31,23 @@
     "imageBased": {"$ref": "#/$defs/rule"},
     "sandboxedApps": {"$ref": "#/$defs/rule"},
     "experimental": {"description": "True when the project itself calls it a preview, testing or beta.", "type": "boolean"},
+    "installer": {
+      "description": "The project's own amd64 installer, as an image that is written to a USB stick as it is. Escape Hatch downloads it, compares it with the project's checksum and writes it.",
+      "type": "object", "additionalProperties": false, "required": ["urls", "sha256"],
+      "properties": {
+        "urls": {"description": "The file, or its parts in order. {latest} and {latestDotted} stand for what `latest` found.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/https"}},
+        "latest": {
+          "description": "Finds the newest version: the last match, in sorted order, of the pattern's group in the text at the URL.",
+          "type": "object", "additionalProperties": false, "required": ["url", "pattern"],
+          "properties": {"url": {"$ref": "#/$defs/https"}, "pattern": {"type": "string", "maxLength": 200}}
+        },
+        "sha256": {"description": "The project's checksum file for the installer.", "$ref": "#/$defs/https"},
+        "note": {"description": "What to know before starting from the stick, such as a text-only installer.", "type": "string", "minLength": 10, "maxLength": 200}
+      }
+    },
     "boot": {
-      "description": "How the boot test gets the system. Leave it out when the download shows no graphical screen in a plain virtual machine, such as a text installer; the site then says its desktop was not seen running.",
+      "description": "What the boot test starts: `installer`, or another download. Leave it out when there is no graphical screen in a plain virtual machine, such as a text installer; the site then says its desktop was not seen running.",
+      "oneOf": [{"const": "installer"}, {
       "type": "object", "additionalProperties": false, "required": ["urls", "format"],
       "properties": {
         "urls": {"description": "The file, or its parts in order. {latest} and {latestDotted} stand for what `latest` found.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/https"}},
@@ -45,6 +60,7 @@
         "unpack": {"type": "string", "enum": ["xz", "zst"]},
         "format": {"description": "iso and usb are attached as a USB stick beside an empty disk; qcow2 and raw are the installed system's own disk.", "type": "string", "enum": ["iso", "usb", "qcow2", "raw"]}
       }
+      }]
     }
   }
 }

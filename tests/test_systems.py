@@ -57,6 +57,14 @@ class Rules(unittest.TestCase):
             data["boot"]["latest"]["pattern"] = bad
             self.assertTrue(problems(data), bad)
 
+    def test_boot_can_be_the_installer_only_when_there_is_one(self):
+        data = {**BASE, "boot": "installer"}
+        self.assertTrue(problems(data))
+        data["installer"] = {"urls": ["https://acme.example/acme.iso"], "sha256": "https://acme.example/sums"}
+        self.assertEqual(problems(data), [])
+        del data["installer"]["sha256"]
+        self.assertTrue(problems(data))
+
     def test_the_real_listings_pass(self):
         self.assertTrue(systems.paths())
         for path in systems.paths():
@@ -105,11 +113,43 @@ class Token(unittest.TestCase):
 class Catalog(unittest.TestCase):
     def test_kept_apart_from_the_images(self):
         """Installers read `entries` and install them with bootc."""
-        listed = systems.catalog(None, Path("unused"), lambda *a: [])
+        with mock.patch.object(systems, "resolve_installer", return_value={"name": "x.iso"}):
+            listed = systems.catalog(None, Path("unused"), lambda *a: [])
         self.assertEqual({s["id"] for s in listed}, {p.stem for p in systems.paths()})
         for s in listed:
             self.assertNotIn("image", s)
             self.assertNotIn("boot", s)
+
+    def resolve(self, installer, files):
+        with mock.patch.object(systems, "request", lambda url: io.BytesIO(files[url])):
+            return systems.resolve_installer(installer)
+
+    def test_a_rolling_installer_leaves_its_checksum_to_the_reader(self):
+        """The project may replace the file before the next catalog."""
+        url, sums = "https://acme.example/latest/acme.iso", "https://acme.example/latest/sums"
+        files = {sums: b"a" * 64 + b"  acme.iso\n"}
+        got = self.resolve({"urls": [url + ".part01", url + ".part02"], "sha256": sums}, files)
+        self.assertEqual((got["name"], got["sha256Url"], got["sha256"]), ("acme.iso", sums, None))
+
+    def test_a_versioned_installer_is_pinned(self):
+        files = {"https://acme.example/latest.txt": b"acme-7", "https://acme.example/7/sums": b"a" * 64 + b"  acme.iso\n"}
+        got = self.resolve({"latest": {"url": "https://acme.example/latest.txt", "pattern": "acme-([0-9]+)"},
+                            "urls": ["https://acme.example/{latest}/acme.iso"],
+                            "sha256": "https://acme.example/{latest}/sums"}, files)
+        self.assertEqual((got["urls"], got["sha256"]), (["https://acme.example/7/acme.iso"], "a" * 64))
+
+    def test_an_installer_without_its_checksum_is_not_offered(self):
+        with self.assertRaises(RuntimeError):
+            self.resolve({"urls": ["https://acme.example/acme.iso"], "sha256": "https://acme.example/sums"},
+                         {"https://acme.example/sums": b"a" * 64 + b"  other.iso\n"})
+
+    def test_a_project_site_that_is_down_keeps_the_last_installer(self):
+        last = {"name": "last.iso"}
+        with mock.patch.object(systems, "resolve_installer", side_effect=OSError("down")), mock.patch("builtins.print"):
+            listed = systems.catalog(None, Path("unused"), lambda *a: [],
+                                     {"systems": [{"id": "vanilla-os", "installer": last}]})
+        got = {s["id"]: s["installer"] for s in listed}
+        self.assertEqual((got["vanilla-os"], got["shanios"]), (last, None))
 
     def matrix(self, changed):
         with tempfile.TemporaryDirectory() as tmp:

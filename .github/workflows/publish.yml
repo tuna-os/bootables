@@ -49,6 +49,8 @@ jobs:
         run: git clone -q --depth 1 --branch vm-screenshots "https://github.com/${{ github.repository }}.git" vm-shots || mkdir -p vm-shots
 
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --out _site
 
       - name: Sign catalog.json

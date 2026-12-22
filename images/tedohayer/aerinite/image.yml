@@ -1,0 +1,21 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: aerinite
+name: Aerinite
+summary: A minimal desktop with the Niri scrolling window manager and the Noctalia shell, on Universal Blue.
+image: ghcr.io/tedohayer/aerinite
+tag: latest
+source: tedohayer/aerinite
+signature:
+  key: https://raw.githubusercontent.com/tedohayer/aerinite/main/cosign.pub
+desktop: niri
+base: Fedora 45
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/tedohayer/aerinite
+keywords:
+- tiling
+- minimal
+maintainers: []
+logo: https://raw.githubusercontent.com/tedohayer/aerinite/4eff712ca2d76b187341f5353af15f42ecd6d22e/assets/aerinite-icon.svg
+color: "#007bd8"

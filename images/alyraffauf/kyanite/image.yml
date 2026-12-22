@@ -1,0 +1,17 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: kyanite
+name: Kyanite
+summary: Fedora Kinoite with KDE Plasma, fuller video codecs and Flathub set up on first boot.
+image: ghcr.io/alyraffauf/kyanite
+tag: stable
+source: alyraffauf/kyanite
+signature:
+  key: https://raw.githubusercontent.com/alyraffauf/kyanite/main/cosign.pub
+desktop: kde
+base: Fedora 45
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/alyraffauf/kyanite
+maintainers: []
+logo: https://raw.githubusercontent.com/alyraffauf/kyanite/df49b591148196778b530469a6dd513ae0e6b8de/_img/kyanite-logo.png

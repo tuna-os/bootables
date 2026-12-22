@@ -1,0 +1,19 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: kompassos-dx-hwe
+name: KompassOS
+summary: Aurora with ready-to-use tools for DevOps engineers, system administrators and network engineers.
+image: ghcr.io/l0g0ff/kompassos-dx-hwe
+tag: latest
+source: L0g0ff/KompassOS
+signature:
+  key: https://raw.githubusercontent.com/L0g0ff/KompassOS/main/cosign.pub
+desktop: kde
+base: Aurora
+backend: ostree
+architectures:
+- amd64
+homepage: https://www.kompassos.nl
+keywords:
+- development
+maintainers: []
+logo: https://raw.githubusercontent.com/L0g0ff/KompassOS/96a811b880ad274a040ca1cf803e6f6e7717be5d/files/system/usr/share/icons/hicolor/scalable/distributor-logo.svg

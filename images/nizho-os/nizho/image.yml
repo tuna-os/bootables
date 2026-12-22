@@ -1,0 +1,19 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: nizho
+name: Nizho
+summary: A developer preview of a KDE Plasma desktop with privacy settings on by default.
+image: ghcr.io/nizho-os/nizho
+tag: latest
+source: nizho-os/nizho
+signature:
+  key: https://raw.githubusercontent.com/nizho-os/nizho/main/cosign.pub
+desktop: kde
+base: Fedora 44
+backend: ostree
+architectures:
+- amd64
+homepage: https://nizho-os.github.io/nizhoweb/
+keywords:
+- privacy
+experimental: true
+maintainers: []

@@ -182,14 +182,14 @@ runs:
               # SDL window on a virtual X screen. QEMU can't dump a 3D
               # screen, so vmshot reads the frames from X.
               pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
+              screen=(-device virtio-vga-gl,xres=1920,yres=1080 -display sdl,gl=on)
               export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99 ;;
             egl-headless)
               node=$(ls /dev/dri/renderD* | head -1)
-              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display "egl-headless,rendernode=$node")
+              screen=(-device virtio-vga-gl,xres=1920,yres=1080 -display "egl-headless,rendernode=$node")
               export LIBGL_ALWAYS_SOFTWARE=1 ;;
             *)
-              screen=(-device virtio-vga,xres=1600,yres=900 -display none)
+              screen=(-device virtio-vga,xres=1920,yres=1080 -display none)
               unset VMSHOT_X11_DISPLAY ;;
           esac
           echo "booting with a $mode screen"

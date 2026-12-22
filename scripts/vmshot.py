@@ -254,7 +254,7 @@ def qemu_window_box(display):
             return (x, y, x + w, y + h)
     except (OSError, subprocess.SubprocessError, KeyError, ValueError):
         pass
-    return (0, 0, 1600, 900)
+    return (0, 0, 1920, 1080)
 
 
 class Camera:
@@ -376,15 +376,18 @@ def key_steps(qmp: "QMP", steps) -> None:
 # keyboard with Alt+F7 and resize it with Alt+F8. Plasma is laid out by a
 # KWin script and COSMIC by its own tiling, once all are open. Other
 # desktops keep their own placement (niri and sway tile).
-MOVE = [("alt", "f7"), ("left", 32), ("up", 14), "ret"]
-GROW_AND_MOVE = [("alt", "f8"), ("right", 10), ("down", 6), "ret",
-                 ("alt", "f7"), ("right", 22), ("down", 12), "ret"]
-ARRANGE = {
-    "gnome": {"files": MOVE, "terminal": GROW_AND_MOVE},
-    "pantheon": {"files": MOVE, "terminal": GROW_AND_MOVE},
-    "tuna": {"files": MOVE, "terminal": GROW_AND_MOVE},
-    "xfce": {"files": MOVE, "terminal": GROW_AND_MOVE},
-}
+def kbd_move(right: int, down: int) -> list:
+    """Move the focused window by keyboard (Alt+F7, then arrows of 10 pixels)."""
+    return [("alt", "f7"), ("right" if right >= 0 else "left", abs(right)),
+            ("down" if down >= 0 else "up", abs(down)), "ret"]
+
+
+# On a 1920x1080 screen a new window opens in the middle. The store goes to
+# the upper right at the back, the file manager to the left, and the
+# terminal low in the middle, so each one shows and wallpaper shows around
+# them.
+SPREAD = {"software": kbd_move(22, -10), "files": kbd_move(-44, -8), "terminal": kbd_move(2, 24)}
+ARRANGE = {"gnome": SPREAD, "pantheon": SPREAD, "tuna": SPREAD, "xfce": SPREAD}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -419,7 +422,8 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             cam.settle(3, 2, 6, 20, "medley software")
         key_steps(qmp, ARRANGE.get(desktop, {}).get(role, []))
         if role == "terminal":
-            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+            # The small logo keeps fastfetch readable in a window of normal size.
+            type_text(qmp, {"fastfetch": "fastfetch --logo-type small\n", "hello": "sh /tmp/bootables-hello.sh\n"}
                       .get(extra, "cat /etc/os-release\n"))
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:

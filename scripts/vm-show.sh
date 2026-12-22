@@ -166,7 +166,7 @@ arrange() {
   vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
   case " $vars " in *XDG_CURRENT_DESKTOP=KDE*) ;; *) echo "none"; return;; esac
   cat > /tmp/bootables-arrange.js <<'JS'
-var spots = [[150, 50, 1060, 640], [40, 150, 820, 560], [640, 300, 920, 560]];
+var spots = [[760, 70, 1080, 640], [60, 150, 860, 560], [620, 520, 860, 440]];
 var all = workspace.stackingOrder;
 var wins = [];
 for (var i = 0; i < all.length; i++) {

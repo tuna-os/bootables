@@ -1,0 +1,3 @@
+# Likely bugs only (pyflakes, flake8-bugbear, syntax errors), not style.
+[lint]
+select = ["F", "B", "E9"]

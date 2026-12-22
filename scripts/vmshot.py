@@ -384,18 +384,119 @@ def kbd_move(right: int, down: int) -> list:
             ("down" if down >= 0 else "up", abs(down)), "ret"]
 
 
-# On a 1920x1080 screen a new window opens in the middle. The store goes to
-# the upper right at the back, the file manager to the left, and the
-# terminal low in the middle, so each one shows and wallpaper shows around
-# them.
-SPREAD = {"software": kbd_move(22, -10), "files": kbd_move(-44, -8), "terminal": kbd_move(2, 24)}
-ARRANGE = {"gnome": SPREAD, "pantheon": SPREAD, "tuna": SPREAD, "xfce": SPREAD}
+# Desktops whose windows the medley moves from the keyboard (Alt+F7, then
+# arrows), with how far one arrow moves a window: Mutter (GNOME, Pantheon)
+# moves 10 pixels and xfwm4 16. Each window's place is measured on screen
+# before and after the move, so a desktop that moves further or places new
+# windows somewhere else still ends up right.
+MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
 # The app store goes first, so it sits at the back in the middle; the file
 # manager and the terminal come in front of it on either side.
 MEDLEY = ("software", "files", "terminal")
+# Where windows are measured, the store opens last, so nothing that animates
+# (a store's banner) is on screen while the others are measured; it is sent
+# to the back afterwards.
+MEASURED_ORDER = ("files", "terminal", "software")
+
+
+def content_box(path: Path) -> tuple[int, int, int, int]:
+    """The part of the frame the guest draws on (some sessions pick a
+    smaller mode and leave the rest black)."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    return im.point(lambda p: 255 if p > 12 else 0).getbbox() or (0, 0, *im.size)
+
+
+def window_box(before: Path, after: Path, cell: int = 16):
+    """The box of the largest area that changed between two frames: the
+    window that opened or moved in between."""
+    from PIL import Image, ImageChops
+    a, b = Image.open(before).convert("L"), Image.open(after).convert("L")
+    if a.size != b.size:
+        return None
+    d = ImageChops.difference(a, b).point(lambda p: 255 if p > 24 else 0)
+    gw, gh = d.size[0] // cell, d.size[1] // cell
+    g = d.resize((gw, gh), Image.BOX)
+    on = {(x, y) for y in range(gh) for x in range(gw) if g.getpixel((x, y)) > 24}
+    seen: set = set()
+    best: list = []
+    for start in on:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, comp = [start], []
+        while stack:
+            x, y = stack.pop()
+            comp.append((x, y))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    n = (x + dx, y + dy)
+                    if n in on and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+        if len(comp) > len(best):
+            best = comp
+    if len(best) < 40:
+        return None
+    xs, ys = [c[0] for c in best], [c[1] for c in best]
+    return (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
+
+
+def medley_spot(role: str, box, screen) -> tuple[int, int]:
+    """Where a window's top-left corner goes: the store at the upper right,
+    the file manager at the left, the terminal low in the middle, each kept
+    inside the screen with wallpaper around."""
+    x0, y0, x1, y1 = screen
+    w, h = box[2] - box[0], box[3] - box[1]
+    if role == "software":
+        x, y = x1 - w - 40, y0 + 50
+    elif role == "files":
+        x, y = x0 + 40, y0 + 150
+    else:
+        x, y = x0 + (x1 - x0 - w) // 2 + 60, y1 - h - 70
+    x = max(x0 + 10, min(x, x1 - w - 10))
+    y = max(y0 + 40, min(y, y1 - h - 20))
+    return x, y
+
+
+def move_window(qmp: "QMP", cam: "Camera", step: int, before: Path, box, spot, label: str):
+    """Move the focused window until its measured place is the spot."""
+    sx = sy = float(step)
+    for _ in range(3):
+        nx, ny = round((spot[0] - box[0]) / sx), round((spot[1] - box[1]) / sy)
+        if nx == 0 and ny == 0:
+            break
+        key_steps(qmp, kbd_move(nx, ny))
+        now = cam.settle(2, 2, 3, 15, label)
+        moved = window_box(before, now) if now else None
+        if moved is None:
+            break
+        # Learn how far one arrow really moves a window here.
+        if abs(nx) >= 3 and abs(moved[0] - box[0]) > 2:
+            sx = abs(moved[0] - box[0]) / abs(nx)
+        if abs(ny) >= 3 and abs(moved[1] - box[1]) > 2:
+            sy = abs(moved[1] - box[1]) / abs(ny)
+        box = moved
+        print(f"{label}: now at {box[0]},{box[1]} for {spot[0]},{spot[1]}")
+    return box
+
+
+def alt_tab(qmp: "QMP", times: int) -> None:
+    """Hold Alt and press Tab a few times, to raise an older window."""
+    def ev(key: str, down: bool) -> dict:
+        return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": key}}}
+    qmp.call("input-send-event", events=[ev("alt", True)])
+    time.sleep(0.3)
+    for _ in range(times):
+        qmp.call("input-send-event", events=[ev("tab", True)])
+        time.sleep(0.1)
+        qmp.call("input-send-event", events=[ev("tab", False)])
+        time.sleep(0.5)
+    qmp.call("input-send-event", events=[ev("alt", False)])
+    time.sleep(1.5)
 
 
 def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) -> None:
@@ -404,7 +505,12 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     base = cam.frame()
     show.ask("mark")
     opened = 0
-    for role in MEDLEY:
+    step = MOVE_STEP.get(desktop)
+    screen = content_box(base)
+    order = MEASURED_ORDER if step else MEDLEY
+    placed: list[str] = []
+    for role in order:
+        before = cam.frame()
         answer = show.ask(f"open {role}")
         print(f"medley {role}: {answer}")
         if answer == "nosession":
@@ -422,13 +528,25 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         if role == "software":
             press(qmp, "esc")
             cam.settle(3, 2, 6, 20, "medley software")
-        key_steps(qmp, ARRANGE.get(desktop, {}).get(role, []))
+        if step:
+            now = cam.frame()
+            box = window_box(before, now)
+            print(f"medley {role}: window at {box}")
+            if box:
+                move_window(qmp, cam, step, before, box, medley_spot(role, box, screen), f"medley {role}")
+            placed.append(role)
         if role == "terminal":
             # The small logo keeps fastfetch readable in a window of normal size.
             type_text(qmp, {"fastfetch": "fastfetch --logo-type small\n", "hello": "sh /tmp/bootables-hello.sh\n"}
                       .get(extra, "cat /etc/os-release\n"))
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:
+        if step and placed and placed[-1] == "software" and len(placed) >= 2:
+            # Send the store to the back: raise the older windows over it,
+            # the terminal last so it ends on top.
+            for _ in placed[:-1]:
+                alt_tab(qmp, len(placed) - 1)
+            cam.settle(2, 2, 3, 15, "medley order")
         if desktop in ARRANGE_ALL:
             # Wide gaps between the tiles let the wallpaper show.
             print(f"medley gaps: {show.ask('gaps')}")

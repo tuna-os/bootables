@@ -323,7 +323,8 @@ class Showcase:
 
     def __init__(self, path: str):
         self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.settimeout(30)
+        # Finding the session and an app can take a while on a busy VM.
+        self.sock.settimeout(90)
         self.sock.connect(path)
         self.f = self.sock.makefile("rw")
 

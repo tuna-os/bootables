@@ -12,19 +12,31 @@ U=demo
 H=/home/$U
 DIRS="/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications $H/.local/share/flatpak/exports/share/applications /run/current-system/sw/share/applications /etc/profiles/per-user/$U/share/applications"
 
-# The environment of a process in the demo account's graphical session.
+# The environment of a process in the demo account's graphical session:
+# the shell, panel or compositor when one is running, since helper
+# processes (Flatpak's bus proxy, say) can carry a different one.
+SESSION_PROCS="gnome-shell plasmashell kwin_wayland cosmic-panel cosmic-comp xfce4-panel xfce4-session xfwl4 niri sway Hyprland labwc wayfire gala budgie-panel mate-panel cinnamon lxqt-panel pantheon-panel"
 session_env() {
   UID_DEMO=$(id -u "$U" 2>/dev/null) || return 1
-  for d in /proc/[0-9]*; do
-    [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
-    e=$(tr '\0' '\n' < "$d/environ" 2>/dev/null) || continue
-    printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || continue
-    printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || continue
-    echo "session environment from $(tr '\0' ' ' < "$d/cmdline" | cut -c1-80)" >&2
-    printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
-    return 0
+  for pass in session other; do
+    for d in /proc/[0-9]*; do
+      [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
+      comm=$(cat "$d/comm" 2>/dev/null) || continue
+      case " $SESSION_PROCS " in *" $comm "*) known=yes;; *) known=no;; esac
+      if [ $pass = session ]; then [ $known = yes ] || continue
+      else case $comm in bwrap|xdg-dbus-proxy|flatpak*) continue;; esac; fi
+      if env_of "$d"; then return 0; fi
+    done
   done
   return 1
+}
+
+env_of() {
+  e=$(tr '\0' '\n' < "$1/environ" 2>/dev/null) || return 1
+  printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || return 1
+  printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || return 1
+  echo "session environment from $(cat "$1/comm")" >&2
+  printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
 }
 
 usable() { grep -q '^Exec=' "$1" && ! grep -qE '^(NoDisplay|Hidden)=true' "$1"; }
@@ -88,19 +100,20 @@ open_app() {
   # screen, so they draw in software here.
   vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ') GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1"
   echo "open $1: $ex" >&2
-  # Start it as a unit of the demo account's own service manager, as the
-  # desktop itself would, and otherwise as a plain process of the account.
-  envargs=""
-  for kv in $vars; do envargs="$envargs -E $kv"; done
-  # shellcheck disable=SC2086
-  if command -v systemd-run >/dev/null 2>&1 && \
-     systemd-run --machine="$U@.host" --user --collect --quiet $envargs -- sh -c "$ex" >&2; then
-    echo "started with systemd-run" >&2
-  else
+  # Start it as a process of the demo account. Without runuser or setpriv
+  # (GNOME OS), start it as a unit of the account's own service manager.
+  if command -v runuser >/dev/null 2>&1 || command -v setpriv >/dev/null 2>&1 || \
+     ! command -v systemd-run >/dev/null 2>&1; then
     # shellcheck disable=SC2086
     (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
        setsid sh -c "$ex" </dev/null >>/tmp/bootables-show.log 2>&1 &)
     echo "started directly" >&2
+  else
+    envargs=""
+    for kv in $vars; do envargs="$envargs -E $kv"; done
+    # shellcheck disable=SC2086
+    timeout 20 systemd-run --machine="$U@.host" --user --collect --quiet $envargs -- sh -c "$ex" >&2
+    echo "started with systemd-run" >&2
   fi
   extra=""
   if [ "$1" = terminal ] && command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; fi

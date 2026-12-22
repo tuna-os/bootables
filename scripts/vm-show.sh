@@ -106,7 +106,9 @@ open_app() {
   BEFORE=" $(demo_pids | tr '\n' ' ') "
   # GTK 4 apps try the GPU first and can show nothing on a plain virtual
   # screen, so they draw in software here.
+  # SHELL too, or Konsole warns that it can't find one.
   vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ') GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1"
+  vars="$vars SHELL=$(getent passwd "$U" | cut -d: -f7)"
   echo "open $1: $ex" >&2
   # Start it as a process of the demo account. Without runuser or setpriv
   # (GNOME OS), start it as a unit of the account's own service manager.
@@ -155,6 +157,41 @@ tidy() {
     pkill -u "$U" -x "$prog" >/dev/null 2>&1
   done
   echo "tidied"
+}
+
+# Lay out the open windows for the medley picture, oldest at the back, where
+# the desktop lets a script place them (Plasma, through a KWin script).
+arrange() {
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+  case " $vars " in *XDG_CURRENT_DESKTOP=KDE*) ;; *) echo "none"; return;; esac
+  cat > /tmp/bootables-arrange.js <<'JS'
+var spots = [[150, 50, 1060, 640], [40, 150, 820, 560], [640, 300, 920, 560]];
+var all = workspace.stackingOrder;
+var wins = [];
+for (var i = 0; i < all.length; i++) {
+    var w = all[i];
+    if (w.normalWindow && !w.minimized && !w.skipTaskbar) wins.push(w);
+}
+for (var j = 0; j < wins.length && j < spots.length; j++) {
+    var s = spots[j], w = wins[j];
+    if (w.setMaximize) w.setMaximize(false, false);
+    var g = {x: s[0], y: s[1], width: s[2], height: s[3]};
+    if ("frameGeometry" in w) w.frameGeometry = g; else w.geometry = g;
+}
+JS
+  chmod 0644 /tmp/bootables-arrange.js
+  # shellcheck disable=SC2086,SC2016
+  if (cd "$H" && as_user env $vars sh -c '
+      q=$(command -v qdbus6 || command -v qdbus) || exit 1
+      id=$($q org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/bootables-arrange.js bootables) || exit 1
+      $q org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run || $q org.kde.KWin /$id org.kde.kwin.Script.run
+      sleep 1
+      $q org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript bootables' >&2); then
+    echo "arranged"
+  else
+    echo "none"
+  fi
 }
 
 # Switch the session to its dark style, where the desktop has one.
@@ -216,6 +253,7 @@ while :; do
       mark) session_env >/dev/null 2>&1; MARK=" $(demo_pids | tr '\n' ' ') "; echo "marked" >&3;;
       closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
       dark) dark >&3;;
+      arrange) arrange >&3;;
       *) echo "unknown" >&3;;
     esac
   done

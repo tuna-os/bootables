@@ -1,0 +1,25 @@
+id: ubuntu-core-desktop-kde
+name: Ubuntu Core Desktop KDE
+summary: The same Ubuntu Core Desktop preview from Canonical, with the KDE Plasma desktop.
+desktop: kde
+base: Ubuntu Core 26
+homepage: https://github.com/canonical/ubuntu-core-desktop
+download: https://github.com/canonical/ubuntu-core-desktop/releases/tag/kde-latest
+source: https://github.com/canonical/ubuntu-core-desktop
+architectures: [amd64]
+readOnlyRoot:
+  how: Built on Ubuntu Core, whose system files are immutable.
+  evidence: https://documentation.ubuntu.com/core/explanation/
+imageBased:
+  how: The project ships one assembled image and updates its parts as whole, transactional snaps.
+  evidence: https://github.com/canonical/ubuntu-core-desktop#readme
+sandboxedApps:
+  how: Apps are confined snaps, and the desktop session is a confined snap too.
+  evidence: https://github.com/canonical/ubuntu-core-desktop#readme
+experimental: true
+boot:
+  urls:
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde.qcow2.part01
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde.qcow2.part02
+  sha256: https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/SHA256SUMS
+  format: qcow2

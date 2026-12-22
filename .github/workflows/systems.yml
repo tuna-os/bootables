@@ -1,0 +1,186 @@
+# Boots the systems that are not bootc images (systems/*.yml) in a virtual
+# machine: on a pull request that touches them, and once a week. A system
+# passes when a graphical screen comes up from the project's own download,
+# checked against the project's own checksum. Weekly screenshots go to the
+# vm-screenshots branch, which the Publish workflow reads.
+name: Other systems
+
+on:
+  schedule:
+    - cron: "41 5 * * 3"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: System ids to boot, separated by commas (leave blank for all)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - systems/**
+      - scripts/systems.py
+      - .github/workflows/systems.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: other-systems-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      count: ${{ steps.pick.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: pip install -q -r scripts/requirements.txt
+      - id: pick
+        env:
+          ONLY: ${{ inputs.only }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=()
+          if [ -n "$BASE" ]; then
+            git diff --name-only "$BASE...HEAD" -- systems scripts/systems.py .github/workflows/systems.yml > "$RUNNER_TEMP/changed.txt"
+            changed=(--changed "$RUNNER_TEMP/changed.txt")
+          fi
+          python3 scripts/systems.py matrix --only "$ONLY" "${changed[@]}" | tee -a "$GITHUB_OUTPUT"
+      - name: Check the links
+        run: python3 scripts/systems.py links
+
+  boot:
+    needs: pick
+    if: "!cancelled() && needs.pick.outputs.count > 0"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.pick.outputs.matrix) }}
+    name: boot system ${{ matrix.id }}
+    env:
+      ID: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Make room and install QEMU
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils qemu-system-gui ovmf swtpm zstd xz-utils python3-pil python3-yaml \
+            libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb xdotool
+          sudo chmod 0666 /dev/kvm
+          sudo mkdir -p /mnt/vm && sudo chown "$USER" /mnt/vm
+          mkdir -p boot-result
+          df -h / /mnt
+
+      - name: Download it and check it against the project's checksum
+        id: get
+        run: python3 scripts/systems.py fetch "$ID" --out /mnt/vm/media | tee -a "$GITHUB_OUTPUT"
+
+      - name: Boot it and take a screenshot
+        env:
+          FILE: ${{ steps.get.outputs.file }}
+          FORMAT: ${{ steps.get.outputs.format }}
+        run: |
+          case "$FORMAT" in
+            iso|usb)
+              truncate -s 64G /mnt/vm/disk.raw
+              disks=(-device qemu-xhci -drive "if=none,id=stick,format=raw,file=$FILE" -device usb-storage,drive=stick,bootindex=0
+                     -drive if=virtio,format=raw,file=/mnt/vm/disk.raw) ;;
+            qcow2|raw)
+              qemu-img resize -f "$FORMAT" "$FILE" 40G
+              disks=(-drive "if=virtio,format=$FORMAT,file=$FILE") ;;
+          esac
+          shoot() {
+            local screen
+            rm -rf /mnt/vm/frames /mnt/vm/serial.log /mnt/vm/qmp.sock boot-result/result.json shots
+            cp /usr/share/OVMF/OVMF_VARS_4M.fd /mnt/vm/vars.fd
+            # Some of these systems tie their disk encryption to a TPM.
+            rm -rf /mnt/vm/tpm && mkdir -p /mnt/vm/tpm
+            swtpm socket --tpm2 --tpmstate dir=/mnt/vm/tpm --ctrl type=unixio,path=/mnt/vm/tpm/sock --daemon
+            if [ "$1" = 3d ]; then
+              pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 2560x1440x24 & sleep 2; }
+              screen=(-device virtio-vga-gl,xres=1600,yres=900 -display sdl,gl=on)
+              export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 VMSHOT_X11_DISPLAY=:99
+            else
+              screen=(-device virtio-vga,xres=1600,yres=900 -display none)
+            fi
+            echo "booting with a $1 screen"
+            qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 4 -m 8192 \
+              -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+              -drive if=pflash,format=raw,file=/mnt/vm/vars.fd \
+              "${disks[@]}" "${screen[@]}" -snapshot \
+              -chardev socket,id=tpm,path=/mnt/vm/tpm/sock -tpmdev emulator,id=tpm0,chardev=tpm -device tpm-crb,tpmdev=tpm0 \
+              -nic user,model=virtio-net-pci \
+              -qmp unix:/mnt/vm/qmp.sock,server=on,wait=off \
+              -serial file:/mnt/vm/serial.log &
+            local qemu=$!
+            python3 scripts/systems.py look --id "$ID" --qmp /mnt/vm/qmp.sock --frames /mnt/vm/frames \
+              --out shots --result boot-result/result.json || true
+            kill "$qemu" || true
+            wait "$qemu" || true
+          }
+          passed() { python3 -c 'import json,sys; sys.exit(0 if json.load(open("boot-result/result.json"))["ok"] is True else 1)' 2>/dev/null; }
+          shoot plain
+          # Some desktops show nothing on a plain virtual screen.
+          passed || { mv /mnt/vm/frames /mnt/vm/frames-plain || true; shoot 3d; }
+          passed
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: system-shot-${{ matrix.id }}
+          path: shots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: system-frames-${{ matrix.id }}
+          path: |
+            /mnt/vm/frames
+            /mnt/vm/frames-plain
+            /mnt/vm/serial.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  save:
+    needs: boot
+    if: "!cancelled() && github.event_name != 'pull_request' && needs.boot.result != 'skipped'"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: system-shot-*
+          merge-multiple: true
+          path: new
+      - name: Commit to the vm-screenshots branch
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(ls -A new 2>/dev/null)" ]; then echo "No new screenshots."; exit 0; fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone -q --depth 1 --branch vm-screenshots "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" branch
+          # A system that did not boot this time keeps the screenshot it had.
+          for d in new/_systems/*/; do rm -rf "branch/${d#new/}"; done
+          cp -r new/. branch/
+          cd branch
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -q -m "Other systems' screenshots from run ${GITHUB_RUN_ID}"
+          git push -q origin vm-screenshots
+          gh workflow run publish.yml --repo "$REPO" --ref main

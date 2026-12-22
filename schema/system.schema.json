@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bootables.org/schema/system.schema.json",
+  "title": "Bootables system that is not a bootc image",
+  "description": "One image-based desktop system that is not a bootc image. Lives at systems/<id>.yml. It must have read-only system files, update as a whole image and use sandboxed apps, each shown by a link to the project's own words.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "summary", "desktop", "base", "homepage", "download", "source", "architectures", "readOnlyRoot", "imageBased", "sandboxedApps"],
+  "$defs": {
+    "https": {"type": "string", "format": "uri", "pattern": "^https://[^\\s]+$", "maxLength": 500},
+    "rule": {
+      "type": "object", "additionalProperties": false, "required": ["how", "evidence"],
+      "properties": {
+        "how": {"description": "One plain sentence on how the system meets the rule.", "type": "string", "minLength": 10, "maxLength": 200},
+        "evidence": {"description": "A page by the project itself that says so.", "$ref": "#/$defs/https"}
+      }
+    }
+  },
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"},
+    "name": {"type": "string", "minLength": 2, "maxLength": 40},
+    "summary": {"type": "string", "minLength": 10, "maxLength": 140},
+    "desktop": {"type": "string", "enum": ["gnome", "kde", "xfce", "cosmic", "niri", "hyprland", "sway", "budgie", "cinnamon", "mate", "lxqt", "pantheon", "gamescope", "other"]},
+    "desktopName": {"type": "string", "maxLength": 40},
+    "base": {"type": "string", "maxLength": 60},
+    "homepage": {"$ref": "#/$defs/https"},
+    "download": {"description": "The project's own download page. Bootables does not host or mirror anything.", "$ref": "#/$defs/https"},
+    "source": {"description": "Where the system's build files are.", "$ref": "#/$defs/https"},
+    "architectures": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "enum": ["amd64", "arm64", "riscv64"]}},
+    "readOnlyRoot": {"$ref": "#/$defs/rule"},
+    "imageBased": {"$ref": "#/$defs/rule"},
+    "sandboxedApps": {"$ref": "#/$defs/rule"},
+    "experimental": {"description": "True when the project itself calls it a preview, testing or beta.", "type": "boolean"},
+    "boot": {
+      "description": "How the boot test gets the system. Leave it out when nothing can be booted in a plain virtual machine; the site then says it was not seen running.",
+      "type": "object", "additionalProperties": false, "required": ["urls", "format"],
+      "properties": {
+        "urls": {"description": "The file, or its parts in order. {latest} and {latestDotted} stand for what `latest` found.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/https"}},
+        "latest": {
+          "description": "Finds the newest version: the last match, in sorted order, of the pattern's group in the text at the URL.",
+          "type": "object", "additionalProperties": false, "required": ["url", "pattern"],
+          "properties": {"url": {"$ref": "#/$defs/https"}, "pattern": {"type": "string", "maxLength": 200}}
+        },
+        "sha256": {"description": "The project's checksum file for the download, before unpacking.", "$ref": "#/$defs/https"},
+        "unpack": {"type": "string", "enum": ["xz", "zst"]},
+        "format": {"description": "iso and usb are attached as a USB stick beside an empty disk; qcow2 and raw are the installed system's own disk.", "type": "string", "enum": ["iso", "usb", "qcow2", "raw"]}
+      }
+    }
+  }
+}

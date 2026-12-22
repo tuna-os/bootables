@@ -723,3 +723,14 @@ dialog.lightbox .lbprev { left: 0.75rem; } dialog.lightbox .lbnext { right: 0.75
 .ehdl-list { list-style: none; margin: 0.875rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ehdl-list .btn.mine { background: var(--brand-solid); color: #fff; border-color: transparent; }
 .ehdl-more { font-size: 13px; }
+
+/* systems.html: cards that hold the facts themselves instead of linking to a page */
+.card.system { flex-direction: column; align-items: stretch; }
+.card.system h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
+.card.system .about { font-size: 14px; line-height: 1.45; }
+.card.system .body { gap: 0.5rem; }
+.card.system .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.5rem; }
+.systemshot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) - 4px); }
+.rules { margin: 0; padding-left: 1.1rem; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.rules li + li { margin-top: 0.3rem; }
+.rules strong { color: var(--ink); }

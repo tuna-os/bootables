@@ -1,0 +1,26 @@
+id: shanios
+name: Shanios
+summary: A GNOME desktop made in India that updates a spare copy of the system while you keep working.
+desktop: gnome
+base: Arch Linux
+homepage: https://shani.dev/
+download: https://downloads.shani.dev/
+source: https://github.com/shani8dev/shani-install-media
+architectures: [amd64]
+readOnlyRoot:
+  how: The root filesystem is read-only while the system runs.
+  evidence: https://docs.shani.dev
+imageBased:
+  how: Signed system images go to a second, spare copy that takes over at the next start.
+  evidence: https://downloads.shani.dev/
+sandboxedApps:
+  how: Flatpak is the main way to install apps, with Flathub ready from the first start.
+  evidence: https://docs.shani.dev
+boot:
+  latest:
+    url: https://downloads.shani.dev/gnome/iso-stable.txt
+    pattern: ([0-9]{8})
+  urls:
+  - https://downloads.shani.dev/gnome/{latest}/signed_shanios-gnome-{latestDotted}-x86_64.iso
+  sha256: https://downloads.shani.dev/gnome/{latest}/signed_shanios-gnome-{latestDotted}-x86_64.iso.sha256
+  format: iso

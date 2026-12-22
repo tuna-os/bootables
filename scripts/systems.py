@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Systems in the catalog that are not bootc images: systems/<id>.yml.
+
+They sit in their own `systems` list in catalog.json, never in `entries`:
+installers such as Escape Hatch read `entries` and install what they find
+there with bootc, which cannot work for these.
+
+  systems.py matrix [--only ID,ID] [--changed FILE]
+      A GitHub Actions matrix of the systems that have a boot test.
+
+  systems.py fetch ID --out DIR
+      Download a system, compare it with the project's checksum, unpack it and
+      print the file and how to attach it.
+
+  systems.py look --id ID --qmp SOCKET --frames DIR --out DIR --result FILE
+      Wait for the running VM's screen to settle, keep a screenshot, and write
+      whether a graphical screen came up.
+
+  systems.py links
+      Check that every download page and evidence link still works.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SYSTEMS = ROOT / "systems"
+SCHEMA_FILE = ROOT / "schema" / "system.schema.json"
+# The folder of these systems' screenshots on the vm-screenshots branch and on
+# the site. No GitHub account can have this name, so it never meets a listing's.
+SHOTS_OWNER = "_systems"
+RULES = ("readOnlyRoot", "imageBased", "sandboxedApps")
+USER_AGENT = "bootables-catalog (+https://github.com/tuna-os/bootables)"
+CHUNK = 1024 * 1024
+
+
+def paths(root: Path = SYSTEMS) -> list[Path]:
+    return sorted(root.glob("*.yml")) if root.is_dir() else []
+
+
+def load(path: Path) -> dict:
+    import yaml
+    data = yaml.safe_load(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name}: not a YAML mapping")
+    return data
+
+
+def problems(path: Path, taken_ids: dict) -> list[str]:
+    import jsonschema
+    where = f"systems/{path.name}"
+    try:
+        data = load(path)
+    except Exception as exc:  # noqa: BLE001
+        return [f"{where}: cannot read YAML: {exc}"]
+    validator = jsonschema.Draft202012Validator(json.loads(SCHEMA_FILE.read_text()))
+    try:
+        errs = [f"{where}: {'/'.join(map(str, e.path)) or '(top)'}: {e.message}" for e in validator.iter_errors(data)]
+    except RecursionError:
+        return [f"{where}: values are nested too deeply"]
+    if errs:
+        return errs
+    if data["id"] != path.stem:
+        errs.append(f"{where}: id '{data['id']}' must match its file name")
+    if data["id"] in taken_ids:
+        errs.append(f"{where}: id '{data['id']}' is already used by an image listing")
+    boot = data.get("boot") or {}
+    templated = any("{latest" in u for u in [*boot.get("urls", []), boot.get("sha256", "")])
+    if templated != ("latest" in boot):
+        errs.append(f"{where}: boot.latest and {{latest}} in a link go together")
+    if "latest" in boot:
+        try:
+            if re.compile(boot["latest"]["pattern"]).groups != 1:
+                errs.append(f"{where}: boot.latest.pattern needs exactly one group")
+        except re.error as exc:
+            errs.append(f"{where}: boot.latest.pattern is not a valid regular expression: {exc}")
+    return errs
+
+
+def catalog(shots_folder: str | None, out: Path, screenshots) -> list[dict]:
+    """The `systems` list for catalog.json. `screenshots` copies one system's VM
+    screenshots into the site (bootables.vm_screenshots)."""
+    listed = []
+    for path in paths():
+        entry = {k: v for k, v in load(path).items() if k != "boot"}
+        entry["screenshots"] = screenshots(shots_folder, SHOTS_OWNER, entry["id"], out)
+        entry["bootTested"] = "boot" in load(path)
+        listed.append(entry)
+    return listed
+
+
+# ---------------------------------------------------------------- boot test
+
+def request(url: str):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60)
+
+
+def fill(url: str, latest: str | None) -> str:
+    if latest is None:
+        return url
+    dotted = f"{latest[:4]}.{latest[4:6]}.{latest[6:]}" if re.fullmatch(r"\d{8}", latest) else latest
+    return url.replace("{latestDotted}", dotted).replace("{latest}", latest)
+
+
+def newest(text: str, pattern: str) -> str:
+    found = sorted(set(re.findall(pattern, text)))
+    if not found:
+        raise RuntimeError("no version found where the listing says to look")
+    return found[-1]
+
+
+def expected_sum(text: str, name: str) -> str | None:
+    """The checksum of `name` in a sha256sum file, or the only one in it."""
+    rows = re.findall(r"(?mi)^([0-9a-f]{64})(?:[ \t]+\*?(\S+))?[ \t]*$", text)
+    for digest, file in rows:
+        if file.rsplit("/", 1)[-1] == name:
+            return digest.lower()
+    return rows[0][0].lower() if len(rows) == 1 and not rows[0][1] else None
+
+
+def fetch(system: dict, out: Path) -> tuple[Path, str]:
+    boot = system["boot"]
+    latest = None
+    if "latest" in boot:
+        with request(boot["latest"]["url"]) as r:
+            latest = newest(r.read(4 * CHUNK).decode(errors="replace"), boot["latest"]["pattern"])
+    urls = [fill(u, latest) for u in boot["urls"]]
+    name = re.sub(r"\.part\d+$", "", urls[0].rsplit("/", 1)[-1])
+    out.mkdir(parents=True, exist_ok=True)
+    file, digest = out / "download", hashlib.sha256()
+    with file.open("wb") as f:
+        for url in urls:
+            print(f"downloading {url}", file=sys.stderr)
+            with request(url) as r:
+                while block := r.read(CHUNK):
+                    f.write(block)
+                    digest.update(block)
+    if "sha256" in boot:
+        with request(fill(boot["sha256"], latest)) as r:
+            want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)
+        if want is None:
+            raise RuntimeError(f"the project's checksum file does not name {name}")
+        if want != digest.hexdigest():
+            raise RuntimeError(f"{name} does not match the project's checksum")
+        print(f"{name} matches the project's checksum", file=sys.stderr)
+    if "unpack" in boot:
+        ready = out / "unpacked"
+        with ready.open("wb") as f:
+            subprocess.run([{"xz": "xz", "zst": "zstd"}[boot["unpack"]], "-dc", str(file)], stdout=f, check=True)
+        file.unlink()
+        file = ready
+    return file, boot["format"]
+
+
+def cmd_matrix(args) -> int:
+    only = set(args.only.replace(",", " ").split())
+    changed = Path(args.changed).read_text().split() if args.changed else None
+    ids = []
+    for path in paths():
+        data = load(path)
+        if "boot" not in data or (only and data["id"] not in only):
+            continue
+        # A change to the boot test itself boots every system.
+        if changed is not None and f"systems/{path.name}" not in changed and all(c.startswith("systems/") for c in changed):
+            continue
+        ids.append({"id": data["id"]})
+    print(f"matrix={json.dumps(ids)}")
+    print(f"count={len(ids)}")
+    return 0
+
+
+def cmd_fetch(args) -> int:
+    file, kind = fetch(load(SYSTEMS / f"{args.id}.yml"), Path(args.out))
+    print(f"file={file}")
+    print(f"format={kind}")
+    return 0
+
+
+def cmd_look(args) -> int:
+    import vmshot
+    camera = vmshot.Camera(vmshot.QMP(args.qmp), Path(args.frames))
+    shot = camera.settle(15, 4, args.min_seconds, args.max_seconds, "first boot")
+    ok, why = vmshot.looks_like_desktop(shot) if shot else (False, "the VM gave no picture")
+    print(f"First screen after booting: {why}")
+    if ok:
+        args.owner, args.ref = SHOTS_OWNER, args.id
+        vmshot.save_shots(args, [("First screen after booting", shot)])
+    vmshot.write_result(args.result, {"ok": ok, "mode": "look",
+                                      "reason": "a graphical screen came up" if ok else why})
+    return 0
+
+
+def cmd_links(args) -> int:
+    bad = 0
+    for path in paths():
+        data = load(path)
+        for url in sorted({data["homepage"], data["download"], data["source"], *(data[r]["evidence"] for r in RULES)}):
+            try:
+                with request(url):
+                    pass
+            except Exception as exc:  # noqa: BLE001
+                bad += 1
+                print(f"::error::systems/{path.name}: {url}: {exc}")
+    print(f"{bad} links do not work")
+    return 1 if bad else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("matrix")
+    m.add_argument("--only", default="")
+    m.add_argument("--changed", help="file with the changed paths; keeps only the systems they touch")
+    f = sub.add_parser("fetch")
+    f.add_argument("id")
+    f.add_argument("--out", required=True)
+    k = sub.add_parser("look")
+    for name in ("--id", "--qmp", "--frames", "--out", "--result"):
+        k.add_argument(name, required=True)
+    k.add_argument("--min-seconds", type=int, default=240)
+    k.add_argument("--max-seconds", type=int, default=720)
+    sub.add_parser("links")
+    args = ap.parse_args()
+    return {"matrix": cmd_matrix, "fetch": cmd_fetch, "look": cmd_look, "links": cmd_links}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,7 @@
 # Listing an image
 
-Anyone who builds a bootc image can list it. The process follows
+Anyone who builds a bootc image can list it, and image-based desktops that are
+[not bootc images](#desktops-that-are-not-bootc-images) have a page of their own. The process follows
 [Artifact Hub](https://artifacthub.io) and [Flathub](https://flathub.org):
 listings live in Git and a bot checks them, boots them and, when it can show
 that you speak for the image's source repository, merges them by itself. A person
@@ -18,6 +19,34 @@ update it without waiting for anyone.
     If you sign without uploading to the public transparency log, add `transparencyLog: false` under `signature`.
 - Any architecture bootc supports. Tools that make installers (Escape Hatch among
   them) may need amd64.
+
+## Desktops that are not bootc images
+
+The catalog also lists desktops that are built some other way, such as GNOME OS
+or Ubuntu Core Desktop, on the [More image-based desktops](https://bootables.org/systems.html)
+page. They need no signature or bootc label, but they must follow three rules:
+
+1. **Read-only system.** The operating system's files (`/usr` or the whole root
+   filesystem) are read-only while it runs. Settings in `/etc` and people's own
+   files may be writable.
+2. **Image-based.** The system is delivered and updated as whole images, not
+   one package at a time on the computer itself.
+3. **Sandboxed apps.** Flatpaks, confined snaps, containers or similar are the
+   normal way to add apps.
+
+Add `systems/<id>.yml` in a pull request; the format is in
+[schema/system.schema.json](schema/system.schema.json). For each rule, write one
+sentence and link a page where the project itself says so. A catalog maintainer
+reviews every one of these.
+
+With a `boot` section, the `Other systems` workflow downloads the system from the
+project, compares it with the project's checksum when there is one, and starts it
+in a virtual machine. It passes when a graphical screen comes up. That is all it
+shows: nothing is installed and nobody signs in. It runs on the pull request and
+once a week.
+
+In `catalog.json` these systems are in `systems`, never in `entries`, because
+installers such as Escape Hatch install what they find in `entries` with bootc.
 
 ## Two ways to submit
 

@@ -31,6 +31,7 @@ on:
       - .github/workflows/vm-screenshots.yml
       - .github/actions/boot-image/**
       - scripts/vmshot.py
+      - scripts/vm-show.sh
 
 permissions:
   contents: read

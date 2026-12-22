@@ -153,10 +153,30 @@ HELLO
 
 # Close first-run windows that would sit behind the showcase apps.
 tidy() {
-  for prog in plasma-welcome gnome-tour io.elementary.o yafti; do
+  for prog in plasma-welcome gnome-tour io.elementary.o yafti cosmic-initial-s; do
     pkill -u "$U" -x "$prog" >/dev/null 2>&1
   done
   echo "tidied"
+}
+
+# COSMIC keeps its tiling gap in the theme. A wide gap for the medley lets
+# the wallpaper show between the tiles; nogaps puts the old one back.
+gaps() {
+  [ -n "$H" ] || { echo "none"; return; }
+  n=0
+  for theme in Dark Light; do
+    dir="$H/.config/cosmic/com.system76.CosmicTheme.$theme/v1"
+    as_user mkdir -p "$dir" 2>/dev/null || continue
+    if [ "$1" = on ]; then
+      [ -f "$dir/gaps" ] && [ ! -f "$dir/gaps.bootables" ] && as_user cp "$dir/gaps" "$dir/gaps.bootables"
+      printf '(0, 56)' | as_user tee "$dir/gaps" >/dev/null && n=$((n + 1))
+    elif [ -f "$dir/gaps.bootables" ]; then
+      as_user mv "$dir/gaps.bootables" "$dir/gaps" && n=$((n + 1))
+    else
+      rm -f "$dir/gaps" && n=$((n + 1))
+    fi
+  done
+  [ $n -gt 0 ] && echo "gaps $1" || echo "none"
 }
 
 # Lay out the open windows for the medley picture, oldest at the back, where
@@ -182,12 +202,20 @@ for (var j = 0; j < wins.length && j < spots.length; j++) {
 JS
   chmod 0644 /tmp/bootables-arrange.js
   # shellcheck disable=SC2086,SC2016
+  # qdbus is not on every Plasma system; busctl comes with systemd.
   if (cd "$H" && as_user env $vars sh -c '
-      q=$(command -v qdbus6 || command -v qdbus) || exit 1
-      id=$($q org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/bootables-arrange.js bootables) || exit 1
-      $q org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run || $q org.kde.KWin /$id org.kde.kwin.Script.run
-      sleep 1
-      $q org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript bootables' >&2); then
+      if q=$(command -v qdbus6 || command -v qdbus); then
+        id=$($q org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/bootables-arrange.js bootables) || exit 1
+        $q org.kde.KWin /Scripting/Script$id org.kde.kwin.Script.run || $q org.kde.KWin /$id org.kde.kwin.Script.run
+        sleep 1
+        $q org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript bootables
+      else
+        id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /tmp/bootables-arrange.js bootables | cut -d" " -f2) || exit 1
+        [ -n "$id" ] || exit 1
+        busctl --user call org.kde.KWin /Scripting/Script$id org.kde.kwin.Script run || busctl --user call org.kde.KWin /$id org.kde.kwin.Script run || exit 1
+        sleep 1
+        busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s bootables
+      fi' >&2); then
     echo "arranged"
   else
     echo "none"
@@ -254,6 +282,8 @@ while :; do
       closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
       dark) dark >&3;;
       arrange) arrange >&3;;
+      gaps) gaps on >&3;;
+      nogaps) gaps off >&3;;
       *) echo "unknown" >&3;;
     esac
   done

@@ -192,11 +192,13 @@ def difference(a, b) -> float:
     return ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
 
 
-def looks_like_desktop(path: Path) -> tuple[bool, str]:
+def looks_like_desktop(path: Path, apps: bool = False) -> tuple[bool, str]:
     """A graphical desktop has many colours; a text console or blank screen has few.
 
     Pixels are sampled without smoothing, because smoothing blends the
-    letters of a console into many in-between colours."""
+    letters of a console into many in-between colours. A picture of apps the
+    showcase opened skips the dark console test, because a dark theme with a
+    terminal full of text looks the same to it."""
     from PIL import Image, ImageFilter, ImageStat
     im = Image.open(path).convert("RGB").resize((320, 180), Image.NEAREST)
     pixels = list(im.getdata())
@@ -211,7 +213,7 @@ def looks_like_desktop(path: Path) -> tuple[bool, str]:
     # a dark login screen has a few large shapes.
     edges = Image.open(path).convert("L").resize((640, 360)).filter(ImageFilter.FIND_EDGES)
     busy = sum(1 for p in edges.getdata() if p > 60) / (640 * 360)
-    if dark > 0.85 and busy > 0.03:
+    if dark > 0.85 and busy > 0.03 and not apps:
         return False, f"the screen is {dark:.0%} dark and full of small text, so it is probably a text console"
     return True, f"{len(colours)} colours, {dark:.0%} dark, {busy:.1%} detail"
 
@@ -428,15 +430,18 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:
         if desktop in ARRANGE_ALL:
+            # Wide gaps between the tiles let the wallpaper show.
+            print(f"medley gaps: {show.ask('gaps')}")
             chord(qmp, *ARRANGE_ALL[desktop])
             cam.settle(3, 2, 6, 30, "medley tiling")
         elif desktop == "kde":
             # Plasma places windows from a KWin script the helper runs.
             print(f"medley arrange: {show.ask('arrange')}")
             cam.settle(3, 2, 6, 30, "medley arrange")
-        consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together")
+        consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together", True)
         if desktop in ARRANGE_ALL:
             chord(qmp, *ARRANGE_ALL[desktop])
+            print(f"medley gaps: {show.ask('nogaps')}")
             time.sleep(2)
     for _ in range(opened + 1):
         try:
@@ -500,7 +505,7 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") 
             if after is not None and difference(small(base), small(after)) >= 2.0:
                 shot = after
         caption = name if word in name.lower() else f"{name}, {what}"
-        consider(shot, caption + caption_suffix)
+        consider(shot, caption + caption_suffix, True)
         close_window(qmp, cam, base)
         show.ask("close")
         cam.settle(3, 2, 6, 30, f"closed {role}")
@@ -542,10 +547,10 @@ def cmd_capture(args) -> int:
     cam = Camera(qmp, Path(args.frames))
     taken: list[tuple[str, Path]] = []
 
-    def consider(path: Path | None, caption: str) -> None:
+    def consider(path: Path | None, caption: str, apps: bool = False) -> None:
         if path is None:
             return
-        ok, why = looks_like_desktop(path)
+        ok, why = looks_like_desktop(path, apps)
         print(f"{caption}: {why}")
         if not ok:
             print(f"::notice::{args.owner}/{args.id}: left out '{caption}' because {why}")

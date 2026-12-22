@@ -39,14 +39,21 @@ Add `systems/<id>.yml` in a pull request; the format is in
 sentence and link a page where the project itself says so. A catalog maintainer
 reviews every one of these.
 
+With an `installer` section, Escape Hatch can write the project's own installer to
+a USB stick. It names the installer image and the project's checksum file, both on
+the project's site: Bootables hosts neither. Escape Hatch refuses a download that
+does not match that checksum. Say in `note` what may surprise a newcomer, such as
+an installer without windows.
+
 With a `boot` section, the `Other systems` workflow downloads the system from the
-project, compares it with the project's checksum when there is one, and starts it
+project (`boot: installer` for the same installer), compares it with the project's checksum when there is one, and starts it
 in a virtual machine. It passes when a graphical screen comes up. That is all it
 shows: nothing is installed and nobody signs in. It runs on the pull request and
 once a week.
 
 In `catalog.json` these systems are in `systems`, never in `entries`, because
 installers such as Escape Hatch install what they find in `entries` with bootc.
+Their installers are resolved to the newest version every time the catalog is published.
 
 ## Two ways to submit
 

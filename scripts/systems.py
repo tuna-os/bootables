@@ -28,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -40,6 +41,7 @@ SHOTS_OWNER = "_systems"
 RULES = ("readOnlyRoot", "imageBased", "sandboxedApps")
 USER_AGENT = "bootables-catalog (+https://github.com/tuna-os/bootables)"
 CHUNK = 1024 * 1024
+RETRY_WAIT = 10  # seconds
 
 
 def paths(root: Path = SYSTEMS) -> list[Path]:
@@ -72,39 +74,79 @@ def problems(path: Path, taken_ids: dict) -> list[str]:
         errs.append(f"{where}: id '{data['id']}' must match its file name")
     if data["id"] in taken_ids:
         errs.append(f"{where}: id '{data['id']}' is already used by an image listing")
-    boot = data.get("boot") or {}
-    templated = any("{latest" in u for u in [*boot.get("urls", []), boot.get("sha256", "")])
-    if templated != ("latest" in boot):
-        errs.append(f"{where}: boot.latest and {{latest}} in a link go together")
-    if "latest" in boot:
-        try:
-            if re.compile(boot["latest"]["pattern"]).groups != 1:
-                errs.append(f"{where}: boot.latest.pattern needs exactly one group")
-        except re.error as exc:
-            errs.append(f"{where}: boot.latest.pattern is not a valid regular expression: {exc}")
+    if data.get("boot") == "installer" and "installer" not in data:
+        errs.append(f"{where}: boot is `installer`, but there is no installer")
+    for key in ("installer", "boot"):
+        if not isinstance(data.get(key), dict):
+            continue
+        part = data[key]
+        templated = any("{latest" in u for u in [*part["urls"], part.get("sha256", "")])
+        if templated != ("latest" in part):
+            errs.append(f"{where}: {key}.latest and {{latest}} in a link go together")
+        if "latest" in part:
+            try:
+                if re.compile(part["latest"]["pattern"]).groups != 1:
+                    errs.append(f"{where}: {key}.latest.pattern needs exactly one group")
+            except re.error as exc:
+                errs.append(f"{where}: {key}.latest.pattern is not a valid regular expression: {exc}")
     return errs
 
 
-def catalog(shots_folder: str | None, out: Path, screenshots) -> list[dict]:
+def catalog(shots_folder: str | None, out: Path, screenshots, previous: dict | None = None) -> list[dict]:
     """The `systems` list for catalog.json. `screenshots` copies one system's VM
-    screenshots into the site (bootables.vm_screenshots)."""
+    screenshots into the site (bootables.vm_screenshots); `previous` is the last
+    published catalog."""
+    before = {s["id"]: s.get("installer") for s in (previous or {}).get("systems", [])}
     listed = []
     for path in paths():
-        entry = {k: v for k, v in load(path).items() if k != "boot"}
+        data = load(path)
+        entry = {k: v for k, v in data.items() if k not in ("boot", "installer")}
         entry["screenshots"] = screenshots(shots_folder, SHOTS_OWNER, entry["id"], out)
+        entry["installer"] = None
+        if "installer" in data and "amd64" in data["architectures"]:
+            try:
+                entry["installer"] = resolve_installer(data["installer"])
+            except Exception as exc:  # noqa: BLE001 - one project's site must not stop the catalog
+                print(f"::warning::{entry['id']}: keeping the last installer: {exc}")
+                entry["installer"] = before.get(entry["id"])
         listed.append(entry)
     return listed
 
 
+def file_name(url: str) -> str:
+    return re.sub(r"\.part\d+$", "", url.rsplit("/", 1)[-1])
+
+
+def resolve_installer(installer: dict) -> dict:
+    """The newest installer, for catalog.json, which is signed: its links, the
+    project's checksum file and, when the links name one version, the checksum
+    itself. A link that always means the newest build gets no checksum here: the
+    project can replace the file before the next catalog."""
+    urls, sums = links_of(installer)
+    name = file_name(urls[0])
+    with request(sums) as r:
+        want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)
+    if want is None:
+        raise RuntimeError(f"the project's checksum file does not name {name}")
+    sizes = []
+    for url in urls:
+        with request(url, "HEAD") as r:
+            sizes.append(int(r.headers.get("Content-Length") or 0))
+    return {"name": name, "urls": urls, "bytes": sum(sizes) if all(sizes) else None,
+            "sha256Url": sums, "sha256": want if "latest" in installer else None, "note": installer.get("note")}
+
+
 # ---------------------------------------------------------------- boot test
 
-def request(url: str):
+def request(url: str, method: str = "GET", start: int = 0):
     headers = {"User-Agent": USER_AGENT}
+    if start:
+        headers["Range"] = f"bytes={start}-"
     # GitHub's API turns away anonymous callers after 60 requests an hour, and
     # hosted runners share addresses. No other site ever gets the token.
     if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
+    return urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=60)
 
 
 def fill(url: str, latest: str | None) -> str:
@@ -130,7 +172,13 @@ def expected_sum(text: str, name: str) -> str | None:
     return rows[0][0].lower() if len(rows) == 1 and not rows[0][1] else None
 
 
-def boot_links(boot: dict) -> tuple[list[str], str | None]:
+def boot_of(system: dict) -> dict | None:
+    """What the boot test starts."""
+    boot = system.get("boot")
+    return {**system["installer"], "format": "iso"} if boot == "installer" else boot
+
+
+def links_of(boot: dict) -> tuple[list[str], str | None]:
     """The files to download, and the checksum file, for the newest version."""
     latest = None
     if "latest" in boot:
@@ -139,19 +187,45 @@ def boot_links(boot: dict) -> tuple[list[str], str | None]:
     return [fill(u, latest) for u in boot["urls"]], fill(boot["sha256"], latest) if "sha256" in boot else None
 
 
+def blocks(url: str, tries: int = 8):
+    """The bytes at url. These files are gigabytes, and a connection that
+    breaks off looks like the end of the file: go on from there."""
+    done, total = 0, None
+    for left in reversed(range(tries)):
+        try:
+            with request(url, start=done) as r:
+                # 200: this answer starts again, so pass over what we have.
+                skip = done if r.status == 200 else 0
+                if total is None and (length := r.headers.get("Content-Length")):
+                    total = int(length)
+                while block := r.read(CHUNK):
+                    block, skip = block[skip:], max(0, skip - len(block))
+                    done += len(block)
+                    if block:
+                        yield block
+        except OSError as e:
+            if not done or not left:
+                raise
+            print(e, file=sys.stderr)
+        if total is None or done >= total:
+            return
+        print(f"broke off after {done} of {total} bytes", file=sys.stderr)
+        time.sleep(RETRY_WAIT)
+    raise RuntimeError(f"{url} kept breaking off")
+
+
 def fetch(system: dict, out: Path) -> tuple[Path, str]:
-    boot = system["boot"]
-    urls, sums = boot_links(boot)
-    name = re.sub(r"\.part\d+$", "", urls[0].rsplit("/", 1)[-1])
+    boot = boot_of(system)
+    urls, sums = links_of(boot)
+    name = file_name(urls[0])
     out.mkdir(parents=True, exist_ok=True)
     file, digest = out / "download", hashlib.sha256()
     with file.open("wb") as f:
         for url in urls:
             print(f"downloading {url}", file=sys.stderr)
-            with request(url) as r:
-                while block := r.read(CHUNK):
-                    f.write(block)
-                    digest.update(block)
+            for block in blocks(url):
+                f.write(block)
+                digest.update(block)
     if sums:
         with request(sums) as r:
             want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)
@@ -212,9 +286,11 @@ def cmd_links(args) -> int:
     for path in paths():
         data = load(path)
         links = {data["homepage"], data["download"], data["source"], *(data[r]["evidence"] for r in RULES)}
-        if "boot" in data:
+        for part in (data.get("installer"), boot_of(data)):
+            if not part:
+                continue
             try:
-                urls, sums = boot_links(data["boot"])
+                urls, sums = links_of(part)
                 links |= {*urls, *([sums] if sums else [])}
             except Exception as exc:  # noqa: BLE001
                 bad += 1

@@ -17,6 +17,12 @@ sandboxedApps:
   how: Apps are confined snaps, and the desktop session is a confined snap too.
   evidence: https://github.com/canonical/ubuntu-core-desktop#readme
 experimental: true
+installer:
+  urls:
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde-installer-amd64.iso.part01
+  - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde-installer-amd64.iso.part02
+  sha256: https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/installer-SHA256SUMS
+  note: Its installer is plain text. It lists the disks, and you pick the one to erase.
 boot:
   urls:
   - https://github.com/canonical/ubuntu-core-desktop/releases/download/kde-latest/ubuntu-core-desktop-kde.qcow2.part01

@@ -16,11 +16,11 @@ imageBased:
 sandboxedApps:
   how: Flatpak is the main way to install apps, with Flathub ready from the first start.
   evidence: https://docs.shani.dev
-boot:
+installer:
   latest:
     url: https://downloads.shani.dev/gnome/iso-stable.txt
     pattern: ([0-9]{8})
   urls:
   - https://downloads.shani.dev/gnome/{latest}/signed_shanios-gnome-{latestDotted}-x86_64.iso
   sha256: https://downloads.shani.dev/gnome/{latest}/signed_shanios-gnome-{latestDotted}-x86_64.iso.sha256
-  format: iso
+boot: installer

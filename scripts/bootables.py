@@ -1148,8 +1148,7 @@ def fetch_previous(url: str | None) -> dict:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=20) as r:
-            prev = json.load(r)
-        return {e["id"]: e for e in prev.get("entries", [])}
+            return json.load(r)
     except Exception as exc:  # noqa: BLE001
         print(f"::warning::the last catalog could not be read ({url}: {exc}); screenshots and history start fresh")
         return {}
@@ -1443,7 +1442,8 @@ def vm_screenshots(folder: str | None, owner: str, listing_id: str, out: Path) -
 
 def cmd_build(args) -> int:
     status = json.loads(Path(args.status).read_text()) if args.status and Path(args.status).is_file() else {}
-    prev = fetch_previous(args.previous)
+    last = fetch_previous(args.previous)
+    prev = {e["id"]: e for e in last.get("entries", [])}
     out = Path(args.out)
     if out.exists():
         shutil.rmtree(out)
@@ -1582,7 +1582,7 @@ def cmd_build(args) -> int:
     fam_list = sorted(fams.values(), key=lambda f: (order.get(f["id"], len(order)), f["name"].lower()))
     catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "families": fam_list, "entries": entries,
                # Not bootc images: kept apart, because tools install what is in entries.
-               "systems": systems.catalog(args.vm_shots, out, vm_screenshots)}
+               "systems": systems.catalog(args.vm_shots, out, vm_screenshots, last)}
     (out / "v1" / "catalog.json").write_text(json.dumps(catalog, indent=1))
     (out / ".nojekyll").write_text("")
     visible = sum(not e["hidden"] for e in entries)

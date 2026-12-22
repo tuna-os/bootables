@@ -4,12 +4,12 @@
 # The order here is the order on the home page.
 - id: universal-blue
   name: Universal Blue
-  summary: Bluefin, Aurora, Bazzite and the base images they are built from.
+  summary: Bluefin Classic, Aurora, Bazzite and the base images they are built from.
   homepage: https://universal-blue.org
   owners: [ublue-os]
 - id: project-bluefin
   name: Project Bluefin
-  summary: The next Bluefin, built on GNOME OS.
+  summary: Bluefin, built on GNOME OS.
   homepage: https://projectbluefin.io
   owners: [projectbluefin]
 - id: tunaos

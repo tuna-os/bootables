@@ -51,12 +51,33 @@ class Siblings(unittest.TestCase):
             self.assertEqual(errors(d), [], d["id"])
 
     def test_variant_families_have_notes(self):
-        for owner, name in (("ublue-os", "Aurora"), ("ublue-os", "Bluefin"), ("razorfinos-org", "Razorfin"),
-                            ("zena-linux", "Zena"), ("projectbluefin", "Dakota")):
+        for owner, name in (("ublue-os", "Aurora"), ("ublue-os", "Bluefin Classic"), ("razorfinos-org", "Razorfin"),
+                            ("zena-linux", "Zena"), ("projectbluefin", "Bluefin")):
             for d in self.listings(owner):
                 if d["name"] == name and d.get("variant"):
                     self.assertTrue(d.get("variantNote"), d["id"])
                     self.assertEqual(errors(d), [], d["id"])
+
+    def test_bluefin_names_follow_upstream(self):
+        # Upstream calls the Dakota image "Bluefin" and the Fedora one "Bluefin Classic".
+        # The variant stays in its own field: the site groups a product by name.
+        want = {("projectbluefin", "dakota"): ("Bluefin", None),
+                ("projectbluefin", "dakota-nvidia"): ("Bluefin", "NVIDIA"),
+                ("ublue-os", "bluefin"): ("Bluefin Classic", None),
+                ("ublue-os", "bluefin-nvidia-open"): ("Bluefin Classic", "NVIDIA"),
+                ("ublue-os", "bluefin-dx"): ("Bluefin Classic", "Developer"),
+                ("ublue-os", "bluefin-dx-nvidia-open"): ("Bluefin Classic", "Developer, NVIDIA"),
+                ("ublue-os", "bluefin-lts"): ("Bluefin LTS", None)}
+        for (owner, id_), names in want.items():
+            d = yaml.safe_load((ROOT / "images" / owner / id_ / "image.yml").read_text())
+            self.assertEqual((d["name"], d.get("variant")), names, id_)
+
+    def test_no_listing_text_says_dakota(self):
+        for p in (ROOT / "images").glob("*/*/image.yml"):
+            d = yaml.safe_load(p.read_text())
+            text = [d.get(k) or "" for k in ("name", "variant", "summary", "description", "variantNote")]
+            text += [s.get(k) or "" for s in d.get("screenshots") or [] for k in ("caption", "credit")]
+            self.assertNotIn("dakota", " ".join(text).lower(), d["id"])
 
     def test_almalinux_summaries_differ(self):
         s = [d["summary"] for d in self.listings("almalinux")]

@@ -1,6 +1,6 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: bluefin
-name: Bluefin
+name: Bluefin Classic
 summary: A GNOME workstation for developers and everyday use, from Universal Blue.
 image: ghcr.io/ublue-os/bluefin
 tag: stable
@@ -19,7 +19,7 @@ keywords:
 maintainers: []
 screenshots:
   - url: https://github.com/user-attachments/assets/e7d2a0af-b011-459a-8ab7-c26d3ba50ae5
-    caption: "The Bluefin desktop"
-    credit: "Screenshot from the Bluefin README"
+    caption: "The Bluefin Classic desktop"
+    credit: "Screenshot from the Bluefin Classic README"
 logo: https://raw.githubusercontent.com/projectbluefin/common/cc74c4edd754ab269c6be49e6265a42f690e30e7/system_files/bluefin/usr/share/pixmaps/fedora-logo-icon.png
 color: "#3550ec"

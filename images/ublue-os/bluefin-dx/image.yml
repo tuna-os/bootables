@@ -1,8 +1,8 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: bluefin-dx
-name: Bluefin
+name: Bluefin Classic
 variant: Developer
-summary: 'Bluefin with developer tools built in: containers, VS Code, virtual machines and more.'
+summary: 'Bluefin Classic with developer tools built in: containers, VS Code, virtual machines and more.'
 variantNote: Adds tools for people who write software (containers, VS Code, virtual machines). Skip it if you only want to use the computer.
 image: ghcr.io/ublue-os/bluefin-dx
 tag: stable

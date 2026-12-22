@@ -1,8 +1,8 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: bluefin-dx-nvidia-open
-name: Bluefin
+name: Bluefin Classic
 variant: Developer, NVIDIA
-summary: Bluefin's developer edition for NVIDIA RTX 20-series, GTX 16-series and newer, with the open driver.
+summary: Bluefin Classic's developer edition for NVIDIA RTX 20-series, GTX 16-series and newer, with the open driver.
 variantNote: 'Developer tools plus the open NVIDIA driver: for coders with an RTX 20-series, GTX 16-series or newer card.'
 image: ghcr.io/ublue-os/bluefin-dx-nvidia-open
 tag: stable

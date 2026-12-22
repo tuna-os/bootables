@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # Named, so that a failure before a pipe fails the step.
+    shell: bash
+
 concurrency:
   group: other-systems-${{ github.ref }}
   cancel-in-progress: true
@@ -78,6 +83,8 @@ jobs:
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils qemu-system-gui ovmf swtpm zstd xz-utils python3-pil python3-yaml \
             libvirglrenderer1 libgl1-mesa-dri libegl-mesa0 xvfb xdotool
           sudo chmod 0666 /dev/kvm
+          # Ubuntu's AppArmor profile keeps swtpm out of /mnt/vm.
+          sudo apparmor_parser -R /etc/apparmor.d/usr.bin.swtpm
           sudo mkdir -p /mnt/vm && sudo chown "$USER" /mnt/vm
           mkdir -p boot-result
           df -h / /mnt

@@ -22,6 +22,6 @@ boot:
     url: https://kde-linux-images.s3.kde.org/?list-type=2&prefix=testing/kde-linux_
     pattern: kde-linux_([0-9]{12})\.iso<
   urls:
-  - https://files.kde.org/kde-linux/kde-linux_{latest}.iso
+  - https://kde-linux-images.s3.kde.org/testing/kde-linux_{latest}.iso
   sha256: https://kde-linux-images.s3.kde.org/testing/SHA256SUMS
   format: iso

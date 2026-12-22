@@ -17,7 +17,7 @@ there with bootc, which cannot work for these.
       whether a graphical screen came up.
 
   systems.py links
-      Check that every download page and evidence link still works.
+      Check that every page, evidence link and boot test download still works.
 """
 from __future__ import annotations
 
@@ -125,13 +125,18 @@ def expected_sum(text: str, name: str) -> str | None:
     return rows[0][0].lower() if len(rows) == 1 and not rows[0][1] else None
 
 
-def fetch(system: dict, out: Path) -> tuple[Path, str]:
-    boot = system["boot"]
+def boot_links(boot: dict) -> tuple[list[str], str | None]:
+    """The files to download, and the checksum file, for the newest version."""
     latest = None
     if "latest" in boot:
         with request(boot["latest"]["url"]) as r:
             latest = newest(r.read(4 * CHUNK).decode(errors="replace"), boot["latest"]["pattern"])
-    urls = [fill(u, latest) for u in boot["urls"]]
+    return [fill(u, latest) for u in boot["urls"]], fill(boot["sha256"], latest) if "sha256" in boot else None
+
+
+def fetch(system: dict, out: Path) -> tuple[Path, str]:
+    boot = system["boot"]
+    urls, sums = boot_links(boot)
     name = re.sub(r"\.part\d+$", "", urls[0].rsplit("/", 1)[-1])
     out.mkdir(parents=True, exist_ok=True)
     file, digest = out / "download", hashlib.sha256()
@@ -142,8 +147,8 @@ def fetch(system: dict, out: Path) -> tuple[Path, str]:
                 while block := r.read(CHUNK):
                     f.write(block)
                     digest.update(block)
-    if "sha256" in boot:
-        with request(fill(boot["sha256"], latest)) as r:
+    if sums:
+        with request(sums) as r:
             want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)
         if want is None:
             raise RuntimeError(f"the project's checksum file does not name {name}")
@@ -201,7 +206,15 @@ def cmd_links(args) -> int:
     bad = 0
     for path in paths():
         data = load(path)
-        for url in sorted({data["homepage"], data["download"], data["source"], *(data[r]["evidence"] for r in RULES)}):
+        links = {data["homepage"], data["download"], data["source"], *(data[r]["evidence"] for r in RULES)}
+        if "boot" in data:
+            try:
+                urls, sums = boot_links(data["boot"])
+                links |= {*urls, *([sums] if sums else [])}
+            except Exception as exc:  # noqa: BLE001
+                bad += 1
+                print(f"::error::systems/{path.name}: newest version: {exc}")
+        for url in sorted(links):
             try:
                 with request(url):
                     pass

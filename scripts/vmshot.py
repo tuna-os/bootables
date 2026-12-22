@@ -386,6 +386,16 @@ def key_steps(qmp: "QMP", steps) -> None:
 # keyboard with Alt+F7 and resize it with Alt+F8. Plasma is laid out by a
 # KWin script and COSMIC by its own tiling, once all are open. Other
 # desktops keep their own placement (niri and sway tile).
+def kbd_resize(wider: int, taller: int) -> list:
+    """Grow the focused window from the keyboard (Alt+F8, then arrows)."""
+    return [("alt", "f8"), ("right", max(0, wider)), ("down", max(0, taller)), "ret"]
+
+
+# The medley terminal grows to at least this size, so a system's own
+# fastfetch logo and its longer lines fit without wrapping or scrolling.
+TERMINAL_SIZE = (1000, 700)
+
+
 def kbd_move(right: int, down: int) -> list:
     """Move the focused window by keyboard (Alt+F7, then arrows of 10 pixels)."""
     return [("alt", "f7"), ("right" if right >= 0 else "left", abs(right)),
@@ -579,6 +589,14 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             now = cam.frame()
             box = window_box(before, now)
             print(f"medley {role}: window at {box}")
+            if box and role == "terminal":
+                w, h = box[2] - box[0], box[3] - box[1]
+                grow = (round((TERMINAL_SIZE[0] - w) / step), round((TERMINAL_SIZE[1] - h) / step))
+                if grow[0] > 0 or grow[1] > 0:
+                    key_steps(qmp, kbd_resize(*grow))
+                    now = cam.settle(2, 2, 3, 15, "medley terminal")
+                    box = (window_box(before, now) if now else None) or box
+                    print(f"medley terminal: grown to {box}")
             if box:
                 move_window(qmp, cam, step, before, box, medley_spot(role, box, screen), f"medley {role}")
             placed.append(role)

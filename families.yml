@@ -62,3 +62,8 @@
   summary: Bazzite with the COSMIC desktop, plus an ARM port.
   homepage: https://razorfin.org
   owners: [razorfinos-org]
+- id: stillos
+  name: stillOS
+  summary: A calm GNOME desktop on AlmaLinux.
+  homepage: https://stillhq.io/
+  owners: [stillhq]

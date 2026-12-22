@@ -1,0 +1,22 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: stillos-workstation-nvidia
+name: stillOS
+variant: NVIDIA
+summary: stillOS with the NVIDIA driver built in, for PCs with an NVIDIA graphics card.
+variantNote: Pick this only if your PC has an NVIDIA graphics card. If you are not sure, choose plain stillOS.
+image: quay.io/stillhq/stillos-workstation-nvidia
+tag: latest
+source: stillhq/stillos-workstation
+signature:
+  key: https://raw.githubusercontent.com/stillhq/stillos-workstation/HEAD/cosign.pub
+desktop: gnome
+base: AlmaLinux 10
+backend: ostree
+architectures:
+- amd64
+homepage: https://stillhq.io/
+keywords:
+- nvidia
+maintainers: []
+logo: https://raw.githubusercontent.com/stillhq/logos/bed2b746d1b4364f31ee53efb5e8948d138d237b/stillOS%20Color%20Icon.svg
+logoDark: https://raw.githubusercontent.com/stillhq/logos/bed2b746d1b4364f31ee53efb5e8948d138d237b/stillOS%20Color%20Icon%20Dark.svg

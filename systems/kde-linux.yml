@@ -1,0 +1,28 @@
+id: kde-linux
+name: KDE Linux
+summary: KDE's own system, made to show the Plasma desktop the way the people who build it intend.
+desktop: kde
+base: Arch Linux packages
+homepage: https://linux.kde.org/
+download: https://linux.kde.org/docs/install/
+source: https://github.com/KDE/kde-linux
+architectures: [amd64]
+readOnlyRoot:
+  how: All system files (/usr) come as one read-only image; settings and your files stay writable.
+  evidence: https://linux.kde.org/docs/background/
+imageBased:
+  how: An update downloads a complete new system image and keeps the old one to go back to.
+  evidence: https://linux.kde.org/docs/background/
+sandboxedApps:
+  how: There is no package manager; apps come mainly as Flatpaks.
+  evidence: https://linux.kde.org/docs/background/
+experimental: true
+installer:
+  latest:
+    url: https://kde-linux-images.s3.kde.org/?list-type=2&prefix=testing/kde-linux_
+    pattern: kde-linux_([0-9]{12})\.iso<
+  urls:
+  - https://kde-linux-images.s3.kde.org/testing/kde-linux_{latest}.iso
+  sha256: https://kde-linux-images.s3.kde.org/testing/SHA256SUMS
+  note: Turn off Secure Boot in the computer's firmware settings before you start from the stick.
+boot: installer

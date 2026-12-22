@@ -1,0 +1,18 @@
+id: endless-os
+name: Endless OS
+summary: A simple desktop for families and schools, made by a nonprofit to be easy to use and hard to break.
+desktop: gnome
+base: Debian
+homepage: https://www.endlessos.org/
+download: https://support.endlessos.org/en/installation/direct-download
+source: https://github.com/endlessm
+architectures: [amd64]
+readOnlyRoot:
+  how: The root filesystem is read-only.
+  evidence: https://support.endlessos.org/en/endless-os/tech-intro
+imageBased:
+  how: Each release is one read-only snapshot of the whole system, delivered with OSTree.
+  evidence: https://support.endlessos.org/en/endless-os/tech-intro
+sandboxedApps:
+  how: Apps are Flatpaks; installing packages with apt does not work.
+  evidence: https://support.endlessos.org/en/endless-os/tech-intro

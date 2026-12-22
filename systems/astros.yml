@@ -1,0 +1,19 @@
+id: astros
+name: AstrOS
+summary: A locked-down desktop with the COSMIC look, encryption switched on, and an optional gaming mode.
+desktop: cosmic
+base: Arch Linux
+homepage: https://astros-linux.org/
+download: https://astros-linux.org/
+source: https://code.astros-linux.org/AstrOS/AstrOS
+architectures: [amd64]
+readOnlyRoot:
+  how: The system files (/usr) are a signed, read-only image that nothing can alter.
+  evidence: https://astros-linux.org/
+imageBased:
+  how: Updates are signed system images; the previous one stays for going back.
+  evidence: https://astros-linux.org/
+sandboxedApps:
+  how: Apps come as Flatpaks first; Distrobox covers the rest.
+  evidence: https://astros-linux.org/astros/installing-software/
+experimental: true

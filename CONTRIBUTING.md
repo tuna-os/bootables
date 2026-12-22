@@ -26,9 +26,9 @@ The catalog also lists desktops that are built some other way, such as Vanilla O
 or Ubuntu Core Desktop, on the [More image-based desktops](https://bootables.org/systems.html)
 page. They need no signature or bootc label, but they must follow three rules:
 
-1. **Read-only system.** The root filesystem, with all of the operating system's
-   files, is read-only while it runs. Settings in `/etc` and people's own files
-   may be writable.
+1. **Read-only system.** All of the operating system's own files are read-only
+   while it runs: the whole root filesystem, or at least `/usr`. Settings in
+   `/etc`, `/var` and people's own files may be writable.
 2. **Image-based.** The system is delivered and updated as whole images, not
    one package at a time on the computer itself.
 3. **Sandboxed apps.** Flatpaks, confined snaps, containers or similar are the

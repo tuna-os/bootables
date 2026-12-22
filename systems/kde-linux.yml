@@ -5,7 +5,7 @@ desktop: kde
 base: Arch Linux packages
 homepage: https://linux.kde.org/
 download: https://linux.kde.org/docs/install/
-source: https://invent.kde.org/kde-linux/kde-linux
+source: https://github.com/KDE/kde-linux
 architectures: [amd64]
 readOnlyRoot:
   how: All system files (/usr) come as one read-only image; settings and your files stay writable.

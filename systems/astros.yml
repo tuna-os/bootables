@@ -17,9 +17,3 @@ sandboxedApps:
   how: Apps come as Flatpaks first; Distrobox covers the rest.
   evidence: https://astros-linux.org/astros/installing-software/
 experimental: true
-boot:
-  urls:
-  - https://dl.astros-linux.org/AstrOS-installer_latest_x86-64.raw.zst
-  sha256: https://dl.astros-linux.org/SHA256SUMS
-  unpack: zst
-  format: usb

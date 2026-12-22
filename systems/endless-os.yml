@@ -16,12 +16,3 @@ imageBased:
 sandboxedApps:
   how: Apps are Flatpaks; installing packages with apt does not work.
   evidence: https://support.endlessos.org/en/endless-os/tech-intro
-installer:
-  latest:
-    url: https://images-dl.endlessm.com/releases-eos-3.json
-    pattern: '"(release/[0-9.]+/eos-amd64-amd64/base/eos-eos[0-9.]+-amd64-amd64\.[0-9]+-[0-9]+\.base\.iso)"'
-  urls:
-  - https://images-dl.endlessm.com/{latest}
-  sha256: https://images-dl.endlessm.com/{latest}.sha256
-  note: You can try the desktop from the USB stick before you install it.
-boot: installer

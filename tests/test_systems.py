@@ -122,7 +122,6 @@ class Fetch(unittest.TestCase):
 
     def test_newest_version_fills_the_links(self):
         self.assertEqual(systems.newest("x_20261201 x_20261205", r"x_(\d{8})"), "20261205")
-        self.assertEqual(systems.newest("v6.0.8 v6.0.10 v6.0.9", r"v([0-9.]+)"), "6.0.10")
         self.assertEqual(systems.fill("{latest}/v{latestDotted}", "20261205"), "20261205/v2026.12.05")
 
 

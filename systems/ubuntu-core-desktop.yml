@@ -22,7 +22,7 @@ installer:
   - https://github.com/canonical/ubuntu-core-desktop/releases/download/gnome-latest/ubuntu-core-desktop-installer-amd64.iso.part01
   - https://github.com/canonical/ubuntu-core-desktop/releases/download/gnome-latest/ubuntu-core-desktop-installer-amd64.iso.part02
   sha256: https://github.com/canonical/ubuntu-core-desktop/releases/download/gnome-latest/installer-SHA256SUMS
-  note: Its installer is plain text. It lists the disks, and you type the name of the one to erase.
+  note: Its installer is plain text. It lists the disks, and you pick the one to erase.
 boot:
   urls:
   - https://github.com/canonical/ubuntu-core-desktop/releases/download/gnome-latest/ubuntu-core-desktop-gnome.qcow2.part01

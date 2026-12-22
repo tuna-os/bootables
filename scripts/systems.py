@@ -28,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -136,8 +137,10 @@ def resolve_installer(installer: dict) -> dict:
 
 # ---------------------------------------------------------------- boot test
 
-def request(url: str, method: str = "GET"):
+def request(url: str, method: str = "GET", start: int = 0):
     headers = {"User-Agent": USER_AGENT}
+    if start:
+        headers["Range"] = f"bytes={start}-"
     # GitHub's API turns away anonymous callers after 60 requests an hour, and
     # hosted runners share addresses. No other site ever gets the token.
     if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
@@ -183,6 +186,29 @@ def links_of(boot: dict) -> tuple[list[str], str | None]:
     return [fill(u, latest) for u in boot["urls"]], fill(boot["sha256"], latest) if "sha256" in boot else None
 
 
+def blocks(url: str, tries: int = 5):
+    """The bytes at url. These files are gigabytes, and a connection that
+    breaks off looks like the end of the file: go on from there."""
+    done, total = 0, None
+    for left in reversed(range(tries)):
+        try:
+            with request(url, start=done) as r:
+                if done and r.status != 206:
+                    raise RuntimeError(f"{url} broke off, and its server cannot resume a download")
+                if total is None and (length := r.headers.get("Content-Length")):
+                    total = int(length)
+                while block := r.read(CHUNK):
+                    done += len(block)
+                    yield block
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError) or not left:
+                raise
+        if total is None or done >= total:
+            return
+        print(f"broke off after {done} of {total} bytes", file=sys.stderr)
+    raise RuntimeError(f"{url} kept breaking off")
+
+
 def fetch(system: dict, out: Path) -> tuple[Path, str]:
     boot = boot_of(system)
     urls, sums = links_of(boot)
@@ -192,10 +218,9 @@ def fetch(system: dict, out: Path) -> tuple[Path, str]:
     with file.open("wb") as f:
         for url in urls:
             print(f"downloading {url}", file=sys.stderr)
-            with request(url) as r:
-                while block := r.read(CHUNK):
-                    f.write(block)
-                    digest.update(block)
+            for block in blocks(url):
+                f.write(block)
+                digest.update(block)
     if sums:
         with request(sums) as r:
             want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)

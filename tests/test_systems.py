@@ -71,10 +71,16 @@ class Rules(unittest.TestCase):
             self.assertEqual(systems.problems(path, {}), [])
 
 
+def answer(body, length, status=200):
+    r = io.BytesIO(body)
+    r.status, r.headers = status, {"Content-Length": str(length)}
+    return r
+
+
 class Fetch(unittest.TestCase):
     def fetch(self, boot, files):
-        def request(url):
-            return io.BytesIO(files[url])
+        def request(url, start=0):
+            return answer(files[url][start:], len(files[url]) - start, 206 if start else 200)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(systems, "request", request):
             file, kind = systems.fetch({"boot": boot}, Path(tmp))
             return file.read_bytes(), kind
@@ -94,6 +100,21 @@ class Fetch(unittest.TestCase):
         boot = {"urls": ["https://acme.example/a.iso"], "sha256": "https://acme.example/sums", "format": "iso"}
         with self.assertRaises(RuntimeError):
             self.fetch(boot, {"https://acme.example/a.iso": b"x", "https://acme.example/sums": b"0" * 64 + b"  b.iso\n"})
+
+    def test_a_broken_off_download_goes_on_from_there(self):
+        whole = b"0123456789"
+
+        def server(resumes, each):
+            def request(url, start=0):
+                if not resumes:
+                    start = 0
+                return answer(whole[start:start + each], len(whole) - start, 206 if start else 200)
+            return mock.patch.object(systems, "request", request)
+        with server(True, 4):
+            self.assertEqual(b"".join(systems.blocks("https://acme.example/a")), whole)
+        for resumes, each in ((False, 4), (True, 1)):  # starts again; never gets there
+            with server(resumes, each), self.assertRaises(RuntimeError):
+                b"".join(systems.blocks("https://acme.example/a"))
 
     def test_newest_version_fills_the_links(self):
         self.assertEqual(systems.newest("x_20261201 x_20261205", r"x_(\d{8})"), "20261205")

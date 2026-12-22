@@ -579,8 +579,14 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                 move_window(qmp, cam, step, before, box, medley_spot(role, box, screen), f"medley {role}")
             placed.append(role)
         if role == "terminal":
-            # The small logo keeps fastfetch readable in a window of normal size.
-            type_text(qmp, {"fastfetch": "fastfetch --logo-type small -s os:kernel:uptime:packages:shell:de:wm:terminal:cpu:memory\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+            # Plain fastfetch, so the system's own logo and settings show (an
+            # image's shell can point it at its own branded config). Smaller
+            # text lets all of it, logo included, fit a window of normal size.
+            for _ in range(2):
+                chord(qmp, "ctrl", "minus")
+                time.sleep(0.3)
+            type_text(qmp, "clear\n")
+            type_text(qmp, {"fastfetch": "fastfetch\n", "hello": "sh /tmp/bootables-hello.sh\n"}
                       .get(extra, "cat /etc/os-release\n"))
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:

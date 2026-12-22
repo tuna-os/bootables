@@ -120,7 +120,7 @@ class Catalog(unittest.TestCase):
         return [x["id"] for x in json.loads(out.call_args_list[0].args[0].split("=", 1)[1])]
 
     def test_pull_request_boots_what_it_changes(self):
-        self.assertEqual(self.matrix(["systems/gnome-os.yml"]), ["gnome-os"])
+        self.assertEqual(self.matrix(["systems/vanilla-os.yml"]), ["vanilla-os"])
         self.assertGreater(len(self.matrix(["scripts/systems.py"])), 1)
 
 

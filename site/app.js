@@ -1092,8 +1092,8 @@
         el("p", { class: "about", text: s.summary }),
         el("p", { class: "meta", text: name + " \u00b7 " + s.base }),
         s.experimental ? el("div", { class: "flags" }, [el("span", { class: "flag warn", text: "Preview or testing version" })]) : null,
-        el("p", { class: "meta", text: shot ? "It started in our virtual machine. " + shot.credit + "."
-          : s.bootTested ? "We have no picture of it starting in our virtual machine yet." : "We have not tried to start it ourselves." }),
+        el("p", { class: "meta", text: shot ? "Its download started in our virtual machine; we did not install it. " + shot.credit + "."
+          : "We have not seen its desktop running ourselves." }),
         el("ul", { class: "rules" }, rules.map(function (r) {
           return el("li", {}, [el("strong", { text: r[0] + ". " }), r[1].how + " ",
             el("a", { href: r[1].evidence, text: "Source", "aria-label": "Source for " + s.name + ": " + r[0] })]);

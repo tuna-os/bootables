@@ -92,7 +92,6 @@ def catalog(shots_folder: str | None, out: Path, screenshots) -> list[dict]:
     for path in paths():
         entry = {k: v for k, v in load(path).items() if k != "boot"}
         entry["screenshots"] = screenshots(shots_folder, SHOTS_OWNER, entry["id"], out)
-        entry["bootTested"] = "boot" in load(path)
         listed.append(entry)
     return listed
 

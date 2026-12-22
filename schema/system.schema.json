@@ -32,7 +32,7 @@
     "sandboxedApps": {"$ref": "#/$defs/rule"},
     "experimental": {"description": "True when the project itself calls it a preview, testing or beta.", "type": "boolean"},
     "boot": {
-      "description": "How the boot test gets the system. Leave it out when nothing can be booted in a plain virtual machine; the site then says it was not seen running.",
+      "description": "How the boot test gets the system. Leave it out when the download shows no graphical screen in a plain virtual machine, such as a text installer; the site then says its desktop was not seen running.",
       "type": "object", "additionalProperties": false, "required": ["urls", "format"],
       "properties": {
         "urls": {"description": "The file, or its parts in order. {latest} and {latestDotted} stand for what `latest` found.", "type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/https"}},

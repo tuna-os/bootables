@@ -1,9 +1,9 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: dakota-nvidia
-name: Dakota
+name: Bluefin
 variant: NVIDIA
-summary: Dakota with the NVIDIA driver, for NVIDIA graphics cards. Experimental.
-variantNote: Pick this only if your PC has an NVIDIA graphics card. If you are not sure, choose plain Dakota.
+summary: Bluefin with the NVIDIA driver, for NVIDIA graphics cards. Experimental.
+variantNote: Pick this only if your PC has an NVIDIA graphics card. If you are not sure, choose plain Bluefin.
 image: ghcr.io/projectbluefin/dakota-nvidia
 tag: stable
 source: projectbluefin/dakota
@@ -19,6 +19,7 @@ architectures:
 homepage: https://projectbluefin.io
 keywords:
 - bluefin
+- dakota
 - nvidia
 maintainers: []
 experimental: true

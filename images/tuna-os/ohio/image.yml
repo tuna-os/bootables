@@ -1,7 +1,7 @@
 # Listed by the Bootables team.
 id: ohio
 name: Ohio
-summary: Dakota with Tuna Desktop instead of GNOME Shell.
+summary: Bluefin with Tuna Desktop instead of GNOME Shell.
 image: ghcr.io/tuna-os/ohio
 tag: stable
 otherTags:

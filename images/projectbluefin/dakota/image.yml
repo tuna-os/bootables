@@ -1,7 +1,7 @@
 # Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
 id: dakota
-name: Dakota
-summary: 'The next version of Bluefin, built on GNOME OS. Experimental: not fully tested yet.'
+name: Bluefin
+summary: 'A GNOME desktop built on GNOME OS, from Project Bluefin. Experimental: not fully tested yet.'
 image: ghcr.io/projectbluefin/dakota
 tag: stable
 source: projectbluefin/dakota
@@ -17,6 +17,7 @@ architectures:
 homepage: https://projectbluefin.io
 keywords:
 - bluefin
+- dakota
 maintainers: []
 experimental: true
 logo: https://raw.githubusercontent.com/projectbluefin/common/cc74c4edd754ab269c6be49e6265a42f690e30e7/system_files/bluefin/usr/share/pixmaps/fedora-logo-icon.png

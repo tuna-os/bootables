@@ -258,7 +258,7 @@ actively maintained, passes its nightly checks, has screenshots, and
 installs with Escape Hatch from a button on its page. Among eligible
 desktops the site prefers the no-USB install. It also ranks a short,
 hand-picked list of broadly compatible, well-known projects higher
-(`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin and Aurora).
+(`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin Classic and Aurora).
 That list only changes the order among eligible desktops: it never makes a
 desktop eligible, and a desktop on it stops being featured the night it
 stops meeting the bar.

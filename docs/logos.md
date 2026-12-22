@@ -25,6 +25,11 @@ the project, unchanged.
 | zena-linux (all) | `zena-logo.png` shipped in the image | Apache-2.0 | `#38b8f8`, from the logo |
 | astrovm `amyos` | `amy-logo-black.png`, with `amy-logo-white.png` for dark backgrounds | Apache-2.0 | none (the logo is black and white) |
 | razorfinos-org (all) | `assets/logo.png` | Apache-2.0 | `#4a89a8`, from the logo |
+| winblues `vauxite` | `logo.svg` | Apache-2.0 | none (the logo is grey) |
+| tedohayer `aerinite` | `assets/aerinite-icon.svg` | Apache-2.0 | `#007bd8`, from the logo |
+| alyraffauf `kyanite` | `_img/kyanite-logo.png` | Apache-2.0 | none |
+| datalabtechtv `dltos` | `repo_files/dltos-logo.png` | Apache-2.0 | none |
+| l0g0ff `kompassos-dx-hwe` | `distributor-logo.svg` shipped in the image | Apache-2.0 | none |
 
 ## Left out
 

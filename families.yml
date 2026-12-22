@@ -43,9 +43,9 @@
   homepage: https://zena-linux.github.io/
   owners: [zena-linux]
 - id: blue95
-  name: Blue95
-  summary: A desktop that looks like the 1990s, on Fedora Atomic XFCE.
-  homepage: https://blues.win/95/docs
+  name: winblues
+  summary: XFCE desktops on Fedora Atomic, from the lightweight Vauxite to Blue95, which looks like the 1990s.
+  homepage: https://github.com/winblues
   owners: [winblues]
 - id: amyos
   name: Amy OS

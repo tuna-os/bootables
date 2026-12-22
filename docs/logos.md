@@ -29,7 +29,6 @@ the project, unchanged.
 | tedohayer `aerinite` | `assets/aerinite-icon.svg` | Apache-2.0 | `#007bd8`, from the logo |
 | alyraffauf `kyanite` | `_img/kyanite-logo.png` | Apache-2.0 | none |
 | datalabtechtv `dltos` | `repo_files/dltos-logo.png` | Apache-2.0 | none |
-| letdown2491 `kumaos` | `assets/kuma-logo.svg` | MIT | `#14543e`, from the logo |
 | l0g0ff `kompassos-dx-hwe` | `distributor-logo.svg` shipped in the image | Apache-2.0 | none |
 | kyth-os `kyth` | `build_base/plymouth/kyth-logo.svg` | Apache-2.0 | none |
 

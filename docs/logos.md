@@ -30,7 +30,6 @@ the project, unchanged.
 | alyraffauf `kyanite` | `_img/kyanite-logo.png` | Apache-2.0 | none |
 | datalabtechtv `dltos` | `repo_files/dltos-logo.png` | Apache-2.0 | none |
 | l0g0ff `kompassos-dx-hwe` | `distributor-logo.svg` shipped in the image | Apache-2.0 | none |
-| kyth-os `kyth` | `build_base/plymouth/kyth-logo.svg` | Apache-2.0 | none |
 
 ## Left out
 

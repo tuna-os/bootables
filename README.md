@@ -49,7 +49,7 @@ cosign verify-blob \
 ## Using the catalog in a tool
 
 `catalog.json` lists every entry with its image reference, how it is signed, and
-the result of the latest check (digest, signer, architectures, build date). Desktops that are not bootc images are in a separate `systems` list, which has no image, signature or check, so bootc cannot install them. Their `installer` block, when there is one, holds the project's own USB installer: its name, its `urls` (join the parts in order), about how many `bytes` it has, the project's checksum file as `sha256Url`, and the checksum itself as `sha256` when the links name one version. The catalog's signature covers that block, not the project's file. Each entry names its family, and a top-level `families` list gives them in display order. Read
+the result of the latest check (digest, signer, architectures, build date). Desktops that are not bootc images are in a separate `systems` list, which has no image, signature or check, so bootc cannot install them. Their `installer` block, when there is one, holds the project's own USB installer: its name, its `urls` (join the parts in order), about how many `bytes` it has, the project's checksum file as `sha256Url`, and the checksum itself as `sha256` when the links name one version. The catalog's signature covers that block, not the project's file. `tunaos-media-writer://build?system=ID` opens Escape Hatch ready to write it. Each entry names its family, and a top-level `families` list gives them in display order. Read
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 

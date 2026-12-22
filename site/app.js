@@ -1068,7 +1068,19 @@
 
   // Systems that are not bootc images (catalog.json's `systems`): each links to
   // its project's own download, with the project's own words for the three
-  // rules it had to meet to be here.
+  // rules it had to meet to be here. One with an `installer` also opens Escape
+  // Hatch, which writes that file to a USB stick.
+  function systemLink(s) { return "tunaos-media-writer://build?system=" + encodeURIComponent(s.id); }
+  function usbNote(i) {
+    return "The USB installer is a " + (i.bytes / 1e9).toFixed(1) + " GB download for Intel and AMD computers." + (i.note ? " " + i.note : "");
+  }
+  // Said once above the cards: the buttons do nothing without the app.
+  function systemsHint() {
+    var x = { os: visitorOS(), download: EH_DOWNLOAD };
+    return el("p", { class: "ehhint" }, ["Write a USB installer opens Escape Hatch, which downloads the project's own installer and checks that it arrived intact. "]
+      .concat(EH_ASSETS[x.os] ? downloadHint(x) : ["Don't have Escape Hatch? ",
+        el("a", { href: x.download, text: "Download it" }), " for your computer, open it once, then press the button again."]));
+  }
   function systems() {
     chrome();
     var grid = document.getElementById("grid"), count = document.getElementById("count");
@@ -1076,6 +1088,7 @@
       var list = (cat.systems || []).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
       count.textContent = list.length + (list.length === 1 ? " desktop" : " desktops");
       grid.textContent = "";
+      if (list.some(function (s) { return s.installer; })) grid.appendChild(systemsHint());
       grid.appendChild(el("div", { class: "cards systems" }, list.map(systemCard)));
     }).catch(function () {
       grid.textContent = "The catalog could not be loaded. Reload the page to try again.";
@@ -1098,9 +1111,11 @@
           return el("li", {}, [el("strong", { text: r[0] + ". " }), r[1].how + " ",
             el("a", { href: r[1].evidence, text: "Source", "aria-label": "Source for " + s.name + ": " + r[0] })]);
         })),
+        s.installer ? el("p", { class: "meta", text: usbNote(s.installer) }) : null,
         el("div", { class: "actions" }, [
-          el("a", { class: "btn", href: s.download, "aria-label": "Download " + s.name + " from its project" }, [icon("download"), "Go to download"]),
-          el("a", { class: "btn soft", href: s.homepage, text: "Project site", "aria-label": s.name + " project site" })])
+          s.installer ? el("a", { class: "btn", href: systemLink(s), "aria-label": "Write a USB installer for " + s.name + " with Escape Hatch" }, [icon("usb"), "Write a USB installer"]) : null,
+          el("a", { class: s.installer ? "btn soft" : "btn", href: s.download, "aria-label": "Download " + s.name + " from its project" }, [icon("download"), "Go to download"]),
+          el("a", { class: "btn soft", href: s.homepage, text: "Project site", "aria-label": s.name + " project site" })].filter(Boolean))
       ].filter(Boolean))
     ].filter(Boolean));
   }

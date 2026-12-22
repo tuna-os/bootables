@@ -153,9 +153,11 @@ HELLO
 
 # Close first-run windows that would sit behind the showcase apps.
 tidy() {
-  for prog in plasma-welcome gnome-tour io.elementary.o yafti cosmic-initial-s; do
+  for prog in plasma-welcome gnome-tour io.elementary.o yafti; do
     pkill -u "$U" -x "$prog" >/dev/null 2>&1
   done
+  # A process name stops at 15 characters, so match COSMIC's by command line.
+  pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
   echo "tidied"
 }
 
@@ -265,6 +267,12 @@ close_app() {
   BEFORE=""
   echo "closed"
 }
+
+# COSMIC reads its tiling gap from the theme when the session starts, so set
+# the wide gap now, before anyone signs in.
+if command -v cosmic-comp >/dev/null 2>&1 && UID_DEMO=$(id -u "$U" 2>/dev/null) && [ -d "$H" ]; then
+  gaps on >/dev/null 2>&1
+fi
 
 # A read on the port ends at once while the host has nothing connected to
 # it, so keep opening it again until the screenshot script connects.

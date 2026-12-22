@@ -222,9 +222,17 @@ KEYS = {c: c for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
 KEYS.update({"\n": "ret", " ": "spc", "/": "slash", ".": "dot", "-": "minus"})
 
 
+# Characters typed with Shift held.
+SHIFTED = {":": "semicolon"}
+
+
 def type_text(qmp: QMP, text: str) -> None:
     for c in text:
-        qmp.call("send-key", keys=[{"type": "qcode", "data": KEYS[c]}])
+        if c in SHIFTED:
+            keys = [{"type": "qcode", "data": "shift"}, {"type": "qcode", "data": SHIFTED[c]}]
+        else:
+            keys = [{"type": "qcode", "data": KEYS[c]}]
+        qmp.call("send-key", keys=keys)
         time.sleep(0.15)
 
 
@@ -466,9 +474,11 @@ def move_window(qmp: "QMP", cam: "Camera", step: int, before: Path, box, spot, l
     """Move the focused window until its measured place is the spot."""
     sx = sy = float(step)
     for _ in range(3):
-        nx, ny = round((spot[0] - box[0]) / sx), round((spot[1] - box[1]) / sy)
-        if nx == 0 and ny == 0:
+        dx, dy = spot[0] - box[0], spot[1] - box[1]
+        # Measuring is only good to a cell of 16 pixels, so close is enough.
+        if abs(dx) <= max(16, sx) and abs(dy) <= max(16, sy):
             break
+        nx, ny = round(dx / sx), round(dy / sy)
         key_steps(qmp, kbd_move(nx, ny))
         now = cam.settle(2, 2, 3, 15, label)
         moved = window_box(before, now) if now else None
@@ -537,7 +547,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             placed.append(role)
         if role == "terminal":
             # The small logo keeps fastfetch readable in a window of normal size.
-            type_text(qmp, {"fastfetch": "fastfetch --logo-type small\n", "hello": "sh /tmp/bootables-hello.sh\n"}
+            type_text(qmp, {"fastfetch": "fastfetch --logo-type small -s os:kernel:uptime:packages:shell:de:wm:terminal:cpu:memory\n", "hello": "sh /tmp/bootables-hello.sh\n"}
                       .get(extra, "cat /etc/os-release\n"))
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:

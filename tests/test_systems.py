@@ -92,6 +92,16 @@ class Fetch(unittest.TestCase):
         self.assertEqual(systems.fill("{latest}/v{latestDotted}", "20261205"), "20261205/v2026.12.05")
 
 
+class Token(unittest.TestCase):
+    def test_only_the_github_api_gets_it(self):
+        with mock.patch.dict("os.environ", {"GITHUB_TOKEN": "secret"}), \
+                mock.patch.object(systems.urllib.request, "urlopen") as opened:
+            for url, given in (("https://api.github.com/repos/a/b", True), ("https://acme.example/api.github.com/", False),
+                               ("https://github.com/a/b", False), ("https://api.github.com.acme.example/", False)):
+                systems.request(url)
+                self.assertEqual(opened.call_args.args[0].has_header("Authorization"), given, url)
+
+
 class Catalog(unittest.TestCase):
     def test_kept_apart_from_the_images(self):
         """Installers read `entries` and install them with bootc."""

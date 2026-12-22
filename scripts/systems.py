@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -99,7 +100,12 @@ def catalog(shots_folder: str | None, out: Path, screenshots) -> list[dict]:
 # ---------------------------------------------------------------- boot test
 
 def request(url: str):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60)
+    headers = {"User-Agent": USER_AGENT}
+    # GitHub's API turns away anonymous callers after 60 requests an hour, and
+    # hosted runners share addresses. No other site ever gets the token.
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
 
 
 def fill(url: str, latest: str | None) -> str:

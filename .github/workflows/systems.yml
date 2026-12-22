@@ -56,6 +56,8 @@ jobs:
           fi
           python3 scripts/systems.py matrix --only "$ONLY" "${changed[@]}" | tee -a "$GITHUB_OUTPUT"
       - name: Check the links
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/systems.py links
 
   boot:
@@ -91,6 +93,8 @@ jobs:
 
       - name: Download it and check it against the project's checksum
         id: get
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/systems.py fetch "$ID" --out /mnt/vm/media | tee -a "$GITHUB_OUTPUT"
 
       - name: Boot it and take a screenshot

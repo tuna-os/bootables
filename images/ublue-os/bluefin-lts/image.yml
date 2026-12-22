@@ -26,5 +26,5 @@ screenshots:
   - url: https://github.com/user-attachments/assets/2e160934-44e6-4aee-b2b8-accb3bcf0a41
     caption: "The Bluefin LTS desktop"
     credit: "Screenshot from the Bluefin LTS README"
-logo: https://raw.githubusercontent.com/projectbluefin/documentation/27a15aa6ba2b650f6e620661288ac4a14c9b092b/static/img/logo.svg
+logo: https://raw.githubusercontent.com/projectbluefin/common/cc74c4edd754ab269c6be49e6265a42f690e30e7/system_files/bluefin/usr/share/pixmaps/fedora-logo-icon.png
 color: "#3550ec"

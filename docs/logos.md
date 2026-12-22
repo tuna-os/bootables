@@ -17,7 +17,7 @@ the project, unchanged.
 
 | Listings | Logo | Licence | Colour |
 |---|---|---|---|
-| ublue-os `bluefin*`, projectbluefin `dakota*` | Bluefin emblem from the Bluefin documentation repository, also in its [press kit](https://docs.projectbluefin.io/press-kit) | Apache-2.0 (projectbluefin/documentation); the press kit asks not to distort or change the logos | `#3550ec`, Bluefin's accent in Escape Hatch |
+| ublue-os `bluefin*`, projectbluefin `dakota*` | The full Bluefin dinosaur, the system logo that the image ships (`projectbluefin/common`) | Apache-2.0 (projectbluefin/common); the [press kit](https://docs.projectbluefin.io/press-kit) asks not to distort or change the artwork | `#3550ec`, Bluefin's accent in Escape Hatch |
 | ublue-os `aurora*` | Aurora logo from aurora-docs, also in its [press kit](https://docs.getaurora.dev/project-docs/press-kit) | Apache-2.0 (ublue-os/aurora-docs) | `#2eb9df`, Aurora's accent in Escape Hatch |
 | ublue-os `bazzite*` | `logo.svg` shipped in the Bazzite image | Apache-2.0 (ublue-os/bazzite) | `#8a2be2`, from the logo |
 | tuna-os (all) | TunaOS app icon, the fish from Noto Emoji | Apache-2.0 (Noto Emoji, licence file beside the icon) | `#2f9e8f`, TunaOS's accent in Escape Hatch |

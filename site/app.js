@@ -1066,5 +1066,45 @@
     });
   }
 
-  window.Bootables = { browse: browse, detail: detail, chrome: chrome };
+  // Systems that are not bootc images (catalog.json's `systems`): each links to
+  // its project's own download, with the project's own words for the three
+  // rules it had to meet to be here.
+  function systems() {
+    chrome();
+    var grid = document.getElementById("grid"), count = document.getElementById("count");
+    load().then(function (cat) {
+      var list = (cat.systems || []).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+      count.textContent = list.length + (list.length === 1 ? " desktop" : " desktops");
+      grid.textContent = "";
+      grid.appendChild(el("div", { class: "cards systems" }, list.map(systemCard)));
+    }).catch(function () {
+      grid.textContent = "The catalog could not be loaded. Reload the page to try again.";
+    });
+  }
+  function systemCard(s) {
+    var shot = firstShot([s]);
+    var name = s.desktopName || SYSTEM_DESKTOPS[s.desktop] || cap(s.desktop);
+    var rules = [["Read-only system", s.readOnlyRoot], ["Updates in one piece", s.imageBased], ["Sandboxed apps", s.sandboxedApps]];
+    return el("article", { class: "card system" }, [
+      shot ? el("img", { class: "systemshot", src: shot.url, alt: s.name + " in a virtual machine", loading: "lazy", decoding: "async" }) : null,
+      el("div", { class: "body" }, [
+        el("h3", { text: s.name }),
+        el("p", { class: "about", text: s.summary }),
+        el("p", { class: "meta", text: name + " \u00b7 " + s.base }),
+        s.experimental ? el("div", { class: "flags" }, [el("span", { class: "flag warn", text: "Preview or testing version" })]) : null,
+        el("p", { class: "meta", text: shot ? "Its download started in our virtual machine; we did not install it. " + shot.credit + "."
+          : "We have not seen its desktop running ourselves." }),
+        el("ul", { class: "rules" }, rules.map(function (r) {
+          return el("li", {}, [el("strong", { text: r[0] + ". " }), r[1].how + " ",
+            el("a", { href: r[1].evidence, text: "Source", "aria-label": "Source for " + s.name + ": " + r[0] })]);
+        })),
+        el("div", { class: "actions" }, [
+          el("a", { class: "btn", href: s.download, "aria-label": "Download " + s.name + " from its project" }, [icon("download"), "Go to download"]),
+          el("a", { class: "btn soft", href: s.homepage, text: "Project site", "aria-label": s.name + " project site" })])
+      ].filter(Boolean))
+    ].filter(Boolean));
+  }
+  var SYSTEM_DESKTOPS = { gnome: "GNOME", kde: "KDE Plasma", xfce: "XFCE", cosmic: "COSMIC", lxqt: "LXQt", mate: "MATE" };
+
+  window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome };
 })();

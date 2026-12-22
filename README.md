@@ -21,6 +21,8 @@ catalog only stores listings, so it costs nothing to run.
 | `images/<owner>/<id>/image.yml` | One listing. `<owner>` is the GitHub owner of the source repository. |
 | `images/<owner>/<id>/screenshots/` | Up to 5 screenshots, 500 KB each, or links to the project's own screenshots. |
 | `images/<owner>/<id>/README.md` | Optional longer description. |
+| `systems/<id>.yml` | A desktop that is not a bootc image. Kept apart from the images. |
+| `scripts/systems.py` | Validates those, downloads them for the boot test and adds them to the catalog. |
 | `families.yml` | Groups owners into families for the home page, such as Universal Blue or TunaOS. |
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
@@ -47,7 +49,7 @@ cosign verify-blob \
 ## Using the catalog in a tool
 
 `catalog.json` lists every entry with its image reference, how it is signed, and
-the result of the latest check (digest, signer, architectures, build date). Each entry names its family, and a top-level `families` list gives them in display order. Read
+the result of the latest check (digest, signer, architectures, build date). Desktops that are not bootc images are in a separate `systems` list, which has no image, signature or check: link to their `download` page, don't install them. Each entry names its family, and a top-level `families` list gives them in display order. Read
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 

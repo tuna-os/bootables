@@ -1,0 +1,26 @@
+id: vanilla-os
+name: Vanilla OS
+summary: A simple GNOME desktop that keeps two copies of the system, so an update can always be undone.
+desktop: gnome
+base: Debian
+homepage: https://vanillaos.org/
+download: https://github.com/Vanilla-OS/live-iso/releases/latest
+source: https://github.com/Vanilla-OS/desktop-image
+architectures: [amd64, arm64]
+readOnlyRoot:
+  how: Its updater, ABRoot, gives the system full immutability with two root filesystems.
+  evidence: https://github.com/Vanilla-OS/ABRoot#readme
+imageBased:
+  how: Updates are complete container images, put in place beside the running system.
+  evidence: https://github.com/Vanilla-OS/documentation/blob/main/articles/en/abroot.md
+sandboxedApps:
+  how: The project puts Flatpak first for desktop apps, and other packages run in containers.
+  evidence: https://github.com/Vanilla-OS/documentation/blob/main/articles/en/packaging.md
+boot:
+  latest:
+    url: https://api.github.com/repos/Vanilla-OS/live-iso/releases/latest
+    pattern: releases/download/([^"]*amd64[^"]*)\.iso"
+  urls:
+  - https://github.com/Vanilla-OS/live-iso/releases/download/{latest}.iso
+  sha256: https://github.com/Vanilla-OS/live-iso/releases/download/{latest}.sha256.txt
+  format: iso

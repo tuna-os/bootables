@@ -33,7 +33,7 @@ class DownloadSection(unittest.TestCase):
 
 class GenericLinks(unittest.TestCase):
     def test_get_escape_hatch_links_are_tagged(self):
-        for name in ("index.html", "start.html", "image.html", "servers.html"):
+        for name in ("index.html", "start.html", "image.html", "servers.html", "systems.html"):
             html = (SITE / name).read_text()
             tagged = re.findall(r'href="' + re.escape(LATEST) + r'" data-eh-download', html)
             self.assertGreaterEqual(len(tagged), 3, name)

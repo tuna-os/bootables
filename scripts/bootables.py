@@ -35,6 +35,8 @@ from pathlib import Path
 import jsonschema
 import yaml
 
+import systems
+
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "images"
 SCHEMA = json.loads((ROOT / "schema" / "image.schema.json").read_text())
@@ -233,9 +235,12 @@ def cmd_validate(args) -> int:
         errs.append(f"{rel(p)}: files must sit inside images/<owner>/<id>/")
     for p in paths:
         errs.extend(validate_listing(p, seen))
+    other = systems.paths()
+    for p in other:
+        errs.extend(systems.problems(p, seen))
     for e in errs:
         print(f"::error::{e}")
-    print(f"{len(paths)} listings, {len(errs)} problems")
+    print(f"{len(paths)} listings and {len(other)} other systems, {len(errs)} problems")
     return 1 if errs else 0
 
 
@@ -1444,7 +1449,8 @@ def cmd_build(args) -> int:
         shutil.rmtree(out)
     shutil.copytree(ROOT / "site", out)
     (out / "v1").mkdir()
-    shutil.copy(ROOT / "schema" / "image.schema.json", out / "v1" / "image.schema.json")
+    for name in ("image.schema.json", "system.schema.json"):
+        shutil.copy(ROOT / "schema" / name, out / "v1" / name)
     entries = []
     today = now_iso()
     families = load_families()
@@ -1574,7 +1580,9 @@ def cmd_build(args) -> int:
     for e in entries:
         fams.setdefault(e["family"]["id"], e["family"])
     fam_list = sorted(fams.values(), key=lambda f: (order.get(f["id"], len(order)), f["name"].lower()))
-    catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "families": fam_list, "entries": entries}
+    catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "families": fam_list, "entries": entries,
+               # Not bootc images: kept apart, because tools install what is in entries.
+               "systems": systems.catalog(args.vm_shots, out, vm_screenshots)}
     (out / "v1" / "catalog.json").write_text(json.dumps(catalog, indent=1))
     (out / ".nojekyll").write_text("")
     visible = sum(not e["hidden"] for e in entries)

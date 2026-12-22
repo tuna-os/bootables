@@ -408,6 +408,10 @@ MEDLEY = ("software", "files", "terminal")
 # (a store's banner) is on screen while the others are measured; it is sent
 # to the back afterwards.
 MEASURED_ORDER = ("files", "terminal", "software")
+# COSMIC's tiling gives the second window opened half the screen and splits
+# the other half between the first and third, so the terminal goes second:
+# a system's own fastfetch logo needs the width.
+TILED_ORDER = {"cosmic": ("software", "terminal", "files")}
 
 
 def content_box(path: Path) -> tuple[int, int, int, int]:
@@ -530,7 +534,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     opened = 0
     step = MOVE_STEP.get(desktop)
     screen = content_box(base)
-    order = MEASURED_ORDER if step else MEDLEY
+    order = MEASURED_ORDER if step else TILED_ORDER.get(desktop, MEDLEY)
     placed: list[str] = []
     for role in order:
         before = cam.frame()

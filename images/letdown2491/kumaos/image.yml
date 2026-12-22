@@ -1,0 +1,20 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: kumaos
+name: kumaOS
+summary: A Fedora desktop with Niri that keeps your apps and settings in one file you can take to another PC.
+image: ghcr.io/letdown2491/kuma
+tag: niri
+source: Letdown2491/kumaOS
+signature:
+  key: https://raw.githubusercontent.com/Letdown2491/kumaOS/main/cosign.pub
+desktop: niri
+base: Fedora 45
+backend: ostree
+architectures:
+- amd64
+homepage: https://github.com/Letdown2491/kumaOS
+keywords:
+- declarative
+maintainers: []
+logo: https://raw.githubusercontent.com/Letdown2491/kumaOS/65369f119925591ba42fca38ad58413d199514a7/assets/kuma-logo.svg
+color: "#14543e"

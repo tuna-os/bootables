@@ -1,0 +1,22 @@
+# Listed by the Bootables team. The image's own team can claim it: see CONTRIBUTING.md.
+id: dltos
+name: DLT OS
+summary: Bazzite with Niri, Noctalia and data development tools, for PCs with an NVIDIA graphics card.
+image: ghcr.io/datalabtechtv/dltos
+tag: latest
+source: DataLabTechTV/dltos
+signature:
+  key: https://raw.githubusercontent.com/DataLabTechTV/dltos/main/cosign.pub
+desktop: niri
+base: Bazzite
+backend: ostree
+architectures:
+- amd64
+hardware:
+- nvidia
+homepage: https://datalabtechtv.com
+keywords:
+- tiling
+- development
+maintainers: []
+logo: https://raw.githubusercontent.com/DataLabTechTV/dltos/73a74348936555af3805e1d8df7df07a4a19b0f9/repo_files/dltos-logo.png

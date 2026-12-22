@@ -127,6 +127,8 @@ def cmd_credentials(args) -> int:
                   "journalctl -b --no-pager -o short-monotonic -u systemd-sysusers -u systemd-tmpfiles-setup | tail -40; "
                   "journalctl -b --no-pager -o short-monotonic | grep -iE 'pam|sddm|gdm|greet|lightdm|demo|auth|login' | tail -80; "
                   "ls -l /dev/dri; systemctl --failed --no-pager; "
+                  "systemctl status bootables-show --no-pager | tail -20; ls -l /dev/virtio-ports /run/credentials/@system; "
+                  "journalctl -b --no-pager -o short-monotonic -u bootables-show | tail -30; "
                   "journalctl -b --no-pager -o short-monotonic -p warning "
                   "| grep -iE 'niri|egl|gbm|drm|gpu|render|mesa|xorg|wayland|composit|seat|session|plasma|xfce' | tail -60")
         creds["systemd.extra-unit.bootables-debug.service"] = (

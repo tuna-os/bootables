@@ -19,6 +19,8 @@ session_env() {
     [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
     e=$(tr '\0' '\n' < "$d/environ" 2>/dev/null) || continue
     printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || continue
+    printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || continue
+    echo "session environment from $(tr '\0' ' ' < "$d/cmdline" | cut -c1-80)" >&2
     printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
     return 0
   done
@@ -84,9 +86,22 @@ open_app() {
   BEFORE=" $(demo_pids | tr '\n' ' ') "
   # GTK 4 apps try the GPU first and can show nothing on a plain virtual
   # screen, so they draw in software here.
-  # shellcheck disable=SC2046
-  (cd "$H" && as_user env $(printf '%s\n' "$env_lines" | tr '\n' ' ') HOME="$H" USER="$U" LOGNAME="$U" \
-     GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 setsid sh -c "$ex" </dev/null >/dev/null 2>&1 &)
+  vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ') GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1"
+  echo "open $1: $ex" >&2
+  # Start it as a unit of the demo account's own service manager, as the
+  # desktop itself would, and otherwise as a plain process of the account.
+  envargs=""
+  for kv in $vars; do envargs="$envargs -E $kv"; done
+  # shellcheck disable=SC2086
+  if command -v systemd-run >/dev/null 2>&1 && \
+     systemd-run --machine="$U@.host" --user --collect --quiet $envargs -- sh -c "$ex" >&2; then
+    echo "started with systemd-run" >&2
+  else
+    # shellcheck disable=SC2086
+    (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
+       setsid sh -c "$ex" </dev/null >>/tmp/bootables-show.log 2>&1 &)
+    echo "started directly" >&2
+  fi
   extra=""
   if [ "$1" = terminal ] && command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; fi
   echo "opened$extra $name"

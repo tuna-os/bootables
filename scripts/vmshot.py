@@ -110,7 +110,7 @@ def cmd_credentials(args) -> int:
     # its script from the system credential of the same name.
     creds["bootables.show"] = Path(__file__).with_name("vm-show.sh").read_text()
     creds["systemd.extra-unit.bootables-show.service"] = (
-        "[Unit]\nDescription=Bootables showcase helper\n"
+        "[Unit]\nDescription=Bootables showcase helper\nAfter=bootables-demo-password.service\n"
         "[Service]\nExecStart=/bin/sh /run/credentials/@system/bootables.show\n")
     wants = ["bootables-demo-password.service", "bootables-show.service"]
     if args.debug:

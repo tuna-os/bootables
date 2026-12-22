@@ -10,11 +10,11 @@ while [ ! -e "$port" ] && [ $i -lt 120 ]; do sleep 1; i=$((i + 1)); done
 [ -e "$port" ] || exit 0
 U=demo
 H=/home/$U
-UID_DEMO=$(id -u "$U" 2>/dev/null) || exit 0
 DIRS="/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications $H/.local/share/flatpak/exports/share/applications /run/current-system/sw/share/applications /etc/profiles/per-user/$U/share/applications"
 
 # The environment of a process in the demo account's graphical session.
 session_env() {
+  UID_DEMO=$(id -u "$U" 2>/dev/null) || return 1
   for d in /proc/[0-9]*; do
     [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
     e=$(tr '\0' '\n' < "$d/environ" 2>/dev/null) || continue
@@ -87,13 +87,20 @@ close_app() {
   echo "closed"
 }
 
-exec 3<>"$port"
-while IFS= read -r line <&3; do
-  set -- $line
-  case $1 in
-    open) open_app "$2" >&3;;
-    close) close_app >&3;;
-    ping) echo pong >&3;;
-    *) echo "unknown" >&3;;
-  esac
+# A read on the port ends at once while the host has nothing connected to
+# it, so keep opening it again until the screenshot script connects.
+while :; do
+  exec 3<>"$port"
+  while IFS= read -r line <&3; do
+    # shellcheck disable=SC2086
+    set -- $line
+    case $1 in
+      open) open_app "$2" >&3;;
+      close) close_app >&3;;
+      ping) echo pong >&3;;
+      *) echo "unknown" >&3;;
+    esac
+  done
+  exec 3>&-
+  sleep 2
 done

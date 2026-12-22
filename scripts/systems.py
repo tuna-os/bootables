@@ -126,19 +126,23 @@ def resolve_installer(installer: dict) -> dict:
         want = expected_sum(r.read(CHUNK).decode(errors="replace"), name)
     if want is None:
         raise RuntimeError(f"the project's checksum file does not name {name}")
-    return {"name": name, "urls": urls, "sha256Url": sums, "sha256": want if "latest" in installer else None,
-            "note": installer.get("note")}
+    sizes = []
+    for url in urls:
+        with request(url, "HEAD") as r:
+            sizes.append(int(r.headers.get("Content-Length") or 0))
+    return {"name": name, "urls": urls, "bytes": sum(sizes) if all(sizes) else None,
+            "sha256Url": sums, "sha256": want if "latest" in installer else None, "note": installer.get("note")}
 
 
 # ---------------------------------------------------------------- boot test
 
-def request(url: str):
+def request(url: str, method: str = "GET"):
     headers = {"User-Agent": USER_AGENT}
     # GitHub's API turns away anonymous callers after 60 requests an hour, and
     # hosted runners share addresses. No other site ever gets the token.
     if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
+    return urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=60)
 
 
 def fill(url: str, latest: str | None) -> str:

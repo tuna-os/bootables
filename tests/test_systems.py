@@ -121,7 +121,11 @@ class Catalog(unittest.TestCase):
             self.assertNotIn("boot", s)
 
     def resolve(self, installer, files):
-        with mock.patch.object(systems, "request", lambda url: io.BytesIO(files[url])):
+        def request(url, method="GET"):
+            body = io.BytesIO(files.get(url, b""))
+            body.headers = {"Content-Length": "1000"}
+            return body
+        with mock.patch.object(systems, "request", request):
             return systems.resolve_installer(installer)
 
     def test_a_rolling_installer_leaves_its_checksum_to_the_reader(self):
@@ -129,7 +133,7 @@ class Catalog(unittest.TestCase):
         url, sums = "https://acme.example/latest/acme.iso", "https://acme.example/latest/sums"
         files = {sums: b"a" * 64 + b"  acme.iso\n"}
         got = self.resolve({"urls": [url + ".part01", url + ".part02"], "sha256": sums}, files)
-        self.assertEqual((got["name"], got["sha256Url"], got["sha256"]), ("acme.iso", sums, None))
+        self.assertEqual((got["name"], got["bytes"], got["sha256Url"], got["sha256"]), ("acme.iso", 2000, sums, None))
 
     def test_a_versioned_installer_is_pinned(self):
         files = {"https://acme.example/latest.txt": b"acme-7", "https://acme.example/7/sums": b"a" * 64 + b"  acme.iso\n"}

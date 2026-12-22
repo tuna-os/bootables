@@ -377,15 +377,21 @@ def key_steps(qmp: "QMP", steps) -> None:
 # Desktops not listed keep their own placement (COSMIC and Xfce cascade,
 # niri and sway tile).
 MOVE = [("alt", "f7"), ("left", 32), ("up", 14), "ret"]
-GROW_AND_MOVE = [("alt", "f8"), ("right", 22), ("down", 12), "ret",
-                 ("alt", "f7"), ("right", 30), ("down", 16), "ret"]
+GROW_AND_MOVE = [("alt", "f8"), ("right", 10), ("down", 6), "ret",
+                 ("alt", "f7"), ("right", 22), ("down", 12), "ret"]
 ARRANGE = {
     "gnome": {"files": MOVE, "terminal": GROW_AND_MOVE},
     "pantheon": {"files": MOVE, "terminal": GROW_AND_MOVE},
     "tuna": {"files": MOVE, "terminal": GROW_AND_MOVE},
     "xfce": {"files": MOVE, "terminal": GROW_AND_MOVE},
-    "kde": {"files": [("meta_l", "left")], "terminal": [("meta_l", "right")]},
+    # Plasma: quarter tiles, so the store shows between them with the
+    # wallpaper around it.
+    "kde": {"files": [("meta_l", "left"), ("meta_l", "up")],
+            "terminal": [("meta_l", "right"), ("meta_l", "down")]},
 }
+# Keys pressed once every window of the medley is open, and again after the
+# picture: COSMIC's own tiling (Super+Y) lays them out side by side.
+ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
 # The app store goes first, so it sits at the back in the middle; the file
 # manager and the terminal come in front of it on either side.
 MEDLEY = ("software", "files", "terminal")
@@ -421,7 +427,13 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                       .get(extra, "cat /etc/os-release\n"))
         cam.settle(3, 2, 6, 30, f"medley {role}")
     if opened >= 2:
+        if desktop in ARRANGE_ALL:
+            chord(qmp, *ARRANGE_ALL[desktop])
+            cam.settle(3, 2, 6, 30, "medley tiling")
         consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together")
+        if desktop in ARRANGE_ALL:
+            chord(qmp, *ARRANGE_ALL[desktop])
+            time.sleep(2)
     for _ in range(opened + 1):
         try:
             if difference(small(base), small(cam.frame())) < 2.0:

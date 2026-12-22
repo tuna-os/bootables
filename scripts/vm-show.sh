@@ -177,8 +177,13 @@ close_new() {
     case "$1" in *" $pid "*) continue;; esac
     cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
     case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
-    kill "$pid" 2>/dev/null
+    kill "$pid" 2>/dev/null && killed="$killed $pid"
   done
+  # A window that hangs on the way out (a store still loading) stays on
+  # screen, so stop what is left for good.
+  sleep 2
+  for pid in $killed; do kill -9 "$pid" 2>/dev/null; done
+  killed=""
 }
 
 close_app() {

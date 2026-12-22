@@ -1,8 +1,8 @@
 {
  "id": "dakota",
  "owner": "projectbluefin",
- "ref": "ghcr.io/projectbluefin/dakota@sha256:fb5a075f616aa1b38246cb05c46623c93bccf804a864e5f0fc788d507f228951",
- "takenAt": "2026-12-20T12:49:08Z",
+ "ref": "ghcr.io/projectbluefin/dakota@sha256:bd4383ec1da54bde2422eeed5c7a0e726565ff80834adc4895e4cb13fb98da90",
+ "takenAt": "2026-12-22T23:26:24Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,34 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Ghostty, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

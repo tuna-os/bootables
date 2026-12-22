@@ -15,9 +15,12 @@ Used by .github/workflows/vm-screenshots.yml:
   vmshot.py capture --qmp SOCKET --frames DIR --out DIR --id ID --owner OWNER --ref REF
       Wait for the first screen to settle and keep it, sign in to the demo
       account with the keyboard and keep the desktop, then press the Super key
-      and keep what that shows. Text consoles, blank screens and repeats of the
-      screen before are left out. With --result FILE, also write whether the
-      VM reached a signed-in desktop (the boot test on pull requests).
+      and keep what that shows. With --show SOCKET, then open the system's own
+      file manager, app store, settings and terminal one at a time through the
+      helper in scripts/vm-show.sh, and keep each. Text consoles, blank screens
+      and repeats of the screen before are left out. With --result FILE, also
+      write whether the VM reached a signed-in desktop (the boot test on pull
+      requests).
 
   vmshot.py console --qmp SOCKET --serial FILE --frames DIR --out DIR --id ID --owner OWNER --ref REF --result FILE
       For an image with no desktop: wait for a login prompt on the serial
@@ -102,7 +105,14 @@ def cmd_credentials(args) -> int:
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
                            f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
     }
-    wants = ["bootables-demo-password.service"]
+    # The showcase helper (scripts/vm-show.sh) opens apps in the demo
+    # session when the screenshot script asks over a virtio port. It reads
+    # its script from the system credential of the same name.
+    creds["bootables.show"] = Path(__file__).with_name("vm-show.sh").read_text()
+    creds["systemd.extra-unit.bootables-show.service"] = (
+        "[Unit]\nDescription=Bootables showcase helper\n"
+        "[Service]\nExecStart=/bin/sh /run/credentials/@system/bootables.show\n")
+    wants = ["bootables-demo-password.service", "bootables-show.service"]
     if args.debug:
         # Test runs write what happened to the demo account to the serial log.
         report = ("getent passwd demo; getent shadow demo | cut -c1-12; ls -ld /home /home/demo /var/home; "
@@ -205,7 +215,7 @@ def looks_like_desktop(path: Path) -> tuple[bool, str]:
 
 
 KEYS = {c: c for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
-KEYS.update({"\n": "ret", " ": "spc"})
+KEYS.update({"\n": "ret", " ": "spc", "/": "slash", ".": "dot", "-": "minus"})
 
 
 def type_text(qmp: QMP, text: str) -> None:
@@ -286,6 +296,66 @@ class Camera:
         return last
 
 
+class Showcase:
+    """Talks to the showcase helper in the VM (scripts/vm-show.sh) over a
+    virtio port: "open ROLE" opens the system's own app of that kind in the
+    demo session and answers "opened NAME", "none" or "nosession"; "close"
+    stops it again."""
+
+    ROLES = (("files", "the file manager"), ("software", "the app store"),
+             ("settings", "the settings app"), ("terminal", "the terminal"))
+
+    def __init__(self, path: str):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(30)
+        self.sock.connect(path)
+        self.f = self.sock.makefile("rw")
+
+    def ask(self, line: str) -> str:
+        self.f.write(line + "\n")
+        self.f.flush()
+        return self.f.readline().strip()
+
+
+def showcase(qmp: "QMP", cam: "Camera", path: str, consider) -> None:
+    """Open the system's own apps one at a time and keep a picture of each."""
+    try:
+        show = Showcase(path)
+        if show.ask("ping") != "pong":
+            print("the showcase helper did not answer")
+            return
+    except OSError as exc:
+        print(f"no showcase helper: {exc}")
+        return
+    for role, what in Showcase.ROLES:
+        try:
+            answer = show.ask(f"open {role}")
+        except OSError as exc:
+            print(f"showcase helper stopped answering: {exc}")
+            return
+        print(f"open {role}: {answer}")
+        if not answer.startswith("opened"):
+            if answer == "nosession":
+                return
+            continue
+        words = answer.split(" ", 2)
+        fetch = len(words) > 2 and words[1] == "fastfetch"
+        name = words[2] if fetch else (answer.split(" ", 1)[1] if " " in answer else role)
+        # A first start can be slow (an app store reads its sources).
+        shot = cam.settle(5, 2, 12, 90, role)
+        if role == "terminal":
+            type_text(qmp, "fastfetch\n" if fetch else "cat /etc/os-release\n")
+            shot = cam.settle(3, 2, 6, 30, role)
+        consider(shot, f"{name}, {what}")
+        # The helper stops the app. No Alt+F4: on a desktop with no window
+        # focused it opens the log out dialog (XFCE, Plasma).
+        try:
+            show.ask("close")
+        except OSError:
+            return
+        cam.settle(3, 2, 6, 30, f"closed {role}")
+
+
 def cmd_capture(args) -> int:
     from PIL import Image
     qmp = QMP(args.qmp)
@@ -346,6 +416,10 @@ def cmd_capture(args) -> int:
             press(qmp, "meta_l")
             time.sleep(3)
             consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")
+            if args.show and signed_in_result(taken)["ok"]:
+                press(qmp, "esc")
+                time.sleep(3)
+                showcase(qmp, cam, args.show, consider)
         except RuntimeError as exc:
             print(f"signing in failed: {exc}")
     if args.preview:
@@ -475,6 +549,7 @@ def main() -> int:
     c.add_argument("--max-seconds", type=int, default=600)
     c.add_argument("--preview", action="store_true", help="print small JPEG previews into the log")
     c.add_argument("--result", help="write whether the VM reached a signed-in desktop to this JSON file")
+    c.add_argument("--show", help="the showcase helper's socket: also open and keep the system's own apps")
     s = sub.add_parser("console")
     s.add_argument("--qmp", required=True)
     s.add_argument("--serial", required=True)

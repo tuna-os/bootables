@@ -1,7 +1,8 @@
 # Boots every catalog image that has a desktop in a virtual machine once a
 # week, signs in to a demo account and keeps a few screenshots: the first
-# screen, the desktop, and what the Super key opens. Screenshots go to the
-# vm-screenshots branch, which the Publish workflow reads and shows after any
+# screen, the desktop, what the Super key opens, and the system's own file
+# manager, app store, settings and terminal (scripts/vm-show.sh).
+# Screenshots go to the vm-screenshots branch, which the Publish workflow reads and shows after any
 # screenshots the project gave.
 name: VM screenshots
 
@@ -90,6 +91,7 @@ jobs:
           # Test runs print small previews into the log, since artifacts are
           # not always easy to open from a pull request.
           preview: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          showcase: "true"
 
       - name: Keep the frames for debugging
         if: always()

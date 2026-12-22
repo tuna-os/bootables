@@ -1,0 +1,99 @@
+#!/bin/sh
+# Bootables showcase helper, run as root in the VM. The screenshot script on
+# the host asks over a virtio port to open one kind of app in the demo
+# account's session ("open files"), and later to close it ("close files").
+# Each request gets one line back.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin
+port=/dev/virtio-ports/org.bootables.show
+i=0
+while [ ! -e "$port" ] && [ $i -lt 120 ]; do sleep 1; i=$((i + 1)); done
+[ -e "$port" ] || exit 0
+U=demo
+H=/home/$U
+UID_DEMO=$(id -u "$U" 2>/dev/null) || exit 0
+DIRS="/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications $H/.local/share/flatpak/exports/share/applications /run/current-system/sw/share/applications /etc/profiles/per-user/$U/share/applications"
+
+# The environment of a process in the demo account's graphical session.
+session_env() {
+  for d in /proc/[0-9]*; do
+    [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
+    e=$(tr '\0' '\n' < "$d/environ" 2>/dev/null) || continue
+    printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || continue
+    printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
+    return 0
+  done
+  return 1
+}
+
+usable() { grep -q '^Exec=' "$1" && ! grep -qE '^(NoDisplay|Hidden)=true' "$1"; }
+
+find_app() {
+  case $1 in
+    files) want=FileManager
+      prefer="org.gnome.Nautilus org.kde.dolphin com.system76.CosmicFiles io.elementary.files thunar Thunar org.xfce.thunar nemo pcmanfm-qt";;
+    software) want=PackageManager
+      prefer="io.github.kolunmi.Bazaar org.gnome.Software org.kde.discover com.system76.CosmicStore io.elementary.appcenter";;
+    settings) want=DesktopSettings
+      prefer="org.gnome.Settings gnome-control-center systemsettings org.kde.systemsettings com.system76.CosmicSettings io.elementary.settings xfce-settings-manager org.xfce.settings.manager";;
+    terminal) want=TerminalEmulator
+      prefer="org.gnome.Ptyxis org.gnome.Console org.gnome.Terminal org.kde.konsole com.system76.CosmicTerm xfce4-terminal org.xfce.terminal io.elementary.terminal Alacritty foot kitty com.mitchellh.ghostty";;
+    *) return 1;;
+  esac
+  for id in $prefer; do
+    for d in $DIRS; do
+      if [ -f "$d/$id.desktop" ] && usable "$d/$id.desktop"; then echo "$d/$id.desktop"; return 0; fi
+    done
+  done
+  for d in $DIRS; do
+    for f in "$d"/*.desktop; do
+      [ -f "$f" ] || continue
+      if grep -q "^Categories=.*$want" "$f" && usable "$f"; then echo "$f"; return 0; fi
+    done
+  done
+  return 1
+}
+
+as_user() {
+  if command -v runuser >/dev/null 2>&1; then runuser -u "$U" -- "$@"
+  elif command -v setpriv >/dev/null 2>&1; then setpriv --reuid="$UID_DEMO" --regid="$(id -g "$U")" --init-groups -- "$@"
+  else su -s /bin/sh "$U" -c '"$0" "$@"' -- "$@"; fi
+}
+
+# What to stop when closing: a Flatpak app id, or the program's name.
+STOP=""
+open_app() {
+  f=$(find_app "$1") || { echo "none"; return; }
+  env_lines=$(session_env) || { echo "nosession"; return; }
+  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g')
+  name=$(sed -n 's/^Name=//p' "$f" | head -n 1)
+  case $ex in
+    *flatpak\ run*) STOP="flatpak:$(printf '%s\n' "$ex" | awk '{print $NF}')";;
+    *) prog=${ex%% *}; STOP="prog:${prog##*/}";;
+  esac
+  # shellcheck disable=SC2046
+  (cd "$H" && as_user env $(printf '%s\n' "$env_lines" | tr '\n' ' ') HOME="$H" USER="$U" LOGNAME="$U" \
+     setsid sh -c "$ex" </dev/null >/dev/null 2>&1 &)
+  extra=""
+  if [ "$1" = terminal ] && command -v fastfetch >/dev/null 2>&1; then extra=" fastfetch"; fi
+  echo "opened$extra $name"
+}
+
+close_app() {
+  case $STOP in
+    flatpak:*) flatpak kill "${STOP#flatpak:}" >/dev/null 2>&1;;
+    prog:*) pkill -u "$U" -f "${STOP#prog:}" >/dev/null 2>&1;;
+  esac
+  STOP=""
+  echo "closed"
+}
+
+exec 3<>"$port"
+while IFS= read -r line <&3; do
+  set -- $line
+  case $1 in
+    open) open_app "$2" >&3;;
+    close) close_app >&3;;
+    ping) echo pong >&3;;
+    *) echo "unknown" >&3;;
+  esac
+done

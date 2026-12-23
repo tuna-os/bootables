@@ -57,6 +57,15 @@ class Rules(unittest.TestCase):
             data["boot"]["latest"]["pattern"] = bad
             self.assertTrue(problems(data), bad)
 
+    def test_latest_pattern_too_large_to_compile_is_reported(self):
+        # Python raises OverflowError for this one, not re.error.
+        data = copy.deepcopy(BASE)
+        data["boot"]["urls"] = ["https://acme.example/{latest}.iso"]
+        data["boot"]["latest"] = {"url": "https://acme.example/", "pattern": "a{99999999999999999999}"}
+        errs = problems(data)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("not a valid regular expression", errs[0])
+
     def test_boot_can_be_the_installer_only_when_there_is_one(self):
         data = {**BASE, "boot": "installer"}
         self.assertTrue(problems(data))

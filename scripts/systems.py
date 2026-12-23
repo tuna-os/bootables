@@ -87,7 +87,7 @@ def problems(path: Path, taken_ids: dict) -> list[str]:
             try:
                 if re.compile(part["latest"]["pattern"]).groups != 1:
                     errs.append(f"{where}: {key}.latest.pattern needs exactly one group")
-            except re.error as exc:
+            except (re.error, OverflowError, RecursionError) as exc:
                 errs.append(f"{where}: {key}.latest.pattern is not a valid regular expression: {exc}")
     return errs
 

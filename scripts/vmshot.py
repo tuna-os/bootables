@@ -546,6 +546,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     screen = content_box(base)
     order = MEASURED_ORDER if step else TILED_ORDER.get(desktop, MEDLEY)
     placed: list[str] = []
+    misplaced = False
     for role in order:
         before = cam.frame()
         want = role
@@ -598,7 +599,12 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                     box = (window_box(before, now) if now else None) or box
                     print(f"medley terminal: grown to {box}")
             if box:
-                move_window(qmp, cam, step, before, box, medley_spot(role, box, screen), f"medley {role}")
+                spot = medley_spot(role, box, screen)
+                box = move_window(qmp, cam, step, before, box, spot, f"medley {role}")
+                if abs(box[0] - spot[0]) > 100 or abs(box[1] - spot[1]) > 100:
+                    # This desktop didn't move the window where it was sent.
+                    print(f"medley {role}: could not be placed, so the medley is left out")
+                    misplaced = True
             placed.append(role)
         if role == "terminal":
             # Plain fastfetch, so the system's own logo and settings show (an
@@ -627,7 +633,11 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             # Plasma places windows from a KWin script the helper runs.
             print(f"medley arrange: {show.ask('arrange')}")
             cam.settle(3, 2, 6, 30, "medley arrange")
-        consider(cam.settle(3, 2, 6, 30, "medley"), "A few of its apps together", True)
+        shot = cam.settle(3, 2, 6, 30, "medley")
+        if misplaced:
+            print("::notice::left out 'A few of its apps together' because a window could not be placed")
+        else:
+            consider(shot, "A few of its apps together", True)
         if desktop in ARRANGE_ALL:
             chord(qmp, *ARRANGE_ALL[desktop])
             print(f"medley gaps: {show.ask('nogaps')}")

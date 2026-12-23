@@ -101,8 +101,12 @@ store_ready() {
     case $1 in *discover*) return 1;; esac
     return 0
   fi
+  # Wait for the early fetch to finish too: a store that refreshes while
+  # it runs falls back to an old copy and shows little.
   i=0
-  while ! appstream_ready && [ $i -lt 16 ]; do sleep 5; i=$((i + 1)); done
+  while { ! appstream_ready || [ ! -e /run/bootables-appstream.done ]; } && [ $i -lt 16 ]; do
+    sleep 5; i=$((i + 1))
+  done
   appstream_ready
 }
 
@@ -302,7 +306,8 @@ if command -v flatpak >/dev/null 2>&1; then
   (for _ in 1 2 3 4 5 6 7 8 9 10; do
      flatpak update --appstream --system -y >>/tmp/bootables-appstream.log 2>&1 && appstream_ready && break
      sleep 15
-   done) &
+   done
+   touch /run/bootables-appstream.done) &
 fi
 
 # A read on the port ends at once while the host has nothing connected to

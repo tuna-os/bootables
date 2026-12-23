@@ -1,5 +1,7 @@
 """Unit tests for the Escape Hatch fields of the catalog (no network)."""
 import base64
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -30,6 +32,17 @@ class MovesFromCatalog(unittest.TestCase):
     def test_a_broken_catalog_gives_no_moves(self):
         self.assertEqual(bootables.moves_from_catalog([]), {})
         self.assertEqual(bootables.moves_from_catalog({"entries": [None, 3]}), {})
+        for entries in (None, 3, "bluefin", {"id": "bluefin"}):
+            with self.subTest(entries=entries):
+                self.assertEqual(bootables.moves_from_catalog({"entries": entries}), {})
+
+    def test_a_malformed_response_does_not_stop_the_build(self):
+        for data in ({"entries": None}, {"entries": [{"id": "bluefin", "platforms": ["linux"]}]}):
+            with self.subTest(data=data), \
+                    mock.patch.object(bootables.urllib.request, "urlopen",
+                                      return_value=io.BytesIO(json.dumps(data).encode())), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(bootables.escape_hatch_moves(), {})
 
 
 class SignatureFormat(unittest.TestCase):

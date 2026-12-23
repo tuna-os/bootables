@@ -438,6 +438,23 @@ def content_box(path: Path) -> tuple[int, int, int, int]:
     return im.point(lambda p: 255 if p > 12 else 0).getbbox() or (0, 0, *im.size)
 
 
+def changed_box(before: Path, after: Path, cell: int = 16, top: int = 40):
+    """The box around everything that changed between two frames, below the
+    top bar (whose clock can tick in between)."""
+    from PIL import Image, ImageChops
+    a, b = Image.open(before).convert("L"), Image.open(after).convert("L")
+    if a.size != b.size:
+        return None
+    d = ImageChops.difference(a, b).point(lambda p: 255 if p > 24 else 0)
+    gw, gh = d.size[0] // cell, d.size[1] // cell
+    g = d.resize((gw, gh), Image.BOX)
+    on = [(x, y) for y in range(gh) for x in range(gw) if y * cell >= top and g.getpixel((x, y)) > 24]
+    if len(on) < 20:
+        return None
+    xs, ys = [c[0] for c in on], [c[1] for c in on]
+    return (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
+
+
 def window_box(before: Path, after: Path, cell: int = 16):
     """The box of the largest area that changed between two frames: the
     window that opened or moved in between."""
@@ -516,7 +533,9 @@ def nudge_box(qmp: "QMP", cam: "Camera", step: int, label: str):
     first = cam.frame()
     key_steps(qmp, kbd_move(NUDGE, 0))
     after = cam.settle(2, 2, 3, 15, label)
-    seen = window_box(first, after) if after else None
+    # Only the focused window moved, so everything that changed is that
+    # window: where it was and where it is now.
+    seen = changed_box(first, after) if after else None
     if seen is None or seen[2] - seen[0] < NUDGE * step + 64:
         return None
     return (seen[0] + NUDGE * step, seen[1], seen[2], seen[3])

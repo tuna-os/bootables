@@ -1,11 +1,14 @@
 """Systems that are not bootc images (systems/*.yml)."""
 import copy
 import hashlib
+import http.client
 import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -119,6 +122,55 @@ class Fetch(unittest.TestCase):
         self.assertEqual(read([(True, 4), (False, 3), (False, 6), (True, 10)]), whole)
         with self.assertRaises(RuntimeError):
             read([(True, 4), (True, 5)])
+
+    def test_a_cut_off_chunked_download_goes_on_from_there(self):
+        """No Content-Length: only the missing last chunk shows the cut."""
+        whole = b"0123456789"
+
+        def read(answers):
+            """answers: (does it resume, where it breaks off, is it chunked) per request"""
+            left, starts = iter(answers), []
+
+            class Handler(BaseHTTPRequestHandler):
+                protocol_version = "HTTP/1.1"
+
+                def do_GET(self):
+                    asked = self.headers.get("Range")
+                    start = int(asked.removeprefix("bytes=").rstrip("-")) if asked else 0
+                    starts.append(start)
+                    resumes, end, chunked = next(left)
+                    start = start if resumes else 0
+                    self.send_response(206 if start else 200)
+                    body = whole[start:end]
+                    if chunked:
+                        self.send_header("Transfer-Encoding", "chunked")
+                        body = b"%x\r\n%s\r\n" % (len(body), body)
+                        # Cut off inside the next chunk, or end properly.
+                        body += b"4\r\nx" if end < len(whole) else b"0\r\n\r\n"
+                    else:
+                        self.send_header("Content-Length", str(len(whole) - start))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    self.close_connection = True
+
+                def log_message(self, *args):
+                    pass
+            with HTTPServer(("127.0.0.1", 0), Handler) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    with mock.patch.object(systems, "RETRY_WAIT", 0):
+                        url = f"http://127.0.0.1:{server.server_port}/a"
+                        return b"".join(systems.blocks(url, tries=len(answers))), starts
+                finally:
+                    server.shutdown()
+        self.assertEqual(read([(True, 4, True), (True, 10, True)]), (whole, [0, 4]))
+        # The server starts again, and is cut off before and after what we have.
+        self.assertEqual(read([(True, 4, True), (False, 3, True), (False, 6, True), (True, 10, True)]),
+                         (whole, [0, 4, 4, 6]))
+        # The rest comes with a length, which is not that of the whole.
+        self.assertEqual(read([(True, 4, True), (True, 7, False), (True, 10, False)]), (whole, [0, 4, 7]))
+        with self.assertRaises(http.client.IncompleteRead):
+            read([(True, 4, True), (True, 5, True)])
 
     def test_newest_version_fills_the_links(self):
         self.assertEqual(systems.newest("x_20261201 x_20261205", r"x_(\d{8})"), "20261205")

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -194,24 +195,36 @@ def blocks(url: str, tries: int = 8):
     breaks off looks like the end of the file: go on from there."""
     done, total = 0, None
     for left in reversed(range(tries)):
+        broke = None
         try:
             with request(url, start=done) as r:
                 # 200: this answer starts again, so pass over what we have.
                 skip = done if r.status == 200 else 0
                 if total is None and (length := r.headers.get("Content-Length")):
-                    total = int(length)
-                while block := r.read(CHUNK):
+                    # 206: the length of the rest only.
+                    total = int(length) + done - skip
+                while not broke:
+                    try:
+                        block = r.read(CHUNK)
+                    except http.client.IncompleteRead as e:
+                        block, broke = e.partial, e
+                    if not block:
+                        break
                     block, skip = block[skip:], max(0, skip - len(block))
                     done += len(block)
                     if block:
                         yield block
-        except OSError as e:
+            if broke:
+                raise broke
+        except (OSError, http.client.HTTPException) as e:
             if not done or not left:
                 raise
+            broke = e
             print(e, file=sys.stderr)
-        if total is None or done >= total:
+        # Without a length, only an error tells that there is more.
+        if done >= total if total is not None else not broke:
             return
-        print(f"broke off after {done} of {total} bytes", file=sys.stderr)
+        print(f"broke off after {done} of {total or 'unknown'} bytes", file=sys.stderr)
         time.sleep(RETRY_WAIT)
     raise RuntimeError(f"{url} kept breaking off")
 

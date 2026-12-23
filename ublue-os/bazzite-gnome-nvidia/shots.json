@@ -1,8 +1,8 @@
 {
  "id": "bazzite-gnome-nvidia",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia@sha256:abdb2ebb4fe3933b9ec18edddf8232e89d6b51ed30835992fc7a3fed81fbb430",
- "takenAt": "2026-12-20T14:04:11Z",
+ "ref": "ghcr.io/ublue-os/bazzite-gnome-nvidia@sha256:439ac16bc46cf18abcc78fb24430f2e84f42d6f50d0f623eb4fea765bf73644e",
+ "takenAt": "2026-12-23T03:50:58Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

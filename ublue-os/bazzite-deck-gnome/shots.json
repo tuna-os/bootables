@@ -1,16 +1,44 @@
 {
  "id": "bazzite-deck-gnome",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-deck-gnome@sha256:6c633f0655a8fac2f74e9c523be4ebf5ec78545c2c0716dc74e9b432c8295bdc",
- "takenAt": "2026-12-20T13:46:46Z",
+ "ref": "ghcr.io/ublue-os/bazzite-deck-gnome@sha256:c3717ec4fa01ed26befbe25a993548342c38bd7dd1013a8e752527a7bbbd0f3d",
+ "takenAt": "2026-12-23T03:36:32Z",
  "shots": [
   {
    "file": "1.webp",
-   "caption": "Signed in"
+   "caption": "First screen after booting"
   },
   {
    "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

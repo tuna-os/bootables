@@ -1,8 +1,8 @@
 {
  "id": "dakota-nvidia",
  "owner": "projectbluefin",
- "ref": "ghcr.io/projectbluefin/dakota-nvidia@sha256:75922a73a5ff47aa46225a9c8a4308adb1560fa9815ca9314eb416aaf7194899",
- "takenAt": "2026-12-20T12:51:00Z",
+ "ref": "ghcr.io/projectbluefin/dakota-nvidia@sha256:f5cf38f679247efefc06eb2b76494148a365e88afad0f33f8fbb2b72ed62647e",
+ "takenAt": "2026-12-23T01:48:52Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,34 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Ghostty, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

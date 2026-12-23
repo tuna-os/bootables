@@ -1,8 +1,8 @@
 {
  "id": "icefish-kde",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:edd4d1aa0da03e82b213255becb6e110980240608c9d8281de018b78e244a421",
- "takenAt": "2026-12-20T13:15:13Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:3b754447d573ce8806c71527180cc2befbeb0db9752a287c75e1e89f1f0f127a",
+ "takenAt": "2026-12-23T02:51:13Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Discover, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

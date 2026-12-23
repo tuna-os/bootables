@@ -1,0 +1,44 @@
+{
+ "id": "stillos-workstation-nvidia",
+ "owner": "stillhq",
+ "ref": "quay.io/stillhq/stillos-workstation-nvidia@sha256:718c35842a25e2d8bba722149e1011b81c63f9366daf128b63a45bec18de0d13",
+ "takenAt": "2026-12-23T02:21:08Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "stillTerminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "id": "vauxite",
+ "owner": "winblues",
+ "ref": "ghcr.io/winblues/vauxite@sha256:ca0f1bf6652ea391108cc44df4ce82518213278ea4a635ed3ddbef89c3bf1243",
+ "takenAt": "2026-12-23T04:41:36Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "Thunar File Manager"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Settings Manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Xfce Terminal"
+  }
+ ]
+}

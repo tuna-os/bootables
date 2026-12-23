@@ -1,8 +1,8 @@
 {
  "id": "bazzite-deck-nvidia",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia@sha256:5031d1a0aa145714652c577a8805ea61f2193ed5bc0e67335d9f9ef60269c9ed",
- "takenAt": "2026-12-20T13:57:11Z",
+ "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia@sha256:389cce00d04eaea87bdcfdbfe6f73b56b20857f6e7a2048c6e107db6b15ff95a",
+ "takenAt": "2026-12-23T03:40:38Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,30 @@
   {
    "file": "2.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

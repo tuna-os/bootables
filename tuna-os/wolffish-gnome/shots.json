@@ -2,7 +2,7 @@
  "id": "wolffish-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/wolffish@sha256:f83eaf9693c6ad517aa7ed858a1a89bbb046a35f2818ad1ed425f0f6cf43a908",
- "takenAt": "2026-12-20T13:24:29Z",
+ "takenAt": "2026-12-23T03:07:17Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Ptyxis, the terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

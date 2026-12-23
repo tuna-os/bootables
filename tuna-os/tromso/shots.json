@@ -2,7 +2,7 @@
  "id": "tromso",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/tromso@sha256:176cf968442c9c145e0768f86ed4b4e5efeada1fa38f52e0f8266a7333eb108f",
- "takenAt": "2026-12-20T13:26:09Z",
+ "takenAt": "2026-12-23T03:03:56Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

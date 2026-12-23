@@ -1,8 +1,8 @@
 {
  "id": "kinoite-main-hardened",
  "owner": "secureblue",
- "ref": "ghcr.io/secureblue/kinoite-main-hardened@sha256:41124ce4a6488037873be6644ddd5a7693f68cbac10297ec5c161d3feb4b2132",
- "takenAt": "2026-12-20T13:05:02Z",
+ "ref": "ghcr.io/secureblue/kinoite-main-hardened@sha256:6f2caf1ad0e5eef3d0a9e06321f27ca372d619c79e59eec9285551f43ff586b0",
+ "takenAt": "2026-12-23T02:07:21Z",
  "shots": [
   {
    "file": "1.webp",

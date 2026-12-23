@@ -1,8 +1,8 @@
 {
  "id": "bluefin-nvidia-open",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bluefin-nvidia-open@sha256:5eb365426c445973613e232077fe71ba520bff0f479ce81c6dd89bb1fc6958b3",
- "takenAt": "2026-12-20T14:13:50Z",
+ "ref": "ghcr.io/ublue-os/bluefin-nvidia-open@sha256:971065af0739493b0cf7e5d9a2309655a16d4904555294145b8727459bfea0ef",
+ "takenAt": "2026-12-23T04:20:00Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,34 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

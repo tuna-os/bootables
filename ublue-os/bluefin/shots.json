@@ -1,8 +1,8 @@
 {
  "id": "bluefin",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bluefin@sha256:e62fdf4cc121bb0fd307febaae90a1f4ceb56f5f6ff93e92cff5e829e11c335e",
- "takenAt": "2026-12-20T14:06:00Z",
+ "ref": "ghcr.io/ublue-os/bluefin@sha256:76865ba9445f1fc5e9c6758a3a2ce679c1a5a9e9863bf97ef6db006367dfc2c7",
+ "takenAt": "2026-12-23T04:04:02Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,34 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

@@ -2,34 +2,30 @@
  "id": "bonito-xfce",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/bonito@sha256:fd854f8adc33c375ace4110d61de2755ca9ef887d4ab7adeb7095b19b1ecd04b",
- "takenAt": "2026-12-22T23:34:37Z",
+ "takenAt": "2026-12-23T02:38:28Z",
  "shots": [
   {
    "file": "1.webp",
-   "caption": "First screen after booting"
-  },
-  {
-   "file": "2.webp",
    "caption": "Signed in"
   },
   {
-   "file": "3.webp",
+   "file": "2.webp",
    "caption": "A few of its apps together"
   },
   {
-   "file": "4.webp",
+   "file": "3.webp",
    "caption": "Thunar File Manager"
   },
   {
-   "file": "5.webp",
+   "file": "4.webp",
    "caption": "Bazaar, the app store"
   },
   {
-   "file": "6.webp",
+   "file": "5.webp",
    "caption": "Settings Manager"
   },
   {
-   "file": "7.webp",
+   "file": "6.webp",
    "caption": "Xfce Terminal"
   }
  ]

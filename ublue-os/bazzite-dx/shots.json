@@ -1,8 +1,8 @@
 {
  "id": "bazzite-dx",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-dx@sha256:1b281f66398093194a444f4d32ffa1bf7f47dfa538fe2bcb8b522fbb48af0a70",
- "takenAt": "2026-12-20T14:00:39Z",
+ "ref": "ghcr.io/ublue-os/bazzite-dx@sha256:f70cbb04cdf69389063ef492c1cacfc8cfab58e01b7c4b0658bdf1a10c203284",
+ "takenAt": "2026-12-23T03:40:54Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

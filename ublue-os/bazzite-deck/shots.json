@@ -1,16 +1,40 @@
 {
  "id": "bazzite-deck",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-deck@sha256:faa4a69aaea99bf28ae8cb632db77a86e8f77a9f7cfa09e9307214d17b7e0a2e",
- "takenAt": "2026-12-20T13:50:01Z",
+ "ref": "ghcr.io/ublue-os/bazzite-deck@sha256:b746ee32f3af052e095e1af2c8146e254fdacbd4dae38d26987e014ee4a03993",
+ "takenAt": "2026-12-23T03:39:54Z",
  "shots": [
   {
    "file": "1.webp",
-   "caption": "First screen after booting"
+   "caption": "Signed in"
   },
   {
    "file": "2.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

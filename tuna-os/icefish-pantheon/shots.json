@@ -1,8 +1,8 @@
 {
  "id": "icefish-pantheon",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:290786a745ec3498f8618004694a71a50c390107762bba0e928d6bb12db1c981",
- "takenAt": "2026-12-20T13:16:38Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:b9773b6dd58f9b59f7fdf84a980fa05aabc9b4ba0c4f5c3fbfa5da19e5daacac",
+ "takenAt": "2026-12-23T02:53:26Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

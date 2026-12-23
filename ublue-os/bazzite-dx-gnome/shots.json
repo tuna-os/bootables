@@ -1,8 +1,8 @@
 {
  "id": "bazzite-dx-gnome",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bazzite-dx-gnome@sha256:c3d49a5a05af6a3c0d758bc2cf7ad8ff75b058c2a71513a21e041a18535e174a",
- "takenAt": "2026-12-20T13:59:23Z",
+ "ref": "ghcr.io/ublue-os/bazzite-dx-gnome@sha256:3cb6725714c5389cd168351a7c3d77a99a4abd89f2f28dc4132ed21681e4f263",
+ "takenAt": "2026-12-23T03:51:49Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

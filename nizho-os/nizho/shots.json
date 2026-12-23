@@ -1,0 +1,12 @@
+{
+ "id": "nizho",
+ "owner": "nizho-os",
+ "ref": "ghcr.io/nizho-os/nizho@sha256:1802f4a0889d45868ad6df731a3206f0b12be80d5fc35d5f784e2aca740756e7",
+ "takenAt": "2026-12-23T01:42:49Z",
+ "shots": [
+  {
+   "file": "1.webp",
+   "caption": "Signed in"
+  }
+ ]
+}

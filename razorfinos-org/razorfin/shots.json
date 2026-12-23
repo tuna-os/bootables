@@ -1,8 +1,8 @@
 {
  "id": "razorfin",
  "owner": "razorfinos-org",
- "ref": "ghcr.io/razorfinos-org/razorfin@sha256:5c4dbd6ecbb549c93fee1428a895817cce4256b5ea71a6ff1c59ecf43ce88397",
- "takenAt": "2026-12-20T12:50:35Z",
+ "ref": "ghcr.io/razorfinos-org/razorfin@sha256:395a243023947cf76cd4cc86dc90392f6ee6a094b0af9ad87cfe6250536d3527",
+ "takenAt": "2026-12-23T02:01:34Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,26 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "COSMIC Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "COSMIC Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "COSMIC Terminal"
   }
  ]
 }

@@ -1,8 +1,8 @@
 {
  "id": "blue95",
  "owner": "winblues",
- "ref": "ghcr.io/winblues/blue95@sha256:add76fa33556041d4920e8668e6034e44357dff8774457d66f70fe06c5ac06a2",
- "takenAt": "2026-12-20T14:28:32Z",
+ "ref": "ghcr.io/winblues/blue95@sha256:44282ba509bb6599da12d00f4ede83145ff22ee2cc304ad99304d43c3a410dbf",
+ "takenAt": "2026-12-23T04:38:45Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,18 @@
   {
    "file": "2.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "3.webp",
+   "caption": "Thunar File Manager"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Settings Manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Xfce Terminal"
   }
  ]
 }

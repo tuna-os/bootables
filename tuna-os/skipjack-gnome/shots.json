@@ -2,7 +2,7 @@
  "id": "skipjack-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/skipjack@sha256:8bc3d7746d29b4905417e530df29835a9ea10a58402e8cc298d9c2d13a5669ae",
- "takenAt": "2026-12-20T13:26:11Z",
+ "takenAt": "2026-12-23T03:03:05Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

@@ -1,8 +1,8 @@
 {
  "id": "cosmic-main-hardened",
  "owner": "secureblue",
- "ref": "ghcr.io/secureblue/cosmic-main-hardened@sha256:b6c27a3fad4ac8101987d34eb5b6d60799901ddd57b4744c4aab73673294e99b",
- "takenAt": "2026-12-20T13:04:23Z",
+ "ref": "ghcr.io/secureblue/cosmic-main-hardened@sha256:15acdc912ea5097e73d02479d7963904527c3e0a5d584659a5c491ecc96f1913",
+ "takenAt": "2026-12-23T02:14:47Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,26 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "COSMIC Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "COSMIC Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "COSMIC Terminal"
   }
  ]
 }

@@ -2,7 +2,7 @@
  "id": "icefish-cosmic",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/icefish@sha256:1adadc3db0292cce6f917112d1843f5459cd4bff4d7409f9b9ecc1de1c52e340",
- "takenAt": "2026-12-22T23:30:13Z",
+ "takenAt": "2026-12-23T02:40:19Z",
  "shots": [
   {
    "file": "1.webp",

@@ -2,7 +2,7 @@
  "id": "bluefin-gdx",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/bluefin-gdx@sha256:7530e1e0f46b23d5ce1f49a518806be5a9445dd9c86da2d5456f00c2673cf949",
- "takenAt": "2026-12-20T14:10:16Z",
+ "takenAt": "2026-12-23T04:12:28Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,26 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "7.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

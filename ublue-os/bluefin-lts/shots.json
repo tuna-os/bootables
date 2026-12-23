@@ -1,8 +1,8 @@
 {
  "id": "bluefin-lts",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/bluefin@sha256:6fd25eabe8712da2133080b9e6bb372d4bf761e98cb6cbac9668d51b7b5e2aa5",
- "takenAt": "2026-12-20T14:09:33Z",
+ "ref": "ghcr.io/ublue-os/bluefin@sha256:0e56521394c8166643fa309927678ab16ad9229ebef6f12a85ddca95368f6e6d",
+ "takenAt": "2026-12-23T04:13:16Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,26 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "7.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

@@ -1,8 +1,8 @@
 {
  "id": "razorfin-dx-nvidia-open",
  "owner": "razorfinos-org",
- "ref": "ghcr.io/razorfinos-org/razorfin-dx-nvidia-open@sha256:b6c54de4deab10f1b190d4884b38e43fe0f103b2d5a898bdd5b22608786d46d9",
- "takenAt": "2026-12-20T13:04:27Z",
+ "ref": "ghcr.io/razorfinos-org/razorfin-dx-nvidia-open@sha256:c96694df5a16bd6659016511e4abeeadfeb112afe025b3e87c8032c90b694674",
+ "takenAt": "2026-12-23T02:08:14Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,26 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "COSMIC Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "COSMIC Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "COSMIC Terminal"
   }
  ]
 }

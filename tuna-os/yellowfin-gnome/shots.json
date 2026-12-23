@@ -2,7 +2,7 @@
  "id": "yellowfin-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/yellowfin@sha256:ae2e68aeb872d74067fd1e9ac8f5da4b5e29933a2e69f53a39e3feefce06a1aa",
- "takenAt": "2026-12-20T13:33:22Z",
+ "takenAt": "2026-12-23T03:18:12Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

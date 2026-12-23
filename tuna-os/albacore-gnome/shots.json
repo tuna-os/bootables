@@ -2,7 +2,7 @@
  "id": "albacore-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/albacore@sha256:1926afd078a56202442805cf8743c835ae65e6fed258242535791f928edbf768",
- "takenAt": "2026-12-20T12:58:37Z",
+ "takenAt": "2026-12-23T02:30:32Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,30 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

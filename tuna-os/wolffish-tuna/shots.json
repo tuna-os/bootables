@@ -2,7 +2,7 @@
  "id": "wolffish-tuna",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/wolffish@sha256:78def03c85536509706d7ae3acb0ab76f39676167a408818c363d8d8f2f2e7e5",
- "takenAt": "2026-12-20T13:25:35Z",
+ "takenAt": "2026-12-23T03:15:14Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,22 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Ptyxis, the terminal"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

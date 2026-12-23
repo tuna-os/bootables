@@ -1,8 +1,8 @@
 {
  "id": "silverblue-main",
  "owner": "ublue-os",
- "ref": "ghcr.io/ublue-os/silverblue-main@sha256:4cdb8c9af210ce077293302bf3d6fa673d88f20a1c8221c0371da628a4aa623b",
- "takenAt": "2026-12-20T14:13:04Z",
+ "ref": "ghcr.io/ublue-os/silverblue-main@sha256:d4886aacda2845a33a3eda142d6d56aa7d5d519ce00ac2f1f662921336a6b567",
+ "takenAt": "2026-12-23T04:24:03Z",
  "shots": [
   {
    "file": "1.webp",
@@ -15,6 +15,34 @@
   {
    "file": "3.webp",
    "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Files"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Software, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
+   "caption": "Files in the dark style"
   }
  ]
 }

@@ -497,28 +497,23 @@ def medley_spot(role: str, box, screen) -> tuple[int, int]:
     return x, y
 
 
-def move_window(qmp: "QMP", cam: "Camera", step: int, before: Path, box, spot, label: str):
-    """Move the focused window until its measured place is the spot."""
-    sx = sy = float(step)
-    for _ in range(3):
-        dx, dy = spot[0] - box[0], spot[1] - box[1]
-        # Measuring is only good to a cell of 16 pixels, so close is enough.
-        if abs(dx) <= max(16, sx) and abs(dy) <= max(16, sy):
-            break
-        nx, ny = round(dx / sx), round(dy / sy)
-        key_steps(qmp, kbd_move(nx, ny))
-        now = cam.settle(2, 2, 3, 15, label)
-        moved = window_box(before, now) if now else None
-        if moved is None:
-            break
-        # Learn how far one arrow really moves a window here.
-        if abs(nx) >= 3 and abs(moved[0] - box[0]) > 2:
-            sx = abs(moved[0] - box[0]) / abs(nx)
-        if abs(ny) >= 3 and abs(moved[1] - box[1]) > 2:
-            sy = abs(moved[1] - box[1]) / abs(ny)
-        box = moved
-        print(f"{label}: now at {box[0]},{box[1]} for {spot[0]},{spot[1]}")
-    return box
+# How far a window is nudged to the right to find it. Only the focused window
+# moves, so the change between the frames before and after the nudge is that
+# window alone. Measuring a window as it opens also picks up the windows
+# behind it, which redraw their title bars as they lose focus.
+NUDGE = 5
+
+
+def nudge_box(qmp: "QMP", cam: "Camera", step: int, label: str):
+    """Find the focused window by nudging it: its box, after the nudge, or
+    None when the window didn't move."""
+    first = cam.frame()
+    key_steps(qmp, kbd_move(NUDGE, 0))
+    after = cam.settle(2, 2, 3, 15, label)
+    seen = window_box(first, after) if after else None
+    if seen is None or seen[2] - seen[0] < NUDGE * step + 64:
+        return None
+    return (seen[0] + NUDGE * step, seen[1], seen[2], seen[3])
 
 
 def alt_tab(qmp: "QMP", times: int) -> None:
@@ -587,24 +582,25 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                     continue
                 cam.settle(4, 2, 8, 60, "medley settings")
         if step:
-            now = cam.frame()
-            box = window_box(before, now)
+            box = nudge_box(qmp, cam, step, f"medley {role}")
             print(f"medley {role}: window at {box}")
             if box and role == "terminal":
                 w, h = box[2] - box[0], box[3] - box[1]
                 grow = (round((TERMINAL_SIZE[0] - w) / step), round((TERMINAL_SIZE[1] - h) / step))
                 if grow[0] > 0 or grow[1] > 0:
                     key_steps(qmp, kbd_resize(*grow))
-                    now = cam.settle(2, 2, 3, 15, "medley terminal")
-                    box = (window_box(before, now) if now else None) or box
+                    cam.settle(2, 2, 3, 15, "medley terminal")
+                    box = nudge_box(qmp, cam, step, "medley terminal") or box
                     print(f"medley terminal: grown to {box}")
-            if box:
+            if box is None:
+                # This desktop didn't move the window from the keyboard.
+                print(f"medley {role}: could not be placed, so the medley is left out")
+                misplaced = True
+            else:
                 spot = medley_spot(role, box, screen)
-                box = move_window(qmp, cam, step, before, box, spot, f"medley {role}")
-                if abs(box[0] - spot[0]) > 100 or abs(box[1] - spot[1]) > 100:
-                    # This desktop didn't move the window where it was sent.
-                    print(f"medley {role}: could not be placed, so the medley is left out")
-                    misplaced = True
+                key_steps(qmp, kbd_move(round((spot[0] - box[0]) / step), round((spot[1] - box[1]) / step)))
+                cam.settle(2, 2, 3, 15, f"medley {role}")
+                print(f"medley {role}: moved to about {spot[0]},{spot[1]}")
             placed.append(role)
         if role == "terminal":
             # Plain fastfetch, so the system's own logo and settings show (an

@@ -1380,16 +1380,16 @@ def escape_hatch_moves() -> dict[str, dict]:
     try:
         req = urllib.request.Request(ESCAPE_HATCH_MIGRATE_CATALOG, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=30) as r:
-            data = json.load(r)
+            return moves_from_catalog(json.load(r))
     except Exception as exc:  # noqa: BLE001
         print(f"::warning::Escape Hatch's migrate catalog could not be read ({exc}); no move links this time")
         return {}
-    return moves_from_catalog(data)
 
 
 def moves_from_catalog(data: dict) -> dict[str, dict]:
     out: dict[str, dict] = {}
-    for entry in data.get("entries", []) if isinstance(data, dict) else []:
+    entries = data.get("entries") if isinstance(data, dict) else None
+    for entry in entries if isinstance(entries, list) else []:
         eid = entry.get("id") if isinstance(entry, dict) else None
         if not isinstance(eid, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", eid):
             continue

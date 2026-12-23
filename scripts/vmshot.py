@@ -103,7 +103,11 @@ def cmd_credentials(args) -> int:
             f"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
         "tmpfiles.extra": (f"d /home/{USER} 0700 {USER} {USER} -\n"
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
-                           f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
+                           f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"
+                           # Plasma's first-run setup (Fedora KDE, Aurora, Kyanite) runs
+                           # before the login screen until this file exists, and asks to
+                           # create an account instead of letting the demo account in.
+                           "f /etc/plasma-setup-done 0644 root root - yes\n"),
     }
     # The showcase helper (scripts/vm-show.sh) opens apps in the demo
     # session when the screenshot script asks over a virtio port. It reads

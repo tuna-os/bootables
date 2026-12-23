@@ -408,6 +408,8 @@ def kbd_move(right: int, down: int) -> list:
 # before and after the move, so a desktop that moves further or places new
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
+# Desktops that tile windows side by side on their own.
+TILING = {"niri", "sway", "hyprland"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -625,10 +627,17 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             print(f"medley gaps: {show.ask('gaps')}")
             chord(qmp, *ARRANGE_ALL[desktop])
             cam.settle(3, 2, 6, 30, "medley tiling")
-        elif desktop == "kde":
-            # Plasma places windows from a KWin script the helper runs.
-            print(f"medley arrange: {show.ask('arrange')}")
+        elif not step:
+            # Plasma places windows from a KWin script the helper runs, also
+            # where a listing names another desktop (Bazzite's Deck images
+            # sign in to Plasma). Tiling desktops lay windows out themselves;
+            # anywhere else they would pile up in the middle.
+            arranged = show.ask("arrange")
+            print(f"medley arrange: {arranged}")
             cam.settle(3, 2, 6, 30, "medley arrange")
+            if arranged != "arranged" and desktop not in TILING:
+                print("medley: this desktop can't lay the windows out, so the medley is left out")
+                misplaced = True
         shot = cam.settle(3, 2, 6, 30, "medley")
         if misplaced:
             print("::notice::left out 'A few of its apps together' because a window could not be placed")

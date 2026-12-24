@@ -38,7 +38,7 @@ session_env() {
     comm=$(cat "$d/comm" 2>/dev/null) || continue
     case " $SESSION_PROCS " in *" $comm "*) ;; *) continue;; esac
     echo "session environment from $comm, with $sock" >&2
-    { read_environ "$d" | grep -E '^(XAUTHORITY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
+    { tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -E '^(XAUTHORITY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
       echo "WAYLAND_DISPLAY=$sock"; echo "XDG_RUNTIME_DIR=$run"
       [ -S "$run/bus" ] && echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus"; }
     return 0
@@ -46,14 +46,8 @@ session_env() {
   return 1
 }
 
-# A process stuck on a hung file system (a portal's FUSE mount) blocks a
-# read of its environment, so give up on it after a moment.
-read_environ() {
-  timeout -s KILL 3 cat "$1/environ" 2>/dev/null | tr '\0' '\n'
-}
-
 env_of() {
-  e=$(read_environ "$1") || return 1
+  e=$(tr '\0' '\n' < "$1/environ" 2>/dev/null) || return 1
   printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || return 1
   if ! printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS='; then
     # Sessions started by systemd keep the bus at its usual place.
@@ -307,7 +301,7 @@ dark() {
 close_new() {
   for pid in $(demo_pids); do
     case "$1" in *" $pid "*) continue;; esac
-    cmd=$(timeout -s KILL 3 cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
     case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
     kill "$pid" 2>/dev/null && killed="$killed $pid"
   done

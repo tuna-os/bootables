@@ -38,7 +38,7 @@ session_env() {
     comm=$(cat "$d/comm" 2>/dev/null) || continue
     case " $SESSION_PROCS " in *" $comm "*) ;; *) continue;; esac
     echo "session environment from $comm, with $sock" >&2
-    { tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -E '^(XAUTHORITY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
+    { read_environ "$d" | grep -E '^(XAUTHORITY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
       echo "WAYLAND_DISPLAY=$sock"; echo "XDG_RUNTIME_DIR=$run"
       [ -S "$run/bus" ] && echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus"; }
     return 0
@@ -46,8 +46,14 @@ session_env() {
   return 1
 }
 
+# A process stuck on a hung file system (a portal's FUSE mount) blocks a
+# read of its environment, so give up on it after a moment.
+read_environ() {
+  timeout -s KILL 3 cat "$1/environ" 2>/dev/null | tr '\0' '\n'
+}
+
 env_of() {
-  e=$(tr '\0' '\n' < "$1/environ" 2>/dev/null) || return 1
+  e=$(read_environ "$1") || return 1
   printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || return 1
   if ! printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS='; then
     # Sessions started by systemd keep the bus at its usual place.
@@ -301,7 +307,7 @@ dark() {
 close_new() {
   for pid in $(demo_pids); do
     case "$1" in *" $pid "*) continue;; esac
-    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    cmd=$(timeout -s KILL 3 cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')
     case $cmd in ''|*dbus-daemon*|*dbus-broker*|*systemd*|*pipewire*|*wireplumber*) continue;; esac
     kill "$pid" 2>/dev/null && killed="$killed $pid"
   done
@@ -484,7 +490,7 @@ report() {
     # shellcheck disable=SC2086
     ls -d $SESSION_DIRS 2>/dev/null | tr '\n' ' '; echo
     grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
-    ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
+    timeout -s KILL 10 ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
     timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null

@@ -331,10 +331,16 @@ close_app() {
 # screen that looks like a desktop is not one.
 has_session() {
   command -v loginctl >/dev/null 2>&1 || { session_env >/dev/null 2>&1 && echo yes || echo no; return; }
-  for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
-    info=$(loginctl show-session "$s" -p Name -p Class -p Type 2>/dev/null | tr '\n' ' ')
-    case " $info " in *" Name=$U "*" Class=user "*) ;; *) continue;; esac
-    case " $info " in *" Type=wayland "*|*" Type=x11 "*) echo yes; return;; esac
+  for s in $(timeout 10 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    info=$(timeout 10 loginctl show-session "$s" -p Name -p Class -p Type -p State 2>/dev/null | tr '\n' ' ')
+    case " $info " in *" Name=$U "*) ;; *) continue;; esac
+    case " $info " in *" Class=user "*) ;; *) continue;; esac
+    case " $info " in *" State=closing "*) continue;; esac
+    # A session that ended at once (a desktop that failed to start) can
+    # still be listed, so also look for its compositor or panel.
+    case " $info " in *" Type=wayland "*|*" Type=x11 "*)
+      session_env >/dev/null 2>&1 && { echo yes; return; };;
+    esac
   done
   # Some session starters leave the type as tty, so also take a running
   # compositor or panel as a session.
@@ -343,10 +349,14 @@ has_session() {
 
 # The session file to start for the listing's desktop: the one whose name
 # matches it, or the first Wayland session, or the first X session.
+# NixOS keeps its session files under /run/current-system, or only in the
+# display manager's own list in the Nix store. The patterns are expanded
+# where the list is read.
+SESSION_DIRS="/usr/share/wayland-sessions /run/current-system/sw/share/wayland-sessions /nix/store/*-desktops/share/wayland-sessions /usr/share/xsessions /run/current-system/sw/share/xsessions /nix/store/*-desktops/share/xsessions"
 session_file() {
   # By file name, shown name or desktop name, since Xfce on Wayland, say,
   # can be xfwl4.desktop named "Xfce Session (Wayland)".
-  for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
+  for dir in $SESSION_DIRS; do
     for f in "$dir"/*.desktop; do
       [ -f "$f" ] || continue
       [ -n "$1" ] || break
@@ -356,7 +366,7 @@ session_file() {
   done
   # Otherwise the first session, leaving out plain compositors that only
   # show a terminal.
-  for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
+  for dir in $SESSION_DIRS; do
     for f in "$dir"/*.desktop; do
       [ -f "$f" ] || continue
       case $(basename "$f" .desktop) in weston*|cage*|*kiosk*|gamescope*) continue;; esac
@@ -370,24 +380,48 @@ session_file() {
 # for login screens the keyboard can't get past, then start the display
 # manager again so it takes effect.
 autologin() {
+  echo "autologin: start $(date +%T)" >&2
   dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
   if [ -z "$dm" ] || [ "$dm" = display-manager ]; then
     for c in greetd sddm gdm lightdm lxdm ly; do
-      systemctl is-active -q "$c" 2>/dev/null && { dm=$c; break; }
+      timeout 10 systemctl cat "$c.service" >/dev/null 2>&1 && { dm=$c; break; }
     done
   fi
+  echo "autologin: display manager ${dm:-none} $(date +%T)" >&2
   want=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
   case $want in ''|other|none|tuna) want="";; kde) want=plasma;; esac
   f=$(session_file "$want") || { echo "none: no session file"; return; }
+  echo "autologin: session $f $(date +%T)" >&2
   name=$(basename "$f" .desktop)
-  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1)
+  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g' | tr -d '\t\r')
   case $dm in
     greetd)
-      conf=/etc/greetd/config.toml
-      [ -f "$conf" ] || { mkdir -p /etc/greetd; cp /usr/etc/greetd/config.toml "$conf" 2>/dev/null || : > "$conf"; }
-      sed -i '/^\[initial_session\]/,/^\[/{/^\[initial_session\]/d;/^\[/!d}' "$conf"
+      # Start greetd on a copy of its own settings with an automatic login
+      # added, through a drop-in that lasts until the next boot. Its settings
+      # can live in the Nix store (Icefish), so the copy goes under /run.
+      argv=$(timeout 10 systemctl show greetd.service -p ExecStart --value 2>/dev/null | sed -n 's/.*argv\[\]=\([^;]*\);.*/\1/p' | head -n 1)
+      argv=$(printf '%s' "$argv" | sed 's/ *$//')
+      [ -n "$argv" ] || argv="$(command -v greetd)"
+      echo "autologin: greetd runs as $argv $(date +%T)" >&2
+      src=$(printf '%s\n' "$argv" | sed -n 's/.*\(--config\|-c\) \{1,\}\([^ ]*\).*/\2/p')
+      [ -f "$src" ] || src=/etc/greetd/config.toml
+      [ -f "$src" ] || src=/usr/etc/greetd/config.toml
+      new=/run/bootables-greetd.toml
+      { [ -f "$src" ] && sed '/^\[initial_session\]/,/^\[/{/^\[initial_session\]/d;/^\[/!d}' "$src"; } > "$new"
       case $f in */xsessions/*) ex="startx $ex";; esac
-      printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$ex" "$U" >> "$conf";;
+      # A TOML string takes no bare backslash or double quote.
+      tex=$(printf '%s' "$ex" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$tex" "$U" >> "$new"
+      case " $argv " in
+        *" --config "*|*" -c "*) argv=$(printf '%s\n' "$argv" | sed "s#\(--config\|-c\) \{1,\}[^ ]*#--config $new#");;
+        *) argv="$argv --config $new";;
+      esac
+      mkdir -p /run/systemd/system/greetd.service.d
+      printf '[Service]\nExecStart=\nExecStart=%s\n' "$argv" > /run/systemd/system/greetd.service.d/zz-bootables-autologin.conf
+      # greetd signs in automatically once a boot, and its run file says
+      # it already has.
+      rf=$(sed -n 's/^ *runfile *= *"\(.*\)".*/\1/p' "$new" | head -n 1)
+      rm -f /run/greetd.run ${rf:+"$rf"};;
     sddm)
       mkdir -p /etc/sddm.conf.d
       printf '[Autologin]\nUser=%s\nSession=%s.desktop\n' "$U" "$name" > /etc/sddm.conf.d/zz-bootables-autologin.conf;;
@@ -404,8 +438,35 @@ autologin() {
     *) echo "none: display manager ${dm:-unknown}"; return;;
   esac
   echo "autologin: $dm with $name ($ex)" >&2
-  systemctl restart "$dm" >/dev/null 2>&1 || { echo "none: $dm did not restart"; return; }
+  # Answer first and restart after: on a busy system a restart can take
+  # longer than the screenshot script waits.
+  (sleep 1; timeout 120 systemctl daemon-reload; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm") >/dev/null 2>&1 &
   echo "restarted $dm $name"
+}
+
+# What the screenshot script prints when signing in or opening apps went
+# wrong, on one line: the sessions, the login screen's and the demo
+# account's recent log, and the login screen's settings.
+report() {
+  UID_DEMO=$(id -u "$U" 2>/dev/null)
+  dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
+  out=$( {
+    echo "dm=$dm default=$(systemctl get-default 2>/dev/null)"
+    loginctl list-sessions --no-legend 2>/dev/null
+    for s in $(timeout 5 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+      timeout 5 loginctl show-session "$s" -p Name -p Class -p Type -p State -p VTNr 2>/dev/null | tr '\n' ' '; echo
+    done
+    # shellcheck disable=SC2086
+    ls -d $SESSION_DIRS 2>/dev/null | tr '\n' ' '; echo
+    grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
+    ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
+    ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
+    timeout 15 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
+    timeout 15 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
+    timeout 15 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
+  } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000 )
+  # Exactly one line back, or the next answers would be out of step.
+  printf '%s\n' "$out"
 }
 
 # COSMIC reads its tiling gap from the theme when the session starts, so set
@@ -445,6 +506,7 @@ while :; do
       dark) dark >&3;;
       arrange) arrange >&3;;
       session) has_session >&3;;
+      report) report >&3;;
       autologin) autologin "$2" >&3;;
       desktop) { session_env 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -n 1 | grep . || echo "none"; } >&3;;
       gaps) gaps on >&3;;

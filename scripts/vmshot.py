@@ -111,7 +111,10 @@ def cmd_credentials(args) -> int:
                            # Zena and Nizho run their own first-run setup as a setup
                            # account until these exist, and never show the login screen.
                            "f /var/lib/zena-setup.done 0644 root root - yes\n"
-                           "f /var/lib/nizho-firstboot-done 0644 root root - yes\n"),
+                           "f /var/lib/nizho-firstboot-done 0644 root root - yes\n"
+                           # wayblue's River copies its start-up file into this folder
+                           # at sign-in, and starts with a blank screen when it is missing.
+                           f"d /home/{USER}/.config/river 0755 {USER} {USER} -\n"),
     }
     # The showcase helper (scripts/vm-show.sh) opens apps in the demo
     # session when the screenshot script asks over a virtio port. It reads
@@ -417,7 +420,7 @@ def kbd_move(right: int, down: int) -> list:
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
 # Desktops that tile windows side by side on their own.
-TILING = {"niri", "sway", "hyprland", "qtile"}
+TILING = {"niri", "sway", "hyprland", "qtile", "river"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -566,11 +569,12 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     base = cam.frame()
     show.ask("mark")
     opened = 0
+    reported = False
     if desktop not in MOVE_STEP and desktop not in ARRANGE_ALL and desktop not in TILING and desktop != "kde":
         # The listing names something else (Bazzite's Deck images say
         # gamescope); ask the session which desktop it really is.
         seen = show.ask("desktop").lower()
-        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "niri", "sway", "hyprland"):
+        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "river", "niri", "sway", "hyprland"):
             if name in seen:
                 print(f"medley: the session is {seen}, so it is laid out as {name}")
                 desktop = name
@@ -599,6 +603,10 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         cur = cam.frame()
         if not cam.wait_for_change(cur, 90, f"medley {role}"):
             print(f"medley {role}: no window appeared")
+            if not opened and not reported:
+                # The app started but nothing showed: say what the VM sees.
+                reported = True
+                print(f"what the VM says: {show.ask('report')}")
             continue
         opened += 1
         cam.settle(5, 3, 45, 150, f"medley {role}") if role == "software" else cam.settle(4, 2, 8, 60, f"medley {role}")
@@ -883,6 +891,7 @@ def cmd_capture(args) -> int:
                     session = ask_helper(args.show, "session")
             if session == "no":
                 print(f"::notice::{args.owner}/{args.id}: the demo account has no desktop session, so no signed-in pictures")
+                print(f"what the VM says: {ask_helper(args.show, 'report')}")
             else:
                 consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
                 press(qmp, "meta_l")

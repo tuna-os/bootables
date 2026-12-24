@@ -332,9 +332,15 @@ close_app() {
 has_session() {
   command -v loginctl >/dev/null 2>&1 || { session_env >/dev/null 2>&1 && echo yes || echo no; return; }
   for s in $(timeout 10 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
-    info=$(timeout 10 loginctl show-session "$s" -p Name -p Class -p Type 2>/dev/null | tr '\n' ' ')
-    case " $info " in *" Name=$U "*" Class=user "*) ;; *) continue;; esac
-    case " $info " in *" Type=wayland "*|*" Type=x11 "*) echo yes; return;; esac
+    info=$(timeout 10 loginctl show-session "$s" -p Name -p Class -p Type -p State 2>/dev/null | tr '\n' ' ')
+    case " $info " in *" Name=$U "*) ;; *) continue;; esac
+    case " $info " in *" Class=user "*) ;; *) continue;; esac
+    case " $info " in *" State=closing "*) continue;; esac
+    # A session that ended at once (a desktop that failed to start) can
+    # still be listed, so also look for its compositor or panel.
+    case " $info " in *" Type=wayland "*|*" Type=x11 "*)
+      session_env >/dev/null 2>&1 && { echo yes; return; };;
+    esac
   done
   # Some session starters leave the type as tty, so also take a running
   # compositor or panel as a session.

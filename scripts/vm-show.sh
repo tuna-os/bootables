@@ -376,6 +376,30 @@ session_file() {
   return 1
 }
 
+# After the login screen restarts into the demo account's session, end what
+# is left of the old login screen, which can keep hold of the screen, and
+# switch away and back so the new session draws (niri on Icefish).
+after_restart() {
+  for s in $(timeout 10 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    info=$(timeout 10 loginctl show-session "$s" -p Name -p Class -p State 2>/dev/null | tr '\n' ' ')
+    case " $info " in *" Name=$U "*) continue;; esac
+    case " $info " in *" Class=greeter "*|*" State=closing "*)
+      echo "ending old login screen session $s: $info" >&2
+      timeout 10 loginctl terminate-session "$s" 2>/dev/null;;
+    esac
+  done
+  command -v chvt >/dev/null 2>&1 || return 0
+  vt=""
+  for s in $(timeout 10 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    info=$(timeout 10 loginctl show-session "$s" -p Name -p Class -p VTNr 2>/dev/null | tr '\n' ' ')
+    case " $info " in *" Name=$U "*) ;; *) continue;; esac
+    case " $info " in *" Class=user "*) vt=$(printf '%s\n' "$info" | sed -n 's/.*VTNr=\([0-9]*\).*/\1/p');; esac
+  done
+  [ -n "$vt" ] && [ "$vt" != 0 ] || return 0
+  sleep 3; chvt 9; sleep 2; chvt "$vt"
+  echo "switched to VT $vt" >&2
+}
+
 # Sign the demo account in by the display manager's own automatic login,
 # for login screens the keyboard can't get past, then start the display
 # manager again so it takes effect.
@@ -440,7 +464,8 @@ autologin() {
   echo "autologin: $dm with $name ($ex)" >&2
   # Answer first and restart after: on a busy system a restart can take
   # longer than the screenshot script waits.
-  (sleep 1; timeout 120 systemctl daemon-reload; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm") >/dev/null 2>&1 &
+  (sleep 1; timeout 120 systemctl daemon-reload; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm"
+   sleep 8; after_restart) >/dev/null 2>&1 &
   echo "restarted $dm $name"
 }
 
@@ -461,9 +486,9 @@ report() {
     grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
     ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
-    timeout 15 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
-    timeout 15 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
-    timeout 15 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
+    timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
+    timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
+    timeout 5 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
   } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000 )
   # Exactly one line back, or the next answers would be out of step.
   printf '%s\n' "$out"

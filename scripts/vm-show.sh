@@ -214,16 +214,6 @@ tidy() {
   # A process name stops at 15 characters, so match COSMIC's by command line.
   pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
   pkill -u "$U" -f gnome-initial-setup >/dev/null 2>&1
-  # River shows no windows until a layout program runs, which its own
-  # example start-up file starts. Start that one where nothing else did.
-  if pgrep -u "$U" -x river >/dev/null 2>&1 && ! pgrep -u "$U" -x rivertile >/dev/null 2>&1 \
-     && command -v rivertile >/dev/null 2>&1 && env_lines=$(session_env); then
-    vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
-    # shellcheck disable=SC2086
-    as_user env $vars riverctl default-layout rivertile >/dev/null 2>&1
-    # shellcheck disable=SC2086
-    (as_user env $vars rivertile -view-padding 6 -outer-padding 6 >/dev/null 2>&1 &)
-  fi
   echo "tidied"
 }
 
@@ -382,15 +372,18 @@ session_file() {
 # for login screens the keyboard can't get past, then start the display
 # manager again so it takes effect.
 autologin() {
+  echo "autologin: start $(date +%T)" >&2
   dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
   if [ -z "$dm" ] || [ "$dm" = display-manager ]; then
     for c in greetd sddm gdm lightdm lxdm ly; do
       timeout 10 systemctl cat "$c.service" >/dev/null 2>&1 && { dm=$c; break; }
     done
   fi
+  echo "autologin: display manager ${dm:-none} $(date +%T)" >&2
   want=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
   case $want in ''|other|none|tuna) want="";; kde) want=plasma;; esac
   f=$(session_file "$want") || { echo "none: no session file"; return; }
+  echo "autologin: session $f $(date +%T)" >&2
   name=$(basename "$f" .desktop)
   ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g' | tr -d '\t\r')
   case $dm in
@@ -401,6 +394,7 @@ autologin() {
       argv=$(timeout 10 systemctl show greetd.service -p ExecStart --value 2>/dev/null | sed -n 's/.*argv\[\]=\([^;]*\);.*/\1/p' | head -n 1)
       argv=$(printf '%s' "$argv" | sed 's/ *$//')
       [ -n "$argv" ] || argv="$(command -v greetd)"
+      echo "autologin: greetd runs as $argv $(date +%T)" >&2
       src=$(printf '%s\n' "$argv" | sed -n 's/.*\(--config\|-c\) \{1,\}\([^ ]*\).*/\2/p')
       [ -f "$src" ] || src=/etc/greetd/config.toml
       [ -f "$src" ] || src=/usr/etc/greetd/config.toml
@@ -460,7 +454,7 @@ report() {
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
     timeout 15 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 15 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
-    cat /tmp/bootables-show.log 2>/dev/null | tail -n 15
+    timeout 15 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
   } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000
   echo
 }

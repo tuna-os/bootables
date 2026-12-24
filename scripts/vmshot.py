@@ -417,7 +417,7 @@ def kbd_move(right: int, down: int) -> list:
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
 # Desktops that tile windows side by side on their own.
-TILING = {"niri", "sway", "hyprland", "qtile"}
+TILING = {"niri", "sway", "hyprland", "qtile", "river"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -571,7 +571,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         # The listing names something else (Bazzite's Deck images say
         # gamescope); ask the session which desktop it really is.
         seen = show.ask("desktop").lower()
-        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "niri", "sway", "hyprland"):
+        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "river", "niri", "sway", "hyprland"):
             if name in seen:
                 print(f"medley: the session is {seen}, so it is laid out as {name}")
                 desktop = name

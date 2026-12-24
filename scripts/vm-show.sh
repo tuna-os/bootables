@@ -214,6 +214,16 @@ tidy() {
   # A process name stops at 15 characters, so match COSMIC's by command line.
   pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
   pkill -u "$U" -f gnome-initial-setup >/dev/null 2>&1
+  # River shows no windows until a layout program runs, which its own
+  # example start-up file starts. Start that one where nothing else did.
+  if pgrep -u "$U" -x river >/dev/null 2>&1 && ! pgrep -u "$U" -x rivertile >/dev/null 2>&1 \
+     && command -v rivertile >/dev/null 2>&1 && env_lines=$(session_env); then
+    vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+    # shellcheck disable=SC2086
+    as_user env $vars riverctl default-layout rivertile >/dev/null 2>&1
+    # shellcheck disable=SC2086
+    (as_user env $vars rivertile -view-padding 6 -outer-padding 6 >/dev/null 2>&1 &)
+  fi
   echo "tidied"
 }
 
@@ -382,7 +392,7 @@ autologin() {
   case $want in ''|other|none|tuna) want="";; kde) want=plasma;; esac
   f=$(session_file "$want") || { echo "none: no session file"; return; }
   name=$(basename "$f" .desktop)
-  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1)
+  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed -E 's/ *%[fFuUdDnNickvm]//g' | tr -d '\t\r')
   case $dm in
     greetd)
       # Start greetd on a copy of its own settings with an automatic login
@@ -397,14 +407,15 @@ autologin() {
       new=/run/bootables-greetd.toml
       { [ -f "$src" ] && sed '/^\[initial_session\]/,/^\[/{/^\[initial_session\]/d;/^\[/!d}' "$src"; } > "$new"
       case $f in */xsessions/*) ex="startx $ex";; esac
-      printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$ex" "$U" >> "$new"
+      # A TOML string takes no bare backslash or double quote.
+      tex=$(printf '%s' "$ex" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$tex" "$U" >> "$new"
       case " $argv " in
         *" --config "*|*" -c "*) argv=$(printf '%s\n' "$argv" | sed "s#\(--config\|-c\) \{1,\}[^ ]*#--config $new#");;
         *) argv="$argv --config $new";;
       esac
       mkdir -p /run/systemd/system/greetd.service.d
       printf '[Service]\nExecStart=\nExecStart=%s\n' "$argv" > /run/systemd/system/greetd.service.d/zz-bootables-autologin.conf
-      timeout 30 systemctl daemon-reload >/dev/null 2>&1
       # greetd signs in automatically once a boot, and its run file says
       # it already has.
       rf=$(sed -n 's/^ *runfile *= *"\(.*\)".*/\1/p' "$new" | head -n 1)
@@ -427,7 +438,7 @@ autologin() {
   echo "autologin: $dm with $name ($ex)" >&2
   # Answer first and restart after: on a busy system a restart can take
   # longer than the screenshot script waits.
-  (sleep 1; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm") >/dev/null 2>&1 &
+  (sleep 1; timeout 120 systemctl daemon-reload; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm") >/dev/null 2>&1 &
   echo "restarted $dm $name"
 }
 

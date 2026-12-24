@@ -448,7 +448,7 @@ autologin() {
 report() {
   UID_DEMO=$(id -u "$U" 2>/dev/null)
   dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
-  {
+  out=$( {
     echo "dm=$dm default=$(systemctl get-default 2>/dev/null)"
     loginctl list-sessions --no-legend 2>/dev/null
     for s in $(timeout 5 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
@@ -461,8 +461,9 @@ report() {
     timeout 15 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 15 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
     timeout 15 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
-  } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000
-  echo
+  } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000 )
+  # Exactly one line back, or the next answers would be out of step.
+  printf '%s\n' "$out"
 }
 
 # COSMIC reads its tiling gap from the theme when the session starts, so set

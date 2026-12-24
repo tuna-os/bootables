@@ -1,12 +1,16 @@
 {
  "id": "icefish-niri",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:c07a31ac1ca51cd93223579ed288dbcb9ef5a6095ae3e8e1169571b2a56802f2",
- "takenAt": "2026-12-24T12:27:23Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:5b1f9f776fec1269339bacf4c773130db966b4a75b227f99130eaaf44b4a267d",
+ "takenAt": "2026-12-24T15:05:13Z",
  "shots": [
   {
    "file": "1.webp",
    "caption": "First screen after booting"
+  },
+  {
+   "file": "2.webp",
+   "caption": "Signed in"
   }
  ]
 }

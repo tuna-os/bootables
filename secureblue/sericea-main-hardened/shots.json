@@ -1,8 +1,8 @@
 {
  "id": "sericea-main-hardened",
  "owner": "secureblue",
- "ref": "ghcr.io/secureblue/sericea-main-hardened@sha256:e080efa473015f9f0d442403d0450f78bd86e9050535a215980704c3fc5a4f32",
- "takenAt": "2026-12-23T02:06:54Z",
+ "ref": "ghcr.io/secureblue/sericea-main-hardened@sha256:0cf536201e77e366ef8f6c0482097f8381d54b0adc24abde7628a6c2b48d1ef9",
+ "takenAt": "2026-12-24T14:53:48Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,22 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Thunar File Manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Foot, the terminal"
   }
  ]
 }

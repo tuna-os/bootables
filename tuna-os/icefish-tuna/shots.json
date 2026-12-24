@@ -1,8 +1,8 @@
 {
  "id": "icefish-tuna",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:891153313923a8b42a521fc8009a45b74bca27370790a6076e003c1e096a8d63",
- "takenAt": "2026-12-23T02:51:37Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:77575c56279c4d3a7bd283fbbfb48ff598ac69f9b22bd7e585c7eee181ad2cbb",
+ "takenAt": "2026-12-24T14:51:11Z",
  "shots": [
   {
    "file": "1.webp",
@@ -18,22 +18,26 @@
   },
   {
    "file": "4.webp",
-   "caption": "Files"
+   "caption": "A few of its apps together"
   },
   {
    "file": "5.webp",
-   "caption": "Software, the app store"
+   "caption": "Files"
   },
   {
    "file": "6.webp",
-   "caption": "Settings"
+   "caption": "Bazaar, the app store"
   },
   {
    "file": "7.webp",
-   "caption": "Ptyxis, the terminal"
+   "caption": "Settings"
   },
   {
    "file": "8.webp",
+   "caption": "Ptyxis, the terminal"
+  },
+  {
+   "file": "9.webp",
    "caption": "Files in the dark style"
   }
  ]

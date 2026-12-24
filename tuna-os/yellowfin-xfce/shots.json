@@ -2,7 +2,7 @@
  "id": "yellowfin-xfce",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/yellowfin@sha256:71c742e9dd5fa66a97e0e8e3e43b0156cf7dafe09911a320b690e22e4651a5cb",
- "takenAt": "2026-12-24T12:17:23Z",
+ "takenAt": "2026-12-24T14:55:16Z",
  "shots": [
   {
    "file": "1.webp",
@@ -10,7 +10,23 @@
   },
   {
    "file": "2.webp",
-   "caption": "Signed in"
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "3.webp",
+   "caption": "Thunar File Manager"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Settings Manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Xfce Terminal"
   }
  ]
 }

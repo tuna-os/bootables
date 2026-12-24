@@ -2,7 +2,7 @@
  "id": "hyprland",
  "owner": "wayblueorg",
  "ref": "ghcr.io/wayblueorg/hyprland@sha256:c5ee5261612a4f1d8b24f04fe1101f6933ca37ee9a9a7ae779ff3396b4e55d3f",
- "takenAt": "2026-12-23T04:17:56Z",
+ "takenAt": "2026-12-24T14:39:59Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,18 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "4.webp",
+   "caption": "Thunar File Manager"
+  },
+  {
+   "file": "5.webp",
+   "caption": "kitty, the terminal"
   }
  ]
 }

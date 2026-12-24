@@ -609,7 +609,9 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         if step:
             box = nudge_box(qmp, cam, step, f"medley {role}")
             print(f"medley {role}: window at {box}")
-            if box and role == "terminal":
+            if box and role == "terminal" and extra == "fastfetch":
+                # Room for the system's own fastfetch logo; the short summary
+                # without fastfetch fits the window as it opens.
                 w, h = box[2] - box[0], box[3] - box[1]
                 grow = (round((TERMINAL_SIZE[0] - w) / step), round((TERMINAL_SIZE[1] - h) / step))
                 if grow[0] > 0 or grow[1] > 0:

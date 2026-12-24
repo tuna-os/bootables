@@ -342,12 +342,22 @@ class Showcase:
     ROLES = (("files", "the file manager", "file"), ("software", "the app store", "store"),
              ("settings", "the settings app", "settings"), ("terminal", "the terminal", "terminal"))
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, timeout: float = 90):
         self.sock = socket.socket(socket.AF_UNIX)
         # Finding the session and an app can take a while on a busy VM.
-        self.sock.settimeout(90)
+        self.sock.settimeout(timeout)
         self.sock.connect(path)
         self.f = self.sock.makefile("rw")
+
+    def sync(self) -> None:
+        """Skip answers left over from a question that timed out, so this
+        connection's answers line up with its questions."""
+        self.f.write("ping\n")
+        self.f.flush()
+        for _ in range(10):
+            if self.f.readline().strip() == "pong":
+                return
+        raise OSError("the helper's answers are out of step")
 
     def ask(self, line: str) -> str:
         self.f.write(line + "\n")
@@ -717,8 +727,10 @@ def ask_helper(path: str | None, line: str) -> str | None:
     if not path:
         return None
     try:
-        show = Showcase(path)
+        # Signing in and the report can be slow on a busy VM.
+        show = Showcase(path, timeout=180)
         try:
+            show.sync()
             return show.ask(line) or None
         finally:
             show.sock.close()
@@ -734,9 +746,7 @@ def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") 
     then the app grid and the dark style where the desktop has them."""
     try:
         show = Showcase(path)
-        if show.ask("ping") != "pong":
-            print("the showcase helper did not answer")
-            return
+        show.sync()
         # Close first-run windows (Plasma's welcome) so they don't sit
         # behind every app picture.
         print(f"tidy: {show.ask('tidy')}")

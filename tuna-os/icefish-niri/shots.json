@@ -1,8 +1,8 @@
 {
  "id": "icefish-niri",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:824da51f581deb709fe89b97e827d554710ec717c05cc4b657f870b358bdc3f6",
- "takenAt": "2026-12-24T16:59:02Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:820a6081530f5aa0537637894c2ce212bcf361147bb9ee12b0808646fcae636c",
+ "takenAt": "2026-12-24T20:40:56Z",
  "shots": [
   {
    "file": "1.webp",

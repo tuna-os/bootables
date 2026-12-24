@@ -2,7 +2,7 @@
  "id": "bluefin-lts",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/bluefin@sha256:0e56521394c8166643fa309927678ab16ad9229ebef6f12a85ddca95368f6e6d",
- "takenAt": "2026-12-23T04:13:16Z",
+ "takenAt": "2026-12-24T02:10:52Z",
  "shots": [
   {
    "file": "1.webp",
@@ -18,22 +18,26 @@
   },
   {
    "file": "4.webp",
-   "caption": "Files"
+   "caption": "A few of its apps together"
   },
   {
    "file": "5.webp",
-   "caption": "Settings"
+   "caption": "Files"
   },
   {
    "file": "6.webp",
-   "caption": "Terminal"
+   "caption": "Settings"
   },
   {
    "file": "7.webp",
-   "caption": "All apps"
+   "caption": "Terminal"
   },
   {
    "file": "8.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "9.webp",
    "caption": "Files in the dark style"
   }
  ]

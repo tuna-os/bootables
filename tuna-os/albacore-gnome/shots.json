@@ -2,7 +2,7 @@
  "id": "albacore-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/albacore@sha256:1926afd078a56202442805cf8743c835ae65e6fed258242535791f928edbf768",
- "takenAt": "2026-12-23T02:30:32Z",
+ "takenAt": "2026-12-24T01:53:30Z",
  "shots": [
   {
    "file": "1.webp",
@@ -18,26 +18,30 @@
   },
   {
    "file": "4.webp",
-   "caption": "Files"
+   "caption": "A few of its apps together"
   },
   {
    "file": "5.webp",
-   "caption": "Bazaar, the app store"
+   "caption": "Files"
   },
   {
    "file": "6.webp",
-   "caption": "Settings"
+   "caption": "Bazaar, the app store"
   },
   {
    "file": "7.webp",
-   "caption": "Terminal"
+   "caption": "Settings"
   },
   {
    "file": "8.webp",
-   "caption": "All apps"
+   "caption": "Terminal"
   },
   {
    "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
    "caption": "Files in the dark style"
   }
  ]

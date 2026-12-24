@@ -1,8 +1,8 @@
 {
  "id": "vauxite",
  "owner": "winblues",
- "ref": "ghcr.io/winblues/vauxite@sha256:ca0f1bf6652ea391108cc44df4ce82518213278ea4a635ed3ddbef89c3bf1243",
- "takenAt": "2026-12-23T04:41:36Z",
+ "ref": "ghcr.io/winblues/vauxite@sha256:55d25f7e2e71394538b8cb1166d2ff278fb5dc2cd48c8451da087fec2b7097a0",
+ "takenAt": "2026-12-24T02:16:55Z",
  "shots": [
   {
    "file": "1.webp",
@@ -14,14 +14,18 @@
   },
   {
    "file": "3.webp",
-   "caption": "Thunar File Manager"
+   "caption": "A few of its apps together"
   },
   {
    "file": "4.webp",
-   "caption": "Settings Manager"
+   "caption": "Thunar File Manager"
   },
   {
    "file": "5.webp",
+   "caption": "Settings Manager"
+  },
+  {
+   "file": "6.webp",
    "caption": "Xfce Terminal"
   }
  ]

@@ -2,7 +2,7 @@
  "id": "bazzite-gnome",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/bazzite-gnome@sha256:c41d1e7cab0b72bf3c3ec283bfac517fa706eb8d2d34057af98b6299705427fe",
- "takenAt": "2026-12-23T03:56:07Z",
+ "takenAt": "2026-12-24T01:55:28Z",
  "shots": [
   {
    "file": "1.webp",
@@ -18,26 +18,30 @@
   },
   {
    "file": "4.webp",
-   "caption": "Files"
+   "caption": "A few of its apps together"
   },
   {
    "file": "5.webp",
-   "caption": "Bazaar, the app store"
+   "caption": "Files"
   },
   {
    "file": "6.webp",
-   "caption": "Settings"
+   "caption": "Bazaar, the app store"
   },
   {
    "file": "7.webp",
-   "caption": "Terminal"
+   "caption": "Settings"
   },
   {
    "file": "8.webp",
-   "caption": "All apps"
+   "caption": "Terminal"
   },
   {
    "file": "9.webp",
+   "caption": "All apps"
+  },
+  {
+   "file": "10.webp",
    "caption": "Files in the dark style"
   }
  ]

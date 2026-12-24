@@ -2,7 +2,7 @@
  "id": "ohio",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/ohio@sha256:e0f299f688187cf2e6380a320040bb688bb195963bd5466810e10eddcb0c752e",
- "takenAt": "2026-12-23T03:01:45Z",
+ "takenAt": "2026-12-24T01:51:40Z",
  "shots": [
   {
    "file": "1.webp",
@@ -14,22 +14,26 @@
   },
   {
    "file": "3.webp",
-   "caption": "Files"
+   "caption": "A few of its apps together"
   },
   {
    "file": "4.webp",
-   "caption": "Bazaar, the app store"
+   "caption": "Files"
   },
   {
    "file": "5.webp",
-   "caption": "Settings"
+   "caption": "Bazaar, the app store"
   },
   {
    "file": "6.webp",
-   "caption": "Blueshell, the terminal"
+   "caption": "Settings"
   },
   {
    "file": "7.webp",
+   "caption": "Blueshell, the terminal"
+  },
+  {
+   "file": "8.webp",
    "caption": "Files in the dark style"
   }
  ]

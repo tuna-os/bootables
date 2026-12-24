@@ -122,7 +122,10 @@ open_app() {
   # Settings opens on the page that shows the look, where the app takes one.
   if [ "$1" = settings ]; then
     case ${ex%% *} in
-      *gnome-control-center) ex="${ex%% *} appearance";;
+      *gnome-control-center)
+        # Ubuntu's Settings keeps the look on its own page.
+        if grep -q '^ID=ubuntu' /etc/os-release 2>/dev/null; then ex="${ex%% *} ubuntu"
+        else ex="${ex%% *} appearance"; fi;;
       *cosmic-settings) ex="${ex%% *} appearance";;
       *systemsettings) ex="${ex%% *} kcm_lookandfeel";;
     esac
@@ -186,6 +189,7 @@ tidy() {
   done
   # A process name stops at 15 characters, so match COSMIC's by command line.
   pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
+  pkill -u "$U" -f gnome-initial-setup >/dev/null 2>&1
   echo "tidied"
 }
 

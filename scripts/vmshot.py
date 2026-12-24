@@ -103,7 +103,11 @@ def cmd_credentials(args) -> int:
             f"echo {USER}:{PASSWORD} | chpasswd || usermod -p \\\"$$(openssl passwd -6 {PASSWORD})\\\" {USER}\"\n"),
         "tmpfiles.extra": (f"d /home/{USER} 0700 {USER} {USER} -\n"
                            f"d /home/{USER}/.config 0755 {USER} {USER} -\n"
-                           f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"),
+                           f"f /home/{USER}/.config/gnome-initial-setup-done 0644 {USER} {USER} - yes\n"
+                           # Plasma's first-run setup (Fedora KDE, Aurora, Kyanite) runs
+                           # before the login screen until this file exists, and asks to
+                           # create an account instead of letting the demo account in.
+                           "f /etc/plasma-setup-done 0644 root root - yes\n"),
     }
     # The showcase helper (scripts/vm-show.sh) opens apps in the demo
     # session when the screenshot script asks over a virtio port. It reads
@@ -408,6 +412,8 @@ def kbd_move(right: int, down: int) -> list:
 # before and after the move, so a desktop that moves further or places new
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
+# Desktops that tile windows side by side on their own.
+TILING = {"niri", "sway", "hyprland"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -430,6 +436,23 @@ def content_box(path: Path) -> tuple[int, int, int, int]:
     from PIL import Image
     im = Image.open(path).convert("L")
     return im.point(lambda p: 255 if p > 12 else 0).getbbox() or (0, 0, *im.size)
+
+
+def changed_box(before: Path, after: Path, cell: int = 16, top: int = 40):
+    """The box around everything that changed between two frames, below the
+    top bar (whose clock can tick in between)."""
+    from PIL import Image, ImageChops
+    a, b = Image.open(before).convert("L"), Image.open(after).convert("L")
+    if a.size != b.size:
+        return None
+    d = ImageChops.difference(a, b).point(lambda p: 255 if p > 24 else 0)
+    gw, gh = d.size[0] // cell, d.size[1] // cell
+    g = d.resize((gw, gh), Image.BOX)
+    on = [(x, y) for y in range(gh) for x in range(gw) if y * cell >= top and g.getpixel((x, y)) > 24]
+    if len(on) < 20:
+        return None
+    xs, ys = [c[0] for c in on], [c[1] for c in on]
+    return (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
 
 
 def window_box(before: Path, after: Path, cell: int = 16):
@@ -497,28 +520,25 @@ def medley_spot(role: str, box, screen) -> tuple[int, int]:
     return x, y
 
 
-def move_window(qmp: "QMP", cam: "Camera", step: int, before: Path, box, spot, label: str):
-    """Move the focused window until its measured place is the spot."""
-    sx = sy = float(step)
-    for _ in range(3):
-        dx, dy = spot[0] - box[0], spot[1] - box[1]
-        # Measuring is only good to a cell of 16 pixels, so close is enough.
-        if abs(dx) <= max(16, sx) and abs(dy) <= max(16, sy):
-            break
-        nx, ny = round(dx / sx), round(dy / sy)
-        key_steps(qmp, kbd_move(nx, ny))
-        now = cam.settle(2, 2, 3, 15, label)
-        moved = window_box(before, now) if now else None
-        if moved is None:
-            break
-        # Learn how far one arrow really moves a window here.
-        if abs(nx) >= 3 and abs(moved[0] - box[0]) > 2:
-            sx = abs(moved[0] - box[0]) / abs(nx)
-        if abs(ny) >= 3 and abs(moved[1] - box[1]) > 2:
-            sy = abs(moved[1] - box[1]) / abs(ny)
-        box = moved
-        print(f"{label}: now at {box[0]},{box[1]} for {spot[0]},{spot[1]}")
-    return box
+# How far a window is nudged to the right to find it. Only the focused window
+# moves, so the change between the frames before and after the nudge is that
+# window alone. Measuring a window as it opens also picks up the windows
+# behind it, which redraw their title bars as they lose focus.
+NUDGE = 5
+
+
+def nudge_box(qmp: "QMP", cam: "Camera", step: int, label: str):
+    """Find the focused window by nudging it: its box, after the nudge, or
+    None when the window didn't move."""
+    first = cam.frame()
+    key_steps(qmp, kbd_move(NUDGE, 0))
+    after = cam.settle(2, 2, 3, 15, label)
+    # Only the focused window moved, so everything that changed is that
+    # window: where it was and where it is now.
+    seen = changed_box(first, after) if after else None
+    if seen is None or seen[2] - seen[0] < NUDGE * step + 64:
+        return None
+    return (seen[0] + NUDGE * step, seen[1], seen[2], seen[3])
 
 
 def alt_tab(qmp: "QMP", times: int) -> None:
@@ -587,24 +607,33 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                     continue
                 cam.settle(4, 2, 8, 60, "medley settings")
         if step:
-            now = cam.frame()
-            box = window_box(before, now)
+            box = nudge_box(qmp, cam, step, f"medley {role}")
+            if box and box[2] >= screen[2] - 16:
+                # It runs past the right edge, so its width can't be seen:
+                # bring its left edge in to the left side and look again.
+                key_steps(qmp, kbd_move(round((screen[0] + 20 - box[0]) / step), 0))
+                cam.settle(2, 2, 3, 15, f"medley {role}")
+                box = nudge_box(qmp, cam, step, f"medley {role}") or box
             print(f"medley {role}: window at {box}")
-            if box and role == "terminal":
+            if box and role == "terminal" and extra == "fastfetch":
+                # Room for the system's own fastfetch logo; the short summary
+                # without fastfetch fits the window as it opens.
                 w, h = box[2] - box[0], box[3] - box[1]
                 grow = (round((TERMINAL_SIZE[0] - w) / step), round((TERMINAL_SIZE[1] - h) / step))
                 if grow[0] > 0 or grow[1] > 0:
                     key_steps(qmp, kbd_resize(*grow))
-                    now = cam.settle(2, 2, 3, 15, "medley terminal")
-                    box = (window_box(before, now) if now else None) or box
+                    cam.settle(2, 2, 3, 15, "medley terminal")
+                    box = nudge_box(qmp, cam, step, "medley terminal") or box
                     print(f"medley terminal: grown to {box}")
-            if box:
+            if box is None:
+                # This desktop didn't move the window from the keyboard.
+                print(f"medley {role}: could not be placed, so the medley is left out")
+                misplaced = True
+            else:
                 spot = medley_spot(role, box, screen)
-                box = move_window(qmp, cam, step, before, box, spot, f"medley {role}")
-                if abs(box[0] - spot[0]) > 100 or abs(box[1] - spot[1]) > 100:
-                    # This desktop didn't move the window where it was sent.
-                    print(f"medley {role}: could not be placed, so the medley is left out")
-                    misplaced = True
+                key_steps(qmp, kbd_move(round((spot[0] - box[0]) / step), round((spot[1] - box[1]) / step)))
+                cam.settle(2, 2, 3, 15, f"medley {role}")
+                print(f"medley {role}: moved to about {spot[0]},{spot[1]}")
             placed.append(role)
         if role == "terminal":
             # Plain fastfetch, so the system's own logo and settings show (an
@@ -629,10 +658,17 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
             print(f"medley gaps: {show.ask('gaps')}")
             chord(qmp, *ARRANGE_ALL[desktop])
             cam.settle(3, 2, 6, 30, "medley tiling")
-        elif desktop == "kde":
-            # Plasma places windows from a KWin script the helper runs.
-            print(f"medley arrange: {show.ask('arrange')}")
+        elif not step:
+            # Plasma places windows from a KWin script the helper runs, also
+            # where a listing names another desktop (Bazzite's Deck images
+            # sign in to Plasma). Tiling desktops lay windows out themselves;
+            # anywhere else they would pile up in the middle.
+            arranged = show.ask("arrange")
+            print(f"medley arrange: {arranged}")
             cam.settle(3, 2, 6, 30, "medley arrange")
+            if arranged != "arranged" and desktop not in TILING:
+                print("medley: this desktop can't lay the windows out, so the medley is left out")
+                misplaced = True
         shot = cam.settle(3, 2, 6, 30, "medley")
         if misplaced:
             print("::notice::left out 'A few of its apps together' because a window could not be placed")

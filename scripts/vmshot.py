@@ -599,6 +599,9 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         cur = cam.frame()
         if not cam.wait_for_change(cur, 90, f"medley {role}"):
             print(f"medley {role}: no window appeared")
+            if not opened and role == order[0]:
+                # The app started but nothing showed: say what the VM sees.
+                print(f"what the VM says: {show.ask('report')}")
             continue
         opened += 1
         cam.settle(5, 3, 45, 150, f"medley {role}") if role == "software" else cam.settle(4, 2, 8, 60, f"medley {role}")
@@ -883,6 +886,7 @@ def cmd_capture(args) -> int:
                     session = ask_helper(args.show, "session")
             if session == "no":
                 print(f"::notice::{args.owner}/{args.id}: the demo account has no desktop session, so no signed-in pictures")
+                print(f"what the VM says: {ask_helper(args.show, 'report')}")
             else:
                 consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
                 press(qmp, "meta_l")

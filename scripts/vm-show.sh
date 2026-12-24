@@ -404,8 +404,32 @@ autologin() {
     *) echo "none: display manager ${dm:-unknown}"; return;;
   esac
   echo "autologin: $dm with $name ($ex)" >&2
-  systemctl restart "$dm" >/dev/null 2>&1 || { echo "none: $dm did not restart"; return; }
+  # Without waiting: stopping a session that hangs can take minutes.
+  systemctl --no-block restart "$dm" >/dev/null 2>&1 || { echo "none: $dm did not restart"; return; }
   echo "restarted $dm $name"
+}
+
+# What the screenshot script prints when signing in or opening apps went
+# wrong, on one line: the sessions, the login screen's and the demo
+# account's recent log, and the login screen's settings.
+report() {
+  UID_DEMO=$(id -u "$U" 2>/dev/null)
+  dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
+  {
+    echo "dm=$dm default=$(systemctl get-default 2>/dev/null)"
+    loginctl list-sessions --no-legend 2>/dev/null
+    for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+      loginctl show-session "$s" -p Name -p Class -p Type -p State -p VTNr 2>/dev/null | tr '\n' ' '; echo
+    done
+    ls /usr/share/wayland-sessions /usr/share/xsessions 2>/dev/null | tr '\n' ' '; echo
+    grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
+    ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
+    ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
+    journalctl -b --no-pager -o cat -u "$dm" 2>/dev/null | tail -n 25
+    journalctl -b --no-pager -o cat _UID="$UID_DEMO" 2>/dev/null | grep -v '^$' | tail -n 40
+    cat /tmp/bootables-show.log 2>/dev/null | tail -n 15
+  } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000
+  echo
 }
 
 # COSMIC reads its tiling gap from the theme when the session starts, so set
@@ -445,6 +469,7 @@ while :; do
       dark) dark >&3;;
       arrange) arrange >&3;;
       session) has_session >&3;;
+      report) report >&3;;
       autologin) autologin "$2" >&3;;
       desktop) { session_env 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -n 1 | grep . || echo "none"; } >&3;;
       gaps) gaps on >&3;;

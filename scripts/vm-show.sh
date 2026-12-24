@@ -169,7 +169,7 @@ open_app() {
      ! command -v systemd-run >/dev/null 2>&1; then
     # shellcheck disable=SC2086
     (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
-       setsid sh -c "$ex" </dev/null >>/tmp/bootables-show.log 2>&1 &)
+       setsid sh -c "$ex" </dev/null >>/tmp/bootables-show.log 2>&1 3>&- &)
     echo "started directly" >&2
   else
     envargs=""
@@ -465,7 +465,7 @@ autologin() {
   # Answer first and restart after: on a busy system a restart can take
   # longer than the screenshot script waits.
   (sleep 1; timeout 120 systemctl daemon-reload; timeout 120 systemctl reset-failed "$dm"; timeout 120 systemctl restart "$dm"
-   sleep 8; after_restart) >/dev/null 2>&1 &
+   sleep 8; after_restart) >/dev/null 2>&1 3>&- &
   echo "restarted $dm $name"
 }
 

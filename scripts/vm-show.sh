@@ -125,7 +125,8 @@ open_app() {
       *gnome-control-center)
         # Ubuntu's Settings keeps the look on its own page.
         if grep -q '^ID=ubuntu' /etc/os-release 2>/dev/null; then ex="${ex%% *} ubuntu"
-        else ex="${ex%% *} appearance"; fi;;
+        # GNOME's Appearance page is the panel named background.
+        else ex="${ex%% *} background"; fi;;
       *cosmic-settings) ex="${ex%% *} appearance";;
       *systemsettings) ex="${ex%% *} kcm_lookandfeel";;
     esac

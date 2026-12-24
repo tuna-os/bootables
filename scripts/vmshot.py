@@ -608,6 +608,12 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
                 cam.settle(4, 2, 8, 60, "medley settings")
         if step:
             box = nudge_box(qmp, cam, step, f"medley {role}")
+            if box and box[2] >= screen[2] - 16:
+                # It runs past the right edge, so its width can't be seen:
+                # bring its left edge in to the left side and look again.
+                key_steps(qmp, kbd_move(round((screen[0] + 20 - box[0]) / step), 0))
+                cam.settle(2, 2, 3, 15, f"medley {role}")
+                box = nudge_box(qmp, cam, step, f"medley {role}") or box
             print(f"medley {role}: window at {box}")
             if box and role == "terminal" and extra == "fastfetch":
                 # Room for the system's own fastfetch logo; the short summary

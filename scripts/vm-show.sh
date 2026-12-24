@@ -125,7 +125,8 @@ open_app() {
       *gnome-control-center)
         # Ubuntu's Settings keeps the look on its own page.
         if grep -q '^ID=ubuntu' /etc/os-release 2>/dev/null; then ex="${ex%% *} ubuntu"
-        else ex="${ex%% *} appearance"; fi;;
+        # GNOME's Appearance page is the panel named background.
+        else ex="${ex%% *} background"; fi;;
       *cosmic-settings) ex="${ex%% *} appearance";;
       *systemsettings) ex="${ex%% *} kcm_lookandfeel";;
     esac
@@ -184,7 +185,9 @@ HELLO
 
 # Close first-run windows that would sit behind the showcase apps.
 tidy() {
-  for prog in plasma-welcome gnome-tour io.elementary.o yafti; do
+  # Steam starts with the session on gaming images and shows its sign-in
+  # window over the desktop.
+  for prog in plasma-welcome gnome-tour io.elementary.o yafti steam steamwebhelper; do
     pkill -u "$U" -x "$prog" >/dev/null 2>&1
   done
   # A process name stops at 15 characters, so match COSMIC's by command line.
@@ -227,6 +230,9 @@ for (var i = 0; i < all.length; i++) {
     var w = all[i];
     if (w.normalWindow && !w.minimized && !w.skipTaskbar) wins.push(w);
 }
+// The medley's own windows are the newest, at the top of the stack; leave
+// older ones (an app that started with the session) where they are.
+wins = wins.slice(Math.max(0, wins.length - spots.length));
 for (var j = 0; j < wins.length && j < spots.length; j++) {
     var s = spots[j], w = wins[j];
     if (w.setMaximize) w.setMaximize(false, false);

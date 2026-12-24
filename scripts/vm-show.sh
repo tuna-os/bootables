@@ -336,6 +336,7 @@ while :; do
       closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
       dark) dark >&3;;
       arrange) arrange >&3;;
+      desktop) { session_env 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -n 1 | grep . || echo "none"; } >&3;;
       gaps) gaps on >&3;;
       nogaps) gaps off >&3;;
       *) echo "unknown" >&3;;

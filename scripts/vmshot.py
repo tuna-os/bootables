@@ -562,6 +562,15 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     base = cam.frame()
     show.ask("mark")
     opened = 0
+    if desktop not in MOVE_STEP and desktop not in ARRANGE_ALL and desktop not in TILING and desktop != "kde":
+        # The listing names something else (Bazzite's Deck images say
+        # gamescope); ask the session which desktop it really is.
+        seen = show.ask("desktop").lower()
+        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde"):
+            if name in seen:
+                print(f"medley: the session is {seen}, so it is laid out as {name}")
+                desktop = name
+                break
     step = MOVE_STEP.get(desktop)
     screen = content_box(base)
     order = MEASURED_ORDER if step else TILED_ORDER.get(desktop, MEDLEY)

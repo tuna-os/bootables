@@ -566,6 +566,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     base = cam.frame()
     show.ask("mark")
     opened = 0
+    reported = False
     if desktop not in MOVE_STEP and desktop not in ARRANGE_ALL and desktop not in TILING and desktop != "kde":
         # The listing names something else (Bazzite's Deck images say
         # gamescope); ask the session which desktop it really is.
@@ -599,8 +600,9 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         cur = cam.frame()
         if not cam.wait_for_change(cur, 90, f"medley {role}"):
             print(f"medley {role}: no window appeared")
-            if not opened and role == order[0]:
+            if not opened and not reported:
                 # The app started but nothing showed: say what the VM sees.
+                reported = True
                 print(f"what the VM says: {show.ask('report')}")
             continue
         opened += 1

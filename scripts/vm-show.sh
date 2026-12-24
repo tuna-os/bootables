@@ -15,7 +15,7 @@ DIRS="/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exp
 # The environment of a process in the demo account's graphical session:
 # the shell, panel or compositor when one is running, since helper
 # processes (Flatpak's bus proxy, say) can carry a different one.
-SESSION_PROCS="gnome-shell plasmashell kwin_wayland cosmic-panel cosmic-comp xfce4-panel xfce4-session xfwl4 niri sway Hyprland labwc wayfire gala budgie-panel mate-panel cinnamon lxqt-panel pantheon-panel"
+SESSION_PROCS="gnome-shell plasmashell kwin_wayland cosmic-panel cosmic-comp xfce4-panel xfce4-session xfwl4 niri sway Hyprland labwc wayfire gala budgie-panel mate-panel cinnamon lxqt-panel pantheon-panel qtile river dwl miracle-wm"
 session_env() {
   UID_DEMO=$(id -u "$U" 2>/dev/null) || return 1
   for pass in session other; do
@@ -28,13 +28,34 @@ session_env() {
       if env_of "$d"; then return 0; fi
     done
   done
+  # A compositor's own environment can lack its display, which it sets for
+  # its children. Take the display from the socket it made.
+  run=/run/user/$UID_DEMO
+  sock=$(ls "$run" 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -n 1)
+  [ -n "$sock" ] || return 1
+  for d in /proc/[0-9]*; do
+    [ "$(stat -c %u "$d" 2>/dev/null)" = "$UID_DEMO" ] || continue
+    comm=$(cat "$d/comm" 2>/dev/null) || continue
+    case " $SESSION_PROCS " in *" $comm "*) ;; *) continue;; esac
+    echo "session environment from $comm, with $sock" >&2
+    { tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -E '^(XAUTHORITY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
+      echo "WAYLAND_DISPLAY=$sock"; echo "XDG_RUNTIME_DIR=$run"
+      [ -S "$run/bus" ] && echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus"; }
+    return 0
+  done
   return 1
 }
 
 env_of() {
   e=$(tr '\0' '\n' < "$1/environ" 2>/dev/null) || return 1
   printf '%s\n' "$e" | grep -qE '^(WAYLAND_DISPLAY|DISPLAY)=' || return 1
-  printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS=' || return 1
+  if ! printf '%s\n' "$e" | grep -q '^DBUS_SESSION_BUS_ADDRESS='; then
+    # Sessions started by systemd keep the bus at its usual place.
+    bus=$(printf '%s\n' "$e" | sed -n 's/^XDG_RUNTIME_DIR=//p' | head -n 1)
+    [ -n "$bus" ] && [ -S "$bus/bus" ] || return 1
+    e="$e
+DBUS_SESSION_BUS_ADDRESS=unix:path=$bus/bus"
+  fi
   echo "session environment from $(cat "$1/comm")" >&2
   printf '%s\n' "$e" | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|XDG_DATA_DIRS|DESKTOP_SESSION|PATH)=' | grep -v ' '
 }
@@ -306,10 +327,97 @@ close_app() {
   echo "closed"
 }
 
+# Whether the demo account has a graphical session, from logind: a login
+# screen that looks like a desktop is not one.
+has_session() {
+  command -v loginctl >/dev/null 2>&1 || { session_env >/dev/null 2>&1 && echo yes || echo no; return; }
+  for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    info=$(loginctl show-session "$s" -p Name -p Class -p Type 2>/dev/null | tr '\n' ' ')
+    case " $info " in *" Name=$U "*" Class=user "*) ;; *) continue;; esac
+    case " $info " in *" Type=wayland "*|*" Type=x11 "*) echo yes; return;; esac
+  done
+  # Some session starters leave the type as tty, so also take a running
+  # compositor or panel as a session.
+  session_env >/dev/null 2>&1 && echo yes || echo no
+}
+
+# The session file to start for the listing's desktop: the one whose name
+# matches it, or the first Wayland session, or the first X session.
+session_file() {
+  # By file name, shown name or desktop name, since Xfce on Wayland, say,
+  # can be xfwl4.desktop named "Xfce Session (Wayland)".
+  for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
+    for f in "$dir"/*.desktop; do
+      [ -f "$f" ] || continue
+      [ -n "$1" ] || break
+      words=$( { basename "$f" .desktop; sed -n 's/^\(Name\|DesktopNames\)=//p' "$f"; } | tr 'A-Z' 'a-z' | tr '\n' ' ')
+      case " $words " in *"$1"*) echo "$f"; return 0;; esac
+    done
+  done
+  # Otherwise the first session, leaving out plain compositors that only
+  # show a terminal.
+  for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
+    for f in "$dir"/*.desktop; do
+      [ -f "$f" ] || continue
+      case $(basename "$f" .desktop) in weston*|cage*|*kiosk*|gamescope*) continue;; esac
+      echo "$f"; return 0
+    done
+  done
+  return 1
+}
+
+# Sign the demo account in by the display manager's own automatic login,
+# for login screens the keyboard can't get past, then start the display
+# manager again so it takes effect.
+autologin() {
+  dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)" .service)
+  if [ -z "$dm" ] || [ "$dm" = display-manager ]; then
+    for c in greetd sddm gdm lightdm lxdm ly; do
+      systemctl is-active -q "$c" 2>/dev/null && { dm=$c; break; }
+    done
+  fi
+  want=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  case $want in ''|other|none|tuna) want="";; kde) want=plasma;; esac
+  f=$(session_file "$want") || { echo "none: no session file"; return; }
+  name=$(basename "$f" .desktop)
+  ex=$(sed -n 's/^Exec=//p' "$f" | head -n 1)
+  case $dm in
+    greetd)
+      conf=/etc/greetd/config.toml
+      [ -f "$conf" ] || { mkdir -p /etc/greetd; cp /usr/etc/greetd/config.toml "$conf" 2>/dev/null || : > "$conf"; }
+      sed -i '/^\[initial_session\]/,/^\[/{/^\[initial_session\]/d;/^\[/!d}' "$conf"
+      case $f in */xsessions/*) ex="startx $ex";; esac
+      printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$ex" "$U" >> "$conf";;
+    sddm)
+      mkdir -p /etc/sddm.conf.d
+      printf '[Autologin]\nUser=%s\nSession=%s.desktop\n' "$U" "$name" > /etc/sddm.conf.d/zz-bootables-autologin.conf;;
+    lightdm)
+      getent group autologin >/dev/null 2>&1 || groupadd -r autologin 2>/dev/null
+      usermod -aG autologin "$U" 2>/dev/null
+      mkdir -p /etc/lightdm/lightdm.conf.d
+      printf '[Seat:*]\nautologin-user=%s\nautologin-session=%s\nautologin-user-timeout=0\n' "$U" "$name" > /etc/lightdm/lightdm.conf.d/zz-bootables-autologin.conf;;
+    gdm)
+      mkdir -p /etc/gdm
+      printf '[daemon]\nAutomaticLoginEnable=True\nAutomaticLogin=%s\n' "$U" > /etc/gdm/custom.conf
+      mkdir -p /var/lib/AccountsService/users
+      printf '[User]\nSession=%s\n' "$name" > "/var/lib/AccountsService/users/$U";;
+    *) echo "none: display manager ${dm:-unknown}"; return;;
+  esac
+  echo "autologin: $dm with $name ($ex)" >&2
+  systemctl restart "$dm" >/dev/null 2>&1 || { echo "none: $dm did not restart"; return; }
+  echo "restarted $dm $name"
+}
+
 # COSMIC reads its tiling gap from the theme when the session starts, so set
 # the wide gap now, before anyone signs in.
 if command -v cosmic-comp >/dev/null 2>&1 && UID_DEMO=$(id -u "$U" 2>/dev/null) && [ -d "$H" ]; then
   gaps on >/dev/null 2>&1
+fi
+
+# Nizho boots to the console for its own setup, which the demo account
+# skips, so start its login screen.
+if [ "$(systemctl get-default 2>/dev/null)" = multi-user.target ] && [ -e /etc/systemd/system/display-manager.service ]; then
+  systemctl start display-manager.service >/dev/null 2>&1 &
 fi
 
 if command -v flatpak >/dev/null 2>&1; then
@@ -336,6 +444,8 @@ while :; do
       closeall) close_new "$MARK"; MARK=""; echo "closed" >&3;;
       dark) dark >&3;;
       arrange) arrange >&3;;
+      session) has_session >&3;;
+      autologin) autologin "$2" >&3;;
       desktop) { session_env 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -n 1 | grep . || echo "none"; } >&3;;
       gaps) gaps on >&3;;
       nogaps) gaps off >&3;;

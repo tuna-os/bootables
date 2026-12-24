@@ -107,7 +107,11 @@ def cmd_credentials(args) -> int:
                            # Plasma's first-run setup (Fedora KDE, Aurora, Kyanite) runs
                            # before the login screen until this file exists, and asks to
                            # create an account instead of letting the demo account in.
-                           "f /etc/plasma-setup-done 0644 root root - yes\n"),
+                           "f /etc/plasma-setup-done 0644 root root - yes\n"
+                           # Zena and Nizho run their own first-run setup as a setup
+                           # account until these exist, and never show the login screen.
+                           "f /var/lib/zena-setup.done 0644 root root - yes\n"
+                           "f /var/lib/nizho-firstboot-done 0644 root root - yes\n"),
     }
     # The showcase helper (scripts/vm-show.sh) opens apps in the demo
     # session when the screenshot script asks over a virtio port. It reads
@@ -413,7 +417,7 @@ def kbd_move(right: int, down: int) -> list:
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
 # Desktops that tile windows side by side on their own.
-TILING = {"niri", "sway", "hyprland"}
+TILING = {"niri", "sway", "hyprland", "qtile"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -566,7 +570,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         # The listing names something else (Bazzite's Deck images say
         # gamescope); ask the session which desktop it really is.
         seen = show.ask("desktop").lower()
-        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde"):
+        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "niri", "sway", "hyprland"):
             if name in seen:
                 print(f"medley: the session is {seen}, so it is laid out as {name}")
                 desktop = name
@@ -699,6 +703,24 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
     cam.settle(3, 2, 6, 30, "closed medley")
 
 
+def ask_helper(path: str | None, line: str) -> str | None:
+    """One question to the showcase helper on its own connection, or None
+    when there is no helper or it doesn't answer."""
+    if not path:
+        return None
+    try:
+        show = Showcase(path)
+        try:
+            return show.ask(line) or None
+        finally:
+            show.sock.close()
+            # The helper opens its port again a moment after the host lets go.
+            time.sleep(3)
+    except OSError as exc:
+        print(f"the showcase helper did not answer '{line}': {exc}")
+        return None
+
+
 def showcase(qmp: "QMP", cam: "Camera", path: str, consider, desktop: str = "") -> None:
     """Open the system's own apps one at a time and keep a picture of each,
     then the app grid and the dark style where the desktop has them."""
@@ -809,6 +831,7 @@ def cmd_capture(args) -> int:
             return
         taken.append((caption, path))
 
+    session_up = False
     first = cam.settle(15, 3, args.min_seconds, args.max_seconds, "first boot")
     consider(first, "First screen after booting")
     if first is not None:
@@ -846,11 +869,29 @@ def cmd_capture(args) -> int:
             # Close a welcome or tour window if one opened.
             press(qmp, "esc")
             time.sleep(3)
-            consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
-            press(qmp, "meta_l")
-            time.sleep(3)
-            consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")
-            if args.show and signed_in_result(taken)["ok"]:
+            # A login screen can look like a desktop, so ask the VM whether
+            # the demo account has a session. Where it has none, sign it in
+            # by the display manager's automatic login instead.
+            session = ask_helper(args.show, "session")
+            if session == "no":
+                answer = ask_helper(args.show, f"autologin {args.desktop}")
+                print(f"no session after typing the password; automatic login: {answer}")
+                if answer and answer.startswith("restarted"):
+                    cam.settle(10, 3, 45, 240, "automatic login")
+                    press(qmp, "esc")
+                    time.sleep(3)
+                    session = ask_helper(args.show, "session")
+            if session == "no":
+                print(f"::notice::{args.owner}/{args.id}: the demo account has no desktop session, so no signed-in pictures")
+            else:
+                consider(cam.settle(5, 2, 10, 60, "signed in"), "Signed in")
+                press(qmp, "meta_l")
+                time.sleep(3)
+                consider(cam.settle(5, 2, 10, 60, "super key"), "After pressing the Super key")
+            # A desktop with nothing on it (River before it is set up) is
+            # still signed in when the VM says the session is running.
+            session_up = session == "yes"
+            if args.show and (session_up or signed_in_result(taken)["ok"]):
                 press(qmp, "esc")
                 time.sleep(3)
                 showcase(qmp, cam, args.show, consider, args.desktop)
@@ -871,7 +912,13 @@ def cmd_capture(args) -> int:
                 im.thumbnail((640, 640))
                 im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
-    write_result(args.result, signed_in_result(taken))
+    result = signed_in_result(taken)
+    # Only with a picture from after signing in, so a screen that shows
+    # nothing (niri on a plain screen) is still tried again in 3D.
+    if session_up and not result["ok"] and any(c != "First screen after booting" for c, _ in taken):
+        result = {"ok": True, "mode": "desktop", "reason": "reached a signed-in desktop (the VM reports the session)",
+                  "shots": [c for c, _ in taken]}
+    write_result(args.result, result)
     if not taken:
         print(f"::warning::{args.owner}/{args.id}: no screenshot looked like a desktop")
         return 0

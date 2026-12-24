@@ -1,8 +1,8 @@
 {
  "id": "zena",
  "owner": "zena-linux",
- "ref": "ghcr.io/zena-linux/zena@sha256:e888e08f7eb46e5d80b599af30b22d0d3dd32179d6b260c421491e41e4d2c81a",
- "takenAt": "2026-12-23T04:39:57Z",
+ "ref": "ghcr.io/zena-linux/zena@sha256:b1e89b56073d7e5d0327da45a592943463c8a063db1ebee02a4194b416eb91fe",
+ "takenAt": "2026-12-24T12:26:59Z",
  "shots": [
   {
    "file": "1.webp",

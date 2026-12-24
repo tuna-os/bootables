@@ -2,7 +2,7 @@
  "id": "yellowfin-xfce",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/yellowfin@sha256:71c742e9dd5fa66a97e0e8e3e43b0156cf7dafe09911a320b690e22e4651a5cb",
- "takenAt": "2026-12-23T03:12:42Z",
+ "takenAt": "2026-12-24T12:17:23Z",
  "shots": [
   {
    "file": "1.webp",

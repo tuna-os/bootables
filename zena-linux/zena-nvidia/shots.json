@@ -2,7 +2,7 @@
  "id": "zena-nvidia",
  "owner": "zena-linux",
  "ref": "ghcr.io/zena-linux/zena-nvidia@sha256:ef4c9e302c83ae031d611ffae3c5bcad04d870ca69d2b515c0af211c26ab290b",
- "takenAt": "2026-12-23T04:43:33Z",
+ "takenAt": "2026-12-24T12:26:31Z",
  "shots": [
   {
    "file": "1.webp",

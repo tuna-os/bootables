@@ -349,8 +349,10 @@ has_session() {
 
 # The session file to start for the listing's desktop: the one whose name
 # matches it, or the first Wayland session, or the first X session.
-# NixOS keeps its session files under /run/current-system.
-SESSION_DIRS="/usr/share/wayland-sessions /run/current-system/sw/share/wayland-sessions /usr/share/xsessions /run/current-system/sw/share/xsessions"
+# NixOS keeps its session files under /run/current-system, or only in the
+# display manager's own list in the Nix store. The patterns are expanded
+# where the list is read.
+SESSION_DIRS="/usr/share/wayland-sessions /run/current-system/sw/share/wayland-sessions /nix/store/*-desktops/share/wayland-sessions /usr/share/xsessions /run/current-system/sw/share/xsessions /nix/store/*-desktops/share/xsessions"
 session_file() {
   # By file name, shown name or desktop name, since Xfce on Wayland, say,
   # can be xfwl4.desktop named "Xfce Session (Wayland)".
@@ -454,7 +456,8 @@ report() {
     for s in $(timeout 5 loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
       timeout 5 loginctl show-session "$s" -p Name -p Class -p Type -p State -p VTNr 2>/dev/null | tr '\n' ' '; echo
     done
-    ls /usr/share/wayland-sessions /usr/share/xsessions 2>/dev/null | tr '\n' ' '; echo
+    # shellcheck disable=SC2086
+    ls -d $SESSION_DIRS 2>/dev/null | tr '\n' ' '; echo
     grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
     ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo

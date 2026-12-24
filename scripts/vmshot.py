@@ -417,7 +417,7 @@ def kbd_move(right: int, down: int) -> list:
 # windows somewhere else still ends up right.
 MOVE_STEP = {"gnome": 10, "pantheon": 10, "tuna": 10, "xfce": 16}
 # Desktops that tile windows side by side on their own.
-TILING = {"niri", "sway", "hyprland"}
+TILING = {"niri", "sway", "hyprland", "qtile"}
 # Keys pressed once every window of the medley is open, and again after the
 # picture: COSMIC's own tiling (Super+Y) lays them out side by side.
 ARRANGE_ALL = {"cosmic": ("meta_l", "y")}
@@ -570,7 +570,7 @@ def medley(qmp: "QMP", cam: "Camera", show: "Showcase", desktop: str, consider) 
         # The listing names something else (Bazzite's Deck images say
         # gamescope); ask the session which desktop it really is.
         seen = show.ask("desktop").lower()
-        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde"):
+        for name in ("gnome", "pantheon", "xfce", "cosmic", "kde", "qtile", "niri", "sway", "hyprland"):
             if name in seen:
                 print(f"medley: the session is {seen}, so it is laid out as {name}")
                 desktop = name
@@ -913,7 +913,9 @@ def cmd_capture(args) -> int:
                 im.save(buf, "JPEG", quality=60)
             print(f"PREVIEW {f.name} {base64.b64encode(buf.getvalue()).decode()}")
     result = signed_in_result(taken)
-    if session_up and not result["ok"]:
+    # Only with a picture from after signing in, so a screen that shows
+    # nothing (niri on a plain screen) is still tried again in 3D.
+    if session_up and not result["ok"] and any(c != "First screen after booting" for c, _ in taken):
         result = {"ok": True, "mode": "desktop", "reason": "reached a signed-in desktop (the VM reports the session)",
                   "shots": [c for c, _ in taken]}
     write_result(args.result, result)

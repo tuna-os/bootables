@@ -344,14 +344,24 @@ has_session() {
 # The session file to start for the listing's desktop: the one whose name
 # matches it, or the first Wayland session, or the first X session.
 session_file() {
+  # By file name, shown name or desktop name, since Xfce on Wayland, say,
+  # can be xfwl4.desktop named "Xfce Session (Wayland)".
   for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
     for f in "$dir"/*.desktop; do
       [ -f "$f" ] || continue
-      case "$(basename "$f" .desktop | tr 'A-Z' 'a-z')" in *"$1"*) echo "$f"; return 0;; esac
+      [ -n "$1" ] || break
+      words=$( { basename "$f" .desktop; sed -n 's/^\(Name\|DesktopNames\)=//p' "$f"; } | tr 'A-Z' 'a-z' | tr '\n' ' ')
+      case " $words " in *"$1"*) echo "$f"; return 0;; esac
     done
   done
+  # Otherwise the first session, leaving out plain compositors that only
+  # show a terminal.
   for dir in /usr/share/wayland-sessions /usr/share/xsessions; do
-    for f in "$dir"/*.desktop; do [ -f "$f" ] && { echo "$f"; return 0; }; done
+    for f in "$dir"/*.desktop; do
+      [ -f "$f" ] || continue
+      case $(basename "$f" .desktop) in weston*|cage*|*kiosk*|gamescope*) continue;; esac
+      echo "$f"; return 0
+    done
   done
   return 1
 }

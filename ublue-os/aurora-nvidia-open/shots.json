@@ -2,7 +2,7 @@
  "id": "aurora-nvidia-open",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/aurora-nvidia-open@sha256:93c977d22f9f5de6328a40a34627b6f295c7e9c25fd77f51c7174f6ceb1734f3",
- "takenAt": "2026-12-23T03:24:39Z",
+ "takenAt": "2026-12-24T03:52:56Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,34 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

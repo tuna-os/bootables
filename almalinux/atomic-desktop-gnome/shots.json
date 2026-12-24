@@ -2,7 +2,7 @@
  "id": "atomic-desktop-gnome",
  "owner": "almalinux",
  "ref": "quay.io/almalinuxorg/atomic-desktop-gnome@sha256:b46bc24ec451703aec6eb0a66e929d1ecb3b2737458addd5635b753c234bcb4f",
- "takenAt": "2026-12-24T01:50:17Z",
+ "takenAt": "2026-12-24T03:31:09Z",
  "shots": [
   {
    "file": "1.webp",

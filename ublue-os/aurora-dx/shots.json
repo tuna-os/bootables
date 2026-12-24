@@ -2,7 +2,7 @@
  "id": "aurora-dx",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/aurora-dx@sha256:1b05ef29d9e25aa6d40802de0375ff7d7ae202f0ea645b0aed11bfec2ad88109",
- "takenAt": "2026-12-23T03:19:27Z",
+ "takenAt": "2026-12-24T03:45:04Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,34 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

@@ -2,7 +2,7 @@
  "id": "bazzite-deck-nvidia-gnome",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/bazzite-deck-nvidia-gnome@sha256:b43c62b113f0b36dfd4a9501e5bb35a0acea7c251750ab0b1c6f621d591926bc",
- "takenAt": "2026-12-23T03:43:45Z",
+ "takenAt": "2026-12-24T03:59:53Z",
  "shots": [
   {
    "file": "1.webp",
@@ -18,26 +18,22 @@
   },
   {
    "file": "4.webp",
-   "caption": "A few of its apps together"
-  },
-  {
-   "file": "5.webp",
    "caption": "Files"
   },
   {
-   "file": "6.webp",
+   "file": "5.webp",
    "caption": "Bazaar, the app store"
   },
   {
-   "file": "7.webp",
+   "file": "6.webp",
    "caption": "Settings"
   },
   {
-   "file": "8.webp",
+   "file": "7.webp",
    "caption": "Terminal"
   },
   {
-   "file": "9.webp",
+   "file": "8.webp",
    "caption": "Files in the dark style"
   }
  ]

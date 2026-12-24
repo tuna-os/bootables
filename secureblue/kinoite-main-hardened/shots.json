@@ -1,8 +1,8 @@
 {
  "id": "kinoite-main-hardened",
  "owner": "secureblue",
- "ref": "ghcr.io/secureblue/kinoite-main-hardened@sha256:6f2caf1ad0e5eef3d0a9e06321f27ca372d619c79e59eec9285551f43ff586b0",
- "takenAt": "2026-12-23T02:07:21Z",
+ "ref": "ghcr.io/secureblue/kinoite-main-hardened@sha256:02d588bbc5e47351fcef78b4488c7c41054a3732e05c61992f615ea92edd6158",
+ "takenAt": "2026-12-24T03:38:34Z",
  "shots": [
   {
    "file": "1.webp",
@@ -11,6 +11,34 @@
   {
    "file": "2.webp",
    "caption": "Signed in"
+  },
+  {
+   "file": "3.webp",
+   "caption": "After pressing the Super key"
+  },
+  {
+   "file": "4.webp",
+   "caption": "A few of its apps together"
+  },
+  {
+   "file": "5.webp",
+   "caption": "Dolphin, the file manager"
+  },
+  {
+   "file": "6.webp",
+   "caption": "Bazaar, the app store"
+  },
+  {
+   "file": "7.webp",
+   "caption": "System Settings"
+  },
+  {
+   "file": "8.webp",
+   "caption": "Konsole, the terminal"
+  },
+  {
+   "file": "9.webp",
+   "caption": "Dolphin, the file manager in the dark style"
   }
  ]
 }

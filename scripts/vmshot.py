@@ -111,10 +111,7 @@ def cmd_credentials(args) -> int:
                            # Zena and Nizho run their own first-run setup as a setup
                            # account until these exist, and never show the login screen.
                            "f /var/lib/zena-setup.done 0644 root root - yes\n"
-                           "f /var/lib/nizho-firstboot-done 0644 root root - yes\n"
-                           # wayblue's River copies its start-up file into this folder
-                           # at sign-in, and starts with a blank screen when it is missing.
-                           f"d /home/{USER}/.config/river 0755 {USER} {USER} -\n"),
+                           "f /var/lib/nizho-firstboot-done 0644 root root - yes\n"),
     }
     # The showcase helper (scripts/vm-show.sh) opens apps in the demo
     # session when the screenshot script asks over a virtio port. It reads

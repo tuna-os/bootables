@@ -483,10 +483,13 @@ def logo_problems(body: bytes, url: str) -> list[str]:
     if "<foreignobject" in text:
         problems.append("is an SVG with HTML in it")
     # CSS may be written with XML entities, such as url(&quot;#a&quot;).
-    css = html.unescape(text)
+    # html.unescape raises on a number thousands of digits long. XML allows
+    # leading zeros, so drop them; what is then 8 digits or more is no character.
+    css = re.sub(r"&#(x?)0+", r"&#\1", text)
+    css = html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", css))
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
             or "@import" in css
-            or re.search(r"""url\((?!\s*["']?\s*(?:#|data:))""", css)):
+            or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", css)):
         problems.append("is an SVG that loads something from another file or site")
     return problems
 

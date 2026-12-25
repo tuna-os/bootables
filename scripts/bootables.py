@@ -25,6 +25,7 @@ import html
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -535,6 +536,8 @@ GITHUB_API = "https://api.github.com"
 LOGIN_RX = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 OWNER_RX = re.compile(r"[A-Za-z0-9-]{1,39}")
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
+SOURCE_RX = re.compile(SCHEMA["properties"]["source"]["pattern"])
+CONTROL_RX = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 SHOT_FILE_RX = re.compile(r"screenshots/[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}")
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 MAINTAINERS_PATHS = ("MAINTAINERS", "MAINTAINERS.md", ".github/MAINTAINERS", ".github/MAINTAINERS.md")
@@ -882,6 +885,10 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
             reasons.append(f"{where}: no image.yml before or after this change")
             continue
         if head is not None:
+            # The messages below quote the source, so its shape is checked first.
+            if "source" in head and not SOURCE_RX.fullmatch(str(head["source"])):
+                reasons.append(f"{where}: source must be owner/repository")
+                continue
             try:
                 bad = [] if str(head.get("id")) == id_ else [f"id must be {id_}"]
                 if str(head["source"]).split("/")[0].lower() != owner.lower():
@@ -1019,7 +1026,8 @@ def cmd_policy(args) -> int:
     read_head, read_file = head_readers(args, gh)
     d = decide(author, changed, Path(args.base_root), read_head, read_file, gh, read_jobs(args.jobs),
                load_families_from(Path(args.base_root)))
-    d["reasons"] = reasons_pre + d["reasons"]
+    # Reasons quote the pull request, and a line break in one could set another output.
+    d["reasons"] = [CONTROL_RX.sub(" ", r) for r in reasons_pre + d["reasons"]]
     d["notes"] = notes_pre + d["notes"]
     d["automerge"] = d["automerge"] and not reasons_pre
     if args.json_out:
@@ -1028,7 +1036,11 @@ def cmd_policy(args) -> int:
     if out:
         with open(out, "a") as f:
             f.write(f"automerge={'true' if d['automerge'] else 'false'}\n")
-            f.write("reasons<<EOF\n" + "\n".join(d["reasons"]) + "\nEOF\n")
+            value = "\n".join(d["reasons"])
+            delim = f"EOF_{secrets.token_hex(16)}"
+            while delim in value:
+                delim = f"EOF_{secrets.token_hex(16)}"
+            f.write(f"reasons<<{delim}\n{value}\n{delim}\n")
     print("automerge" if d["automerge"] else "needs review: " + "; ".join(d["reasons"]))
     for n in d["notes"]:
         print(f"  {n}")

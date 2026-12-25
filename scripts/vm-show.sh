@@ -214,18 +214,26 @@ tidy() {
   # A process name stops at 15 characters, so match COSMIC's by command line.
   pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
   pkill -u "$U" -f gnome-initial-setup >/dev/null 2>&1
-  # River shows no windows until a layout program runs, which its start-up
-  # file starts. wayblue's start-up file can't be copied for a new account,
-  # so start River's own layout program the way its example file does.
-  if pgrep -u "$U" -x river >/dev/null 2>&1 && ! pgrep -u "$U" -x rivertile >/dev/null 2>&1 \
-     && command -v rivertile >/dev/null 2>&1 && env_lines=$(session_env 2>/dev/null); then
-    vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
-    # shellcheck disable=SC2086
-    (cd "$H" && as_user env $vars setsid rivertile -view-padding 6 -outer-padding 6 </dev/null >>/tmp/bootables-show.log 2>&1 3>&- &)
-    sleep 1
-    # shellcheck disable=SC2086
-    as_user env $vars riverctl default-layout rivertile >>/tmp/bootables-show.log 2>&1 3>&-
-    echo "started rivertile" >&2
+  # River shows no windows until a layout program runs, and wayblue's
+  # start-up file, which starts one with its bar, isn't copied for a new
+  # account. Run that file once for the session.
+  if pgrep -u "$U" -x river >/dev/null 2>&1 && ! pgrep -u "$U" -x rivertile >/dev/null 2>&1; then
+    init=""
+    for f in "$H/.config/river/init" /etc/river/init /usr/etc/river/init; do
+      [ -f "$f" ] && { init=$f; break; }
+    done
+    if [ -z "$init" ]; then
+      echo "river: no start-up file" >&2
+    elif ! env_lines=$(session_env 2>/dev/null); then
+      echo "river: no session environment" >&2
+    else
+      vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
+      # shellcheck disable=SC2086
+      (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
+         setsid sh "$init" </dev/null >>/tmp/bootables-show.log 2>&1 3>&- &)
+      sleep 3
+      echo "river: ran $init; rivertile $(pgrep -u "$U" -x rivertile >/dev/null 2>&1 && echo running || echo 'not running')" >&2
+    fi
   fi
   echo "tidied"
 }

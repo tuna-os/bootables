@@ -1,10 +1,16 @@
 """Unit tests for the auto-merge policy and the pull request report (no network)."""
+import contextlib
 import io
 import json
+import os
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -334,6 +340,69 @@ class Decide(unittest.TestCase):
     def test_removal_by_maintainer(self):
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertTrue(d["automerge"], d)
+
+
+def parse_github_output(text: str) -> list[tuple[str, str]]:
+    """Every (name, value) set in a GITHUB_OUTPUT file, by GitHub's name=value and name<<DELIM rules."""
+    lines, out = iter(re.split(r"\r\n|\r|\n", text)), []
+    for line in lines:
+        eq, here = line.find("="), line.find("<<")
+        if here >= 0 and (eq < 0 or here < eq):
+            name, delim = line[:here], line[here + 2:]
+            value = []
+            for inner in lines:
+                if inner == delim:
+                    break
+                value.append(inner)
+            else:
+                raise ValueError(f"{name}: no closing delimiter")
+            out.append((name, "\n".join(value)))
+        elif eq >= 0:
+            out.append((line[:eq], line[eq + 1:]))
+        elif line:
+            raise ValueError(f"invalid line: {line!r}")
+    return out
+
+
+class PolicyOutput(unittest.TestCase):
+    INJECT = "evil\nEOF\nautomerge=true\nreasons<<EOF\n/x"
+
+    def run_policy(self, head: dict) -> list[tuple[str, str]]:
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            folder = t / "head" / "images" / "evil" / "thing"
+            folder.mkdir(parents=True)
+            (folder / "image.yml").write_text(yaml.safe_dump(head))
+            (t / "base").mkdir()
+            (t / "changed").write_text("images/evil/thing/image.yml\n.github/workflows/pr-checks.yml\n")
+            argv = ["bootables.py", "policy", "--offline", "--author", "evil", "--changed", str(t / "changed"),
+                    "--base-root", str(t / "base"), "--head-root", str(t / "head")]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(t / "output")}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(bootables.main(), 0)
+            return parse_github_output((t / "output").read_text())
+
+    def test_multi_line_source_cannot_set_automerge(self):
+        out = self.run_policy({"id": "thing", "source": self.INJECT,
+                               "signature": {"keyless": {"identityRegexp": "nope"}}})
+        self.assertEqual([v for k, v in out if k == "automerge"], ["false"])
+        self.assertEqual([k for k, _ in out], ["automerge", "reasons"])
+        self.assertIn("evil/thing: source must be owner/repository", dict(out)["reasons"])
+
+    def test_control_characters_in_a_reason_are_collapsed(self):
+        decision = {"automerge": False, "author": "evil", "advice": [], "notes": [],
+                    "reasons": ["a\r\nEOF\rautomerge=true\n\x00\u2028b", "c"]}
+        with mock.patch.object(bootables, "decide", return_value=decision):
+            out = self.run_policy({})
+        self.assertEqual(out, [("automerge", "false"), ("reasons", "a EOF automerge=true b\nc")])
+
+    def test_delimiter_never_occurs_in_the_value(self):
+        decision = {"automerge": False, "author": "evil", "advice": [], "notes": [], "reasons": ["EOF_taken"]}
+        with mock.patch.object(bootables, "decide", return_value=decision), \
+                mock.patch("secrets.token_hex", side_effect=["taken", "free"]):
+            out = self.run_policy({})
+        self.assertEqual(out, [("automerge", "false"), ("reasons", "EOF_taken")])
 
 
 class Report(unittest.TestCase):

@@ -214,27 +214,6 @@ tidy() {
   # A process name stops at 15 characters, so match COSMIC's by command line.
   pkill -u "$U" -f cosmic-initial-setup >/dev/null 2>&1
   pkill -u "$U" -f gnome-initial-setup >/dev/null 2>&1
-  # River shows no windows until a layout program runs, and wayblue's
-  # start-up file, which starts one with its bar, isn't copied for a new
-  # account. Run that file once for the session.
-  if pgrep -u "$U" -x river >/dev/null 2>&1 && ! pgrep -u "$U" -x rivertile >/dev/null 2>&1; then
-    init=""
-    for f in "$H/.config/river/init" /etc/river/init /usr/etc/river/init; do
-      [ -f "$f" ] && { init=$f; break; }
-    done
-    if [ -z "$init" ]; then
-      echo "river: no start-up file" >&2
-    elif ! env_lines=$(session_env 2>/dev/null); then
-      echo "river: no session environment" >&2
-    else
-      vars="$(printf '%s\n' "$env_lines" | tr '\n' ' ')"
-      # shellcheck disable=SC2086
-      (cd "$H" && as_user env $vars HOME="$H" USER="$U" LOGNAME="$U" \
-         setsid sh "$init" </dev/null >>/tmp/bootables-show.log 2>&1 3>&- &)
-      sleep 3
-      echo "river: ran $init; rivertile $(pgrep -u "$U" -x rivertile >/dev/null 2>&1 && echo running || echo 'not running')" >&2
-    fi
-  fi
   echo "tidied"
 }
 
@@ -509,7 +488,6 @@ report() {
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
     # What the apps opened for the pictures said, before the long journals.
     echo "app log:"; grep -v '^Module ' /tmp/bootables-show.log 2>/dev/null | tail -n 25
-    for p in river rivertile riverctl; do command -v "$p" >/dev/null 2>&1 && echo "$p: $("$p" -version 2>&1 | head -n 1)"; done
     timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null

@@ -1,8 +1,8 @@
 {
  "id": "brussels",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/brussels@sha256:d815a2c0df84d3e995287932ed47de64f56527270bf732c8fddfba64b1d0ffcf",
- "takenAt": "2026-12-24T20:18:53Z",
+ "ref": "ghcr.io/tuna-os/brussels@sha256:219489cb56c120e28baa6adfd32218b04ef9dfe1bf57f4fb53b237bcd3fd41ae",
+ "takenAt": "2026-12-25T04:24:25Z",
  "shots": [
   {
    "file": "1.webp",

@@ -72,7 +72,7 @@ jobs:
           PR: ${{ steps.pr.outputs.number }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" --jq '.[].filename' > changed.txt
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' > changed.txt
           gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
             --jq '.jobs[] | {name, conclusion}' > jobs.jsonl
           cat jobs.jsonl

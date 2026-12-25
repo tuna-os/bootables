@@ -510,6 +510,8 @@ report() {
     timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
+    echo "app log:"; tail -n 25 /tmp/bootables-show.log 2>/dev/null
+    for p in river rivertile riverctl; do command -v "$p" >/dev/null 2>&1 && echo "$p: $("$p" -version 2>&1 | head -n 1)"; done
   } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000 )
   # Exactly one line back, or the next answers would be out of step.
   printf '%s\n' "$out"

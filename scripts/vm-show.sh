@@ -507,11 +507,12 @@ report() {
     grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
     timeout -s KILL 10 ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
+    # What the apps opened for the pictures said, before the long journals.
+    echo "app log:"; grep -v '^Module ' /tmp/bootables-show.log 2>/dev/null | tail -n 25
+    for p in river rivertile riverctl; do command -v "$p" >/dev/null 2>&1 && echo "$p: $("$p" -version 2>&1 | head -n 1)"; done
     timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null
-    echo "app log:"; tail -n 25 /tmp/bootables-show.log 2>/dev/null
-    for p in river rivertile riverctl; do command -v "$p" >/dev/null 2>&1 && echo "$p: $("$p" -version 2>&1 | head -n 1)"; done
   } 2>&1 | tr -d '\r' | cut -c1-200 | tr '\n' '|' | cut -c1-14000 )
   # Exactly one line back, or the next answers would be out of step.
   printf '%s\n' "$out"

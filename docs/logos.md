@@ -20,7 +20,8 @@ the project, unchanged.
 | ublue-os `bluefin*`, projectbluefin `dakota*` | The full Bluefin dinosaur, the system logo that the image ships (`projectbluefin/common`) | Apache-2.0 (projectbluefin/common); the [press kit](https://docs.projectbluefin.io/press-kit) asks not to distort or change the artwork | `#3550ec`, Bluefin's accent in Escape Hatch |
 | ublue-os `aurora*` | Aurora logo from aurora-docs, also in its [press kit](https://docs.getaurora.dev/project-docs/press-kit) | Apache-2.0 (ublue-os/aurora-docs) | `#2eb9df`, Aurora's accent in Escape Hatch |
 | ublue-os `bazzite*` | `logo.svg` shipped in the Bazzite image | Apache-2.0 (ublue-os/bazzite) | `#8a2be2`, from the logo |
-| tuna-os (all) | TunaOS app icon, the fish from Noto Emoji | Apache-2.0 (Noto Emoji, licence file beside the icon) | `#2f9e8f`, TunaOS's accent in Escape Hatch |
+| tuna-os (all but `ohio`) | TunaOS app icon, the fish from Noto Emoji | Apache-2.0 (Noto Emoji, licence file beside the icon) | `#2f9e8f`, TunaOS's accent in Escape Hatch |
+| tuna-os `ohio` | Ohio's mark, the ear of corn from Noto Emoji | Apache-2.0 (Noto Emoji, notice beside the file) | `#2f9e8f`, TunaOS's accent in Escape Hatch |
 | secureblue (all) | `docs/secureblue.svg` | Apache-2.0 (repository licence; the file has no header of its own) | `#0da6f2`, from the logo |
 | zena-linux (all) | `zena-logo.png` shipped in the image | Apache-2.0 | `#38b8f8`, from the logo |
 | astrovm `amyos` | `amy-logo-black.png`, with `amy-logo-white.png` for dark backgrounds | Apache-2.0 | none (the logo is black and white) |

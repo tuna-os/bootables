@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -177,11 +178,34 @@ class Logos(unittest.TestCase):
                  b'<svg onload="alert(1)"></svg>': "script",
                  b'<svg><foreignObject><p>x</p></foreignObject></svg>': "HTML",
                  b'<svg><image href="https://evil.example/x.png"/></svg>': "another file",
-                 b'<svg><use xlink:href="other.svg#a"/></svg>': "another file"}
+                 b'<svg><use xlink:href="other.svg#a"/></svg>': "another file",
+                 b'<svg><style>@import url(https://e.example/x.css);</style></svg>': "another file",
+                 b'<svg><style>@import "x.css";</style></svg>': "another file",
+                 b'<svg><style>rect{fill:url( "https://e.example/x.svg#a")}</style></svg>': "another file",
+                 b'<svg><rect style="fill:url(https://e.example/x.svg#a)"/></svg>': "another file",
+                 b"<svg><rect fill=\"URL('other.svg#a')\"/></svg>": "another file",
+                 b'<svg><rect style="fill:url(&quot;other.svg#a&quot;)"/></svg>': "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',
                                                  "https://x.example/logo.svg"), [], "links inside the file are fine")
+        for body in (b'<svg><rect fill="url(#a)" style="stroke:url( \'#a\' )"/></svg>',
+                     b'<svg><rect style="fill:url(&quot;#a&quot;)"/></svg>',
+                     b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>'):
+            self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
+
+    def test_hostile_files_are_checked_quickly(self):
+        pad = b" " * 200_000
+        for body in (b"<svg>url(" + pad + b"x</svg>",
+                     b'<svg>url("' + pad + b"x</svg>",
+                     b"<svg>url(" + pad + b'"' + pad + b"x</svg>",
+                     b"<svg>url(&#" + b"0" * 5000 + b"32;x.svg)</svg>",
+                     b"<svg>&#" + b"1" * 5000 + b";url(x.svg)</svg>",
+                     b"<svg>&#x" + b"f" * 5000 + b";url(x.svg)</svg>"):
+            start = time.monotonic()
+            found = bootables.logo_problems(body, "https://x.example/logo.svg")
+            self.assertLess(time.monotonic() - start, 5, body[:20])
+            self.assertIn("another file", " ".join(found), body[:20])
 
     def test_links_on_the_projects_own_github_or_site(self):
         own = listing(homepage="https://acme.example", logo="https://raw.githubusercontent.com/acme/acme-os/abc/logo.svg",

@@ -21,6 +21,7 @@ import argparse
 import base64
 import datetime as dt
 import hashlib
+import html
 import json
 import os
 import re
@@ -481,7 +482,11 @@ def logo_problems(body: bytes, url: str) -> list[str]:
         problems.append("is an SVG with script in it")
     if "<foreignobject" in text:
         problems.append("is an SVG with HTML in it")
-    if re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text):
+    # CSS may be written with XML entities, such as url(&quot;#a&quot;).
+    css = html.unescape(text)
+    if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
+            or "@import" in css
+            or re.search(r"""url\((?!\s*["']?\s*(?:#|data:))""", css)):
         problems.append("is an SVG that loads something from another file or site")
     return problems
 

@@ -486,6 +486,8 @@ report() {
     grep -v '^#' /etc/greetd/config.toml 2>/dev/null | grep . | tr '\n' ' '; echo
     timeout -s KILL 10 ps -u "$U" -o pid=,comm=,args= 2>/dev/null | cut -c1-120 | head -40
     ls -la "/run/user/$UID_DEMO" 2>/dev/null | awk '{print $1, $NF}' | tr '\n' ' '; echo
+    # What the apps opened for the pictures said, before the long journals.
+    echo "app log:"; grep -v '^Module ' /tmp/bootables-show.log 2>/dev/null | tail -n 25
     timeout 5 journalctl -b --no-pager -o cat -n 25 -u "$dm" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o cat -n 40 _UID="$UID_DEMO" 2>/dev/null
     timeout 5 journalctl -b --no-pager -o short-monotonic -n 30 -u bootables-show 2>/dev/null

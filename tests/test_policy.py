@@ -1,6 +1,9 @@
 """Unit tests for the auto-merge policy and the pull request report (no network)."""
 import io
 import json
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -334,6 +337,24 @@ class Decide(unittest.TestCase):
     def test_removal_by_maintainer(self):
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertTrue(d["automerge"], d)
+
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_renamed_files_old_path_counts(self):
+        """Runs auto-merge.yml's own jq filter on a pull request files API sample."""
+        workflow = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "auto-merge.yml"
+        jq_filter = re.search(r"pulls/\$\{PR\}/files\S* --jq '([^']*)'", workflow.read_text()).group(1)
+        self.head[("acme", "acme-os")] = listing()
+        new = "images/acme/acme-os/README.md"
+        for old, reason in (("images/ublue-os/bluefin/README.md", "ublue-os/bluefin"),
+                            ("scripts/bootables.py", "outside a listing")):
+            with self.subTest(old=old):
+                sample = [{"filename": new, "previous_filename": old, "status": "renamed"}]
+                changed = subprocess.run(["jq", "-r", jq_filter], input=json.dumps(sample), check=True,
+                                         capture_output=True, text=True).stdout.splitlines()
+                self.assertEqual(changed, [new, old])
+                d = self.decide("alice", changed, {"boot acme/acme-os": "success"})
+                self.assertFalse(d["automerge"], d)
+                self.assertIn(reason, " ".join(d["reasons"]))
 
 
 class Report(unittest.TestCase):

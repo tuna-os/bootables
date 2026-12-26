@@ -70,6 +70,11 @@ class SystemsPage(unittest.TestCase):
         self.assertIn("8.3 GB", page["text"])
         self.assertIn("Pick the disk.", page["text"])
 
+    def test_an_unknown_download_size_is_left_out(self):
+        text = self.page([{**WITH, "installer": {**WITH["installer"], "bytes": None}}])["text"]
+        self.assertNotIn("0.0 GB", text)
+        self.assertIn("The USB installer is for Intel and AMD computers. Pick the disk.", text)
+
     def test_the_app_for_this_computer_is_offered_once(self):
         for ua, name in (("Windows NT 10.0", "Windows-x64.msi"), ("Macintosh; Intel Mac OS X", "macOS.dmg"),
                          ("X11; Linux x86_64", "Linux-x86_64.flatpak")):

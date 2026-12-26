@@ -1072,7 +1072,8 @@
   // Hatch, which writes that file to a USB stick.
   function systemLink(s) { return "tunaos-media-writer://build?system=" + encodeURIComponent(s.id); }
   function usbNote(i) {
-    return "The USB installer is a " + (i.bytes / 1e9).toFixed(1) + " GB download for Intel and AMD computers." + (i.note ? " " + i.note : "");
+    var size = typeof i.bytes === "number" && i.bytes > 0 ? "a " + (i.bytes / 1e9).toFixed(1) + " GB download " : "";
+    return "The USB installer is " + size + "for Intel and AMD computers." + (i.note ? " " + i.note : "");
   }
   // Said once above the cards: the buttons do nothing without the app.
   function systemsHint() {

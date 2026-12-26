@@ -702,7 +702,7 @@
     var ref = e.check && e.check.digest ? e.image + "@" + e.check.digest : e.ref;
     if (e.signature.key) return "cosign verify --key " + e.signature.key +
       (e.signature.transparencyLog === false ? " --insecure-ignore-tlog=true " : " ") + ref;
-    return "cosign verify --certificate-oidc-issuer " + e.signature.keyless.issuer +
+    return "cosign verify --certificate-oidc-issuer " + (e.signature.keyless.issuer || "https://token.actions.githubusercontent.com") +
       " --certificate-identity-regexp '" + e.signature.keyless.identityRegexp + "' " + ref;
   }
 

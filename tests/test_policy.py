@@ -135,6 +135,10 @@ class NotMisleading(unittest.TestCase):
         self.assertTrue(self.flags("Βluefin", "b"), "a Greek capital beta is not a B")
         self.assertTrue(self.flags("Universal Blue Next", "unb"))
         self.assertTrue(self.flags("Mine", "ublue-os-mine"), "another owner's login")
+        self.assertEqual(
+            self.flags("Bluefin", "bluefin-plus"),
+            ["the name 'Bluefin' (bluefin-plus) looks like 'Bluefin', which belongs to ublue-os"],
+        )
 
     def test_own_names_desktops_and_unrelated_names_pass(self):
         self.assertFalse(self.flags("Bluefin Next", "bluefin-next", owner="ublue-os"))
@@ -144,15 +148,62 @@ class NotMisleading(unittest.TestCase):
     def test_one_flag_per_owner(self):
         self.assertEqual(len(self.flags("Bluefin Bazzite", "bb")), 1)
 
+    def test_impersonation_boundaries(self):
+        short_and_min = [("foo", "foo", "a"), ("acme", "acme", "b")]
+        self.assertEqual(bootables.impersonation_flags({"name": "Foo", "id": "foo"}, "evil", short_and_min), [])
+        self.assertEqual(len(bootables.impersonation_flags({"name": "Acme", "id": "x"}, "evil", short_and_min)), 1)
+        exact_similar = [("aaaaaxbbbbbxcccccxdd", "aaaaaxbbbbbxcccccxdd", "other")]
+        self.assertEqual(
+            len(bootables.impersonation_flags({"name": "aaaaaybbbbbycccccydd", "id": "x"}, "evil", exact_similar)),
+            1,
+        )
+        xxxx = [("xxxx", "xxxx", "other")]
+        self.assertEqual(bootables.impersonation_flags({"id": "anvil"}, "evil", xxxx), [])
+        self.assertEqual(bootables.impersonation_flags({"name": "Anvil"}, "evil", xxxx), [])
+
     def test_text(self):
         self.assertEqual(bootables.text_flags(listing()), [])
-        flags = " ".join(bootables.text_flags(listing(name="Official Acme", summary="THE BEST DESKTOP EVER MADE!!")))
-        for want in ("'official'", "'best'", "all in capitals", "repeated punctuation"):
-            self.assertIn(want, flags)
-        self.assertIn("web address", " ".join(bootables.text_flags(listing(summary="Get it at https://x.example now"))))
-        self.assertIn("over 30", " ".join(bootables.text_flags(listing(name="A" * 31))))
-        self.assertIn("ASCII", " ".join(bootables.text_flags(listing(name="Acmé OS"))))
+        flags = bootables.text_flags(listing(name="Official Acme", summary="THE BEST DESKTOP EVER MADE!!"))
+        self.assertIn("the name says 'official', which needs a person to check it is true", flags)
+        self.assertIn("the summary says 'best', which needs a person to check it is true", flags)
+        self.assertIn("the summary is all in capitals", flags)
+        self.assertIn("the summary has repeated punctuation", flags)
+        self.assertEqual(
+            bootables.text_flags(listing(summary="Get it at https://x.example now")),
+            ["the summary has a web address in it"],
+        )
+        self.assertEqual(
+            bootables.text_flags(listing(name="A" * 31, summary="Ok")),
+            ["the name is 31 characters long; names over 30 are checked by hand", "the name is all in capitals"],
+        )
+        self.assertEqual(
+            bootables.text_flags(listing(name="Acmé OS")),
+            ["the name or variant has letters outside plain ASCII, which can imitate other names"],
+        )
         self.assertEqual(bootables.text_flags(listing(variant="GNOME, NVIDIA")), [], "acronyms in a variant are fine")
+
+    def test_text_boundaries_and_fields(self):
+        self.assertEqual(bootables.text_flags(listing(name="a" * 30)), [])
+        self.assertEqual(bootables.text_flags(listing(name="A\x7f")), [])
+        self.assertEqual(
+            bootables.text_flags(listing(name="A\x80")),
+            ["the name or variant has letters outside plain ASCII, which can imitate other names"],
+        )
+        self.assertEqual(
+            bootables.text_flags(listing(variant="Acmé")),
+            ["the name or variant has letters outside plain ASCII, which can imitate other names"],
+        )
+        self.assertEqual(
+            bootables.text_flags(listing(variant="Official")),
+            ["the variant says 'official', which needs a person to check it is true"],
+        )
+        self.assertEqual(
+            bootables.text_flags(listing(description="The official build")),
+            ["the description says 'official', which needs a person to check it is true"],
+        )
+        self.assertEqual(bootables.text_flags(listing(description="See https://x.example!!")), [])
+        self.assertEqual(bootables.text_flags(listing(name="ABCDEFGHIJ")), [])
+        self.assertEqual(bootables.text_flags(listing(name="ABCDEFGHIJK")), ["the name is all in capitals"])
 
     def test_screenshots(self):
         files = {"screenshots/ok.png": png(1920, 1080), "screenshots/small.png": png(800, 600),
@@ -164,10 +215,54 @@ class NotMisleading(unittest.TestCase):
             {"url": "https://docs.acme.example/b.png", "caption": "x", "credit": "c"},
             {"url": "https://github.com/user-attachments/assets/x", "caption": "x", "credit": "c"}])
         flags = bootables.screenshot_flags(data, "acme", files.get)
-        text = " ".join(flags)
-        self.assertEqual(len(flags), 4, flags)
-        for want in ("small.png is 800x600", "banner.png is 3000x300", "missing.png could not be read", "user-attachments"):
-            self.assertIn(want, text)
+        self.assertEqual(flags, [
+            "screenshot screenshots/small.png is 800x600, which does not look like a whole screen",
+            "screenshot screenshots/banner.png is 3000x300, which does not look like a whole screen",
+            "screenshot screenshots/missing.png could not be read",
+            "screenshot https://github.com/user-attachments/assets/x is not on acme's GitHub or the listing's homepage",
+        ])
+
+    def test_screenshot_boundaries_and_urls(self):
+        files = {
+            "screenshots/min_w.png": png(1024, 768),
+            "screenshots/narrow_w.png": png(1023, 768),
+            "screenshots/min_ratio.png": png(1280, 1024),
+            "screenshots/tall.png": png(1279, 1024),
+            "screenshots/max_ratio.png": png(1800, 500),
+            "screenshots/wide.png": png(1801, 500),
+            "screenshots/bad.png": b"not an image",
+        }
+        data = listing(screenshots=[
+            {"file": "screenshots/min_w.png", "caption": "x"},
+            {"file": "screenshots/narrow_w.png", "caption": "x"},
+            {"file": "screenshots/min_ratio.png", "caption": "x"},
+            {"file": "screenshots/tall.png", "caption": "x"},
+            {"file": "screenshots/max_ratio.png", "caption": "x"},
+            {"file": "screenshots/wide.png", "caption": "x"},
+            {"file": "screenshots/bad.png", "caption": "x"},
+            {"file": "screenshots/a..b.png", "caption": "x"},
+            {"file": "other/a.png", "caption": "x"},
+            {"url": "https://github.com/acme/acme-os/blob/main/a.png", "caption": "x", "credit": "c"},
+            {"url": "https://xxxx/a.png", "caption": "x", "credit": "c"},
+        ])
+        flags = bootables.screenshot_flags(data, "acme", files.get)
+        self.assertEqual(flags, [
+            "screenshot screenshots/narrow_w.png is 1023x768, which does not look like a whole screen",
+            "screenshot screenshots/tall.png is 1279x1024, which does not look like a whole screen",
+            "screenshot screenshots/wide.png is 1801x500, which does not look like a whole screen",
+            "screenshot screenshots/bad.png is not a picture",
+            "screenshot screenshots/a..b.png has an unusual file name",
+            "screenshot other/a.png has an unusual file name",
+            "screenshot https://xxxx/a.png is not on acme's GitHub or the listing's homepage",
+        ])
+        self.assertEqual(
+            bootables.screenshot_flags(
+                listing(homepage="https://xxxx", screenshots=[{"url": "/local.png", "caption": "x", "credit": "c"}]),
+                "acme",
+                files.get,
+            ),
+            ["screenshot /local.png is not on acme's GitHub or the listing's homepage"],
+        )
 
     def test_malformed_screenshot_urls_are_flagged(self):
         data = listing(homepage="https://acme.example", screenshots=[
@@ -299,41 +394,57 @@ class Decide(unittest.TestCase):
         d.mkdir(parents=True, exist_ok=True)
         (d / "image.yml").write_text(yaml.safe_dump(data))
 
-    def decide(self, author, changed, jobs, gh=None):
+    def decide(self, author, changed, jobs, gh=None, read_head_file=None):
         def read_head(owner, id_):
             return self.head.get((owner, id_)), None
-        return bootables.decide(author, changed, self.base, read_head, lambda o, i, n: None,
+        return bootables.decide(author, changed, self.base, read_head, read_head_file or (lambda o, i, n: None),
                                 gh or FakeGitHub({}), jobs, [])
 
     def test_maintainer_update_that_boots_merges(self):
         self.head[("acme", "acme-os")] = listing(summary="A desktop for people who like anvils a lot.")
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
         self.assertTrue(d["automerge"], d)
+        self.assertEqual(d["author"], "alice")
+        self.assertEqual(d["notes"], [
+            "acme/acme-os: update by its maintainer alice",
+            "acme/acme-os: passed the boot test",
+        ])
 
     def test_maintainer_update_that_does_not_boot_waits(self):
         self.head[("acme", "acme-os")] = listing()
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "failure"})
         self.assertFalse(d["automerge"])
-        self.assertIn("did not pass", d["reasons"][0])
+        self.assertEqual(d["reasons"], ["acme/acme-os: the boot test did not pass (failure)"])
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
-        self.assertIn("did not run", d["reasons"][0])
+        self.assertEqual(d["reasons"], ["acme/acme-os: the boot test did not run"])
 
     def test_maintainer_logo_update_needs_no_boot(self):
         self.head[("acme", "acme-os")] = listing(logo="https://raw.githubusercontent.com/acme/acme-os/abc/logo.svg",
                                                  color="#3550ec")
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertTrue(d["automerge"], d)
-        self.assertIn("no boot test", " ".join(d["notes"]))
+        self.assertEqual(d["notes"], [
+            "acme/acme-os: update by its maintainer alice",
+            "acme/acme-os: only its logo or colour changed, so it needs no boot test",
+        ])
 
     def test_logo_from_somewhere_else_waits(self):
         self.head[("acme", "acme-os")] = listing(logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg")
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertFalse(d["automerge"])
-        self.assertIn("not on acme's GitHub", " ".join(d["reasons"]))
+        self.assertEqual(
+            d["reasons"],
+            ["acme/acme-os: logo https://raw.githubusercontent.com/someone/else/abc/logo.svg is not on acme's GitHub or the listing's homepage"],
+        )
 
     def test_maintainer_update_without_amd64_needs_no_boot(self):
         self.head[("acme", "acme-os")] = listing(architectures=["arm64"])
-        self.assertTrue(self.decide("alice", ["images/acme/acme-os/image.yml"], {})["automerge"])
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertTrue(d["automerge"])
+        self.assertEqual(d["notes"], [
+            "acme/acme-os: update by its maintainer alice",
+            "acme/acme-os: not booted, since it has no amd64 build",
+        ])
 
     def test_new_listing_by_public_org_member_merges(self):
         self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
@@ -341,13 +452,20 @@ class Decide(unittest.TestCase):
                          "/orgs/newco/public_members/carol": (204, None)})
         d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
         self.assertTrue(d["automerge"], d)
+        self.assertEqual(d["notes"], [
+            "newco/newco-os: new listing; carol is a public member of the newco organization",
+            "newco/newco-os: passed the boot test",
+        ])
 
     def test_new_listing_without_authority_waits_with_advice(self):
         self.head[("newco", "newco-os")] = listing("newco", "newco-os", name="Newco OS")
         gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os")})
         d = self.decide("carol", ["images/newco/newco-os/image.yml"], {"boot newco/newco-os": "success"}, gh)
         self.assertFalse(d["automerge"])
-        self.assertIn("could not be shown", d["reasons"][0])
+        self.assertEqual(
+            d["reasons"],
+            ["newco/newco-os: carol could not be shown to speak for newco/acme-os, which belongs to the newco organization"],
+        )
         self.assertIn("make your membership of the `newco` organization public", d["advice"][0])
 
     def test_advice_for_a_user_repository(self):
@@ -362,7 +480,10 @@ class Decide(unittest.TestCase):
         gh = FakeGitHub({"/repos/newco/acme-os": repo("newco/acme-os", "User")})
         d = self.decide("newco", ["images/newco/bluefin-plus/image.yml"], {"boot newco/bluefin-plus": "success"}, gh)
         self.assertFalse(d["automerge"])
-        self.assertIn("looks like 'Bluefin'", " ".join(d["reasons"]))
+        self.assertEqual(
+            d["reasons"],
+            ["newco/bluefin-plus: the name 'Bluefin Plus' (bluefin-plus) looks like 'Bluefin', which belongs to ublue-os"],
+        )
 
     def test_new_listing_whose_signer_is_someone_else_waits(self):
         bad = listing("newco", "newco-os", name="Newco OS")
@@ -392,6 +513,123 @@ class Decide(unittest.TestCase):
     def test_removal_by_maintainer(self):
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
         self.assertTrue(d["automerge"], d)
+        self.assertEqual(d["notes"], ["acme/acme-os: removal by its maintainer alice"])
+        d = self.decide("alice", ["images/acme/acme-os/image.yml", "images/ublue-os/bluefin/image.yml"], {})
+        self.assertFalse(d["automerge"])
+        self.assertIn(
+            "ublue-os/bluefin: the source repository ublue-os/acme-os could not be read; it must exist and be public",
+            d["reasons"],
+        )
+
+    def test_head_problem_missing_listing_and_field_errors_continue(self):
+        d = bootables.decide(
+            "alice",
+            ["images/acme/acme-os/image.yml", "images/ublue-os/bluefin/image.yml"],
+            self.base,
+            lambda o, i: (None, "broken YAML") if o == "acme" else (None, None),
+            lambda o, i, n: None,
+            FakeGitHub({}),
+            {},
+            [],
+        )
+        self.assertEqual(d["reasons"][0], "acme/acme-os: broken YAML")
+        self.assertEqual(len(d["reasons"]), 2)
+
+        d = self.decide("alice", ["images/acme/missing/README.md", "images/ublue-os/bluefin/image.yml"], {})
+        self.assertEqual(d["reasons"][0], "acme/missing: no image.yml before or after this change")
+        self.assertEqual(len(d["reasons"]), 2)
+
+        self.head[("acme", "acme-os")] = listing(
+            id_="wrong",
+            source="other/acme-os",
+            signature={"keyless": {"identityRegexp": "^https://github\\.com/other/.*$"}},
+        )
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {})
+        self.assertEqual(d["reasons"], [
+            "acme/acme-os: id must be acme-os",
+            "acme/acme-os: source must be a repository of acme",
+        ])
+
+        self.head[("acme", "acme-os")] = {"id": "acme-os"}
+        d = self.decide("alice", ["images/acme/acme-os/image.yml", "images/ublue-os/bluefin/image.yml"], {})
+        self.assertEqual(d["reasons"][0], "acme/acme-os: image.yml is missing required fields")
+        self.assertEqual(len(d["reasons"]), 2)
+
+        self.head[("acme", "acme-os")] = listing(source="bad source")
+        self.head[("ublue-os", "bluefin")] = {"id": "bluefin"}
+        d = self.decide("alice", ["images/acme/acme-os/image.yml", "images/ublue-os/bluefin/image.yml"], {})
+        self.assertEqual(d["reasons"], [
+            "acme/acme-os: source must be owner/repository",
+            "ublue-os/bluefin: image.yml is missing required fields",
+        ])
+
+    def test_offline_decide_and_non_amd64_new_listing(self):
+        self.head[("newco", "newco-os")] = listing(
+            "newco", "newco-os", name="Newco OS", architectures=["arm64"],
+            screenshots=[{"file": "screenshots/ok.png", "caption": "x"}],
+        )
+        d = bootables.decide(
+            "carol",
+            ["images/newco/newco-os/image.yml"],
+            self.base,
+            lambda o, i: (self.head.get((o, i)), None),
+            lambda o, i, n: png(1920, 1080) if n == "screenshots/ok.png" else None,
+            None,
+            {},
+            [],
+        )
+        self.assertFalse(d["automerge"])
+        self.assertEqual(d["reasons"], [
+            "newco/newco-os: carol's link to newco/acme-os was not checked",
+            "newco/newco-os: the boot test did not run (the test machines are amd64 and it has no amd64 build)",
+        ])
+
+    def test_maintainer_rename_logo_dark_and_non_maintainer_update(self):
+        self.write("acme", listing(
+            maintainers=["alice"],
+            variant="Alpha",
+            logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg",
+        ))
+        self.head[("acme", "acme-os")] = listing(
+            variant="Alpha",
+            summary="The official desktop.",
+            logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg",
+            screenshots=[{"file": "screenshots/missing.png", "caption": "x"}],
+        )
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertTrue(d["automerge"], d)
+
+        self.head[("acme", "acme-os")] = listing(name="Bluefin")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertFalse(d["automerge"])
+        self.assertIn("looks like 'Bluefin'", " ".join(d["reasons"]))
+
+        self.head[("acme", "acme-os")] = listing(variant="Official")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertFalse(d["automerge"])
+        self.assertIn("says 'official'", " ".join(d["reasons"]))
+
+        self.head[("acme", "acme-os")] = listing(
+            logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg",
+            logoDark="https://raw.githubusercontent.com/someone/else/abc/dark.svg",
+        )
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertFalse(d["automerge"])
+        self.assertIn("acme/acme-os: logoDark ", " ".join(d["reasons"]))
+
+        self.head[("acme", "acme-os")] = listing(
+            summary="The official desktop.",
+            logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg",
+            screenshots=[{"file": "screenshots/missing.png", "caption": "x"}],
+        )
+        gh = FakeGitHub({"/repos/acme/acme-os": repo("acme/acme-os"),
+                         "/orgs/acme/public_members/bob": (204, None)})
+        d = self.decide("bob", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"}, gh)
+        self.assertFalse(d["automerge"])
+        self.assertEqual(d["reasons"], [
+            "acme/acme-os: the summary says 'official', which needs a person to check it is true",
+            "acme/acme-os: screenshot screenshots/missing.png could not be read",
+        ])
 
     @unittest.skipUnless(shutil.which("jq"), "needs jq")
     def test_renamed_files_old_path_counts(self):

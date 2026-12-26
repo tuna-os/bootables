@@ -754,11 +754,19 @@ def text_flags(data: dict) -> list[str]:
     return flags
 
 
+def host_and_path(url: str) -> tuple[str, str]:
+    try:
+        parsed = urllib.parse.urlparse(str(url))
+        return (parsed.hostname or "").lower(), parsed.path.lower()
+    except ValueError:
+        return "", ""
+
+
 def screenshot_flags(data: dict, owner: str, read_file) -> list[str]:
     """Screenshots that need a person to look at them: odd sizes, or linked from
     somewhere other than the project's own GitHub or homepage."""
     flags = []
-    home = urllib.parse.urlparse(str(data.get("homepage", ""))).hostname or ""
+    home, _ = host_and_path(str(data.get("homepage", "")))
     for s in data.get("screenshots", []) or []:
         if "file" in s:
             name = str(s["file"])
@@ -775,8 +783,7 @@ def screenshot_flags(data: dict, owner: str, read_file) -> list[str]:
             elif w < 1024 or not 1.25 <= w / max(h, 1) <= 3.6:
                 flags.append(f"screenshot {shown(name)} is {w}x{h}, which does not look like a whole screen")
         elif "url" in s:
-            u = urllib.parse.urlparse(str(s["url"]))
-            host, path = (u.hostname or "").lower(), u.path.lower()
+            host, path = host_and_path(str(s["url"]))
             own = (host in ("raw.githubusercontent.com", "github.com") and path.startswith(f"/{owner.lower()}/")) \
                 or (home and (host == home or host.endswith("." + home)))
             if not own:
@@ -786,9 +793,8 @@ def screenshot_flags(data: dict, owner: str, read_file) -> list[str]:
 
 def own_link(url: str, owner: str, data: dict) -> bool:
     """A link on the owner's GitHub or the listing's homepage (or a subdomain of it)."""
-    home = urllib.parse.urlparse(str(data.get("homepage", ""))).hostname or ""
-    u = urllib.parse.urlparse(str(url))
-    host, path = (u.hostname or "").lower(), u.path.lower()
+    home, _ = host_and_path(str(data.get("homepage", "")))
+    host, path = host_and_path(str(url))
     return (host in ("raw.githubusercontent.com", "github.com") and path.startswith(f"/{owner.lower()}/")) \
         or bool(home and (host == home or host.endswith("." + home)))
 

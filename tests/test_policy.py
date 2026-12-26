@@ -169,6 +169,20 @@ class NotMisleading(unittest.TestCase):
         for want in ("small.png is 800x600", "banner.png is 3000x300", "missing.png could not be read", "user-attachments"):
             self.assertIn(want, text)
 
+    def test_malformed_screenshot_urls_are_flagged(self):
+        data = listing(homepage="https://acme.example", screenshots=[
+            {"url": "https://[::1/a.png", "caption": "x", "credit": "c"}])
+        flags = bootables.screenshot_flags(data, "acme", lambda _: None)
+        self.assertEqual(len(flags), 1)
+        self.assertIn("screenshot", flags[0])
+
+    def test_malformed_homepage_is_treated_as_not_own(self):
+        data = listing(homepage="https://[::1", screenshots=[
+            {"url": "https://acme.example/a.png", "caption": "x", "credit": "c"}])
+        flags = bootables.screenshot_flags(data, "acme", lambda _: None)
+        self.assertEqual(len(flags), 1)
+        self.assertIn("screenshot", flags[0])
+
 
 class Logos(unittest.TestCase):
     SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#3550ec"/></svg>'
@@ -218,6 +232,18 @@ class Logos(unittest.TestCase):
         self.assertEqual(bootables.logo_flags(own, "acme"), [])
         other = listing(logo="https://raw.githubusercontent.com/someone/else/abc/logo.svg")
         self.assertIn("not on acme's GitHub", bootables.logo_flags(other, "acme")[0])
+
+    def test_malformed_logo_urls_are_flagged(self):
+        data = listing(logo="https://[::1/a.png")
+        flags = bootables.logo_flags(data, "acme")
+        self.assertEqual(len(flags), 1)
+        self.assertIn("logo", flags[0])
+
+    def test_malformed_homepage_does_not_trust_logo(self):
+        data = listing(homepage="https://[::1", logo="https://acme.example/logo.svg")
+        flags = bootables.logo_flags(data, "acme")
+        self.assertEqual(len(flags), 1)
+        self.assertIn("logo", flags[0])
 
     def test_schema(self):
         import jsonschema
@@ -421,10 +447,12 @@ class PolicyOutput(unittest.TestCase):
             (t / "changed").write_text("images/evil/thing/image.yml\n.github/workflows/pr-checks.yml\n")
             argv = ["bootables.py", "policy", "--offline", "--author", "evil", "--changed", str(t / "changed"),
                     "--base-root", str(t / "base"), "--head-root", str(t / "head")]
+            stdout = io.StringIO()
             with mock.patch.object(sys, "argv", argv), \
                     mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(t / "output")}), \
-                    contextlib.redirect_stdout(io.StringIO()):
+                    contextlib.redirect_stdout(stdout):
                 self.assertEqual(bootables.main(), 0)
+            self.stdout = stdout.getvalue()
             return parse_github_output((t / "output").read_text())
 
     def test_multi_line_source_cannot_set_automerge(self):
@@ -447,6 +475,15 @@ class PolicyOutput(unittest.TestCase):
                 mock.patch("secrets.token_hex", side_effect=["taken", "free"]):
             out = self.run_policy({})
         self.assertEqual(out, [("automerge", "false"), ("reasons", "EOF_taken")])
+
+    def test_malformed_screenshot_url_waits_for_review(self):
+        head = listing("evil", "thing", homepage="https://acme.example", screenshots=[
+            {"url": "https://[::1/a.png", "caption": "x", "credit": "c"}])
+        out = dict(self.run_policy(head))
+        self.assertEqual(out["automerge"], "false")
+        self.assertIn("screenshot", out["reasons"])
+        self.assertIn("needs review:", self.stdout)
+        self.assertIn("screenshot", self.stdout)
 
 
 class Report(unittest.TestCase):

@@ -1,0 +1,160 @@
+"""Unit tests for `bootables.py build` and its helpers (no network)."""
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import bootables  # noqa: E402
+
+WORKFLOW = "https://github.com/o/r/.github/workflows/build.yml@refs/heads/"
+KEY_URL = "https://raw.githubusercontent.com/o/r/main/cosign.pub"
+KEYLESS = {"keyless": {"identityRegexp": "x"}}
+
+
+def listing(id_: str, **extra) -> dict:
+    return {"id": id_, "name": id_, "summary": "s", "image": f"ghcr.io/o/{id_}", "tag": "stable", "source": "o/r",
+            "signature": KEYLESS, "desktop": "gnome", "architectures": ["amd64"], **extra}
+
+
+def status(ok: bool = True, **extra) -> dict:
+    return {"ok": ok, "checkedAt": "now", "problems": [], "warnings": [], "digest": "sha256:abc",
+            "signature": {"signer": WORKFLOW + "main"}, **extra}
+
+
+def days_ago(days: int) -> str:
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat()
+
+
+def temp_dir(test: unittest.TestCase) -> Path:
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    return Path(tmp.name)
+
+
+class Build(unittest.TestCase):
+    def build(self, listings: list[dict], statuses: dict, previous: tuple = ()) -> dict:
+        root = temp_dir(self)
+        (root / "site").mkdir()
+        (root / "schema").mkdir()
+        for name in ("image.schema.json", "system.schema.json"):
+            (root / "schema" / name).write_text("{}")
+        for data in listings:
+            folder = root / "images" / "o" / data["id"]
+            folder.mkdir(parents=True)
+            (folder / "image.yml").write_text(json.dumps(data))  # JSON is valid YAML
+            for shot in data.get("screenshots", []):
+                (folder / shot["file"]).write_bytes(b"png")
+        (root / "status.json").write_text(json.dumps(statuses))
+        (root / "v1").mkdir()
+        (root / "v1" / "catalog.json").write_text(json.dumps({"entries": list(previous)}))
+        args = argparse.Namespace(status=str(root / "status.json"), previous=(root / "v1" / "catalog.json").as_uri(),
+                                  out=str(root / "out"), no_download=True, vm_shots=None)
+        with mock.patch.multiple(bootables, ROOT=root, IMAGES=root / "images",
+                                 escape_hatch_targets=lambda: {}, escape_hatch_moves=lambda: {}), \
+                mock.patch.object(bootables.systems, "catalog", return_value=[]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(bootables.cmd_build(args), 0)
+        catalog = json.loads((root / "out" / "v1" / "catalog.json").read_text())
+        return {e["id"]: e for e in catalog["entries"]}
+
+    def test_failing_since_is_kept_and_hides_after_30_days(self):
+        old = {"old": days_ago(30), "recent": days_ago(29)}
+        out = self.build([listing(i) for i in ("old", "recent", "new", "fixed", "unchecked")],
+                         {"old": status(False), "recent": status(False), "new": status(False), "fixed": status()},
+                         [{"id": i, "check": {"failingSince": since}} for i, since in {**old, "fixed": days_ago(90)}.items()])
+        for id_, since in old.items():
+            self.assertEqual(out[id_]["check"]["failingSince"], since)
+        self.assertIsNotNone(out["new"]["check"]["failingSince"])
+        self.assertIsNone(out["fixed"]["check"]["failingSince"])
+        self.assertEqual({i for i, e in out.items() if e["hidden"]}, {"old", "unchecked"})
+
+    def test_stale_only_after_120_days(self):
+        out = self.build([listing("aa"), listing("bb")], {"aa": status(ageDays=121), "bb": status(ageDays=120)})
+        self.assertEqual((out["aa"]["stale"], out["bb"]["stale"]), (True, False))
+
+    def test_escape_hatch_link_signer_and_reason(self):
+        out = self.build([listing("good"), listing("off", escapeHatch=False), listing("bad"),
+                          listing("arm", architectures=["arm64"]), listing("hub", image="docker.io/o/hub")],
+                         {"good": status(), "off": status(), "bad": status(False), "arm": status(), "hub": status()})
+        good = out["good"]["escapeHatch"]
+        self.assertEqual((good["available"], good["signedBy"], good["imageRef"]),
+                         (True, "o/r", "ghcr.io/o/good@sha256:abc"))
+        self.assertEqual(good["signer"], {"keyless": "o/r", "args": ["--signed-by", "o/r"]})
+        self.assertEqual(good["link"], "tunaos-media-writer://build?bootables=o%2Fgood")
+        self.assertNotIn("reason", good)
+        reasons = {"off": "its maintainers turned this off", "bad": "the latest check did not pass",
+                   "arm": "no amd64 build", "hub": "Escape Hatch reads images from ghcr.io and quay.io only"}
+        for id_, reason in reasons.items():
+            eh = out[id_]["escapeHatch"]
+            self.assertEqual((eh["available"], eh["link"], eh["reason"]), (False, None, reason), id_)
+
+    def test_variants_inherit_screenshots_from_a_sibling_with_the_same_desktop(self):
+        shots = [{"file": "a.png", "caption": "c"}]
+        out = self.build([listing("plain", name="P", screenshots=shots), listing("nv", name="P", variant="NVIDIA"),
+                          listing("kde", name="P", desktop="kde"),
+                          listing("dx", name="Q", variant="DX", screenshots=shots), listing("qq", name="Q")], {})
+        for id_, donor, name in (("nv", "plain", "P"), ("qq", "dx", "Q DX")):
+            self.assertEqual(out[id_]["screenshots"], out[donor]["screenshots"])
+            self.assertEqual((out[id_]["screenshotsFrom"], out[id_]["screenshotsFromName"]), (donor, name))
+        self.assertEqual(out["kde"]["screenshots"], [])
+        self.assertNotIn("screenshotsFrom", out["kde"])
+
+
+class Helpers(unittest.TestCase):
+    def test_hardware_is_inferred_unless_listed(self):
+        data = listing("x-nvidia", keywords=["handheld", "t2"], architectures=["arm64"], desktop="none")
+        self.assertEqual(bootables.hardware_for(data), ["nvidia", "handheld", "apple", "arm", "server"])
+        self.assertEqual(bootables.hardware_for(listing("plain")), [])
+        self.assertEqual(bootables.hardware_for({**data, "hardware": []}), [])
+
+    def test_signed_by_needs_a_keyless_signature_from_main(self):
+        self.assertEqual(bootables.escape_hatch_signed_by(listing("x"), WORKFLOW + "main"), "o/r")
+        for data, signer in ((listing("x"), WORKFLOW + "dev"), (listing("x"), None),
+                             (listing("x", signature={"key": KEY_URL}), WORKFLOW + "main")):
+            self.assertIsNone(bootables.escape_hatch_signed_by(data, signer))
+
+    def test_signer_names_a_branch_or_pins_a_key(self):
+        self.assertEqual(bootables.escape_hatch_signer(listing("x"), WORKFLOW + "dev", {})["keyless"], "o/r@dev")
+        self.assertIsNone(bootables.escape_hatch_signer(listing("x"), None, {}))
+        data, cache = listing("x", signature={"key": KEY_URL}), {}
+        digest = hashlib.sha256(b"key").hexdigest()
+        with mock.patch.object(bootables.urllib.request, "urlopen", return_value=io.BytesIO(b"key")) as urlopen:
+            for _ in range(2):
+                signer = bootables.escape_hatch_signer(data, None, cache)
+                self.assertEqual((signer["key"], signer["keySha256"]), ("o/r@main:cosign.pub", digest))
+        urlopen.assert_called_once()
+        with mock.patch.object(bootables.urllib.request, "urlopen", side_effect=OSError), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(bootables.escape_hatch_signer(data, None, {}))
+
+    def test_vm_screenshots(self):
+        root = temp_dir(self)
+        shots, out = root / "shots", root / "out"
+        (shots / "o" / "new").mkdir(parents=True)
+        (shots / "o" / "new" / "1.webp").write_bytes(b"new")
+        (shots / "o" / "new" / ".hidden").write_bytes(b"no")
+        (shots / "o" / "new" / "shots.json").write_text(json.dumps(
+            {"takenAt": "2026-01-02T03:04:05Z",
+             "shots": [{"file": f, "caption": "Signed in"} for f in ("1.webp", ".hidden", "gone.webp")]}))
+        (shots / "o" / "first.webp").write_bytes(b"first")
+        self.assertEqual(bootables.vm_screenshots(str(shots), "o", "new", out),
+                         [{"url": "images/o/new/vm-1.webp", "caption": "Signed in (virtual machine)",
+                           "credit": "Taken automatically by Bootables on 2026-01-02"}])
+        first = bootables.vm_screenshots(str(shots), "o", "first", out)
+        self.assertEqual([s["url"] for s in first], ["images/o/first/vm-1.webp"])
+        self.assertEqual((out / first[0]["url"]).read_bytes(), b"first")
+        self.assertEqual(bootables.vm_screenshots(str(shots), "o", "none", out), [])
+        self.assertEqual(bootables.vm_screenshots(None, "o", "new", out), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

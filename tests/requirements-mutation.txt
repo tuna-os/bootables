@@ -1,0 +1,4 @@
+# For local mutation testing only; CI and the unit tests don't need it.
+# mutmut 3.x removed unittest runner support and pre_mutation hooks.
+-r ../scripts/requirements.txt
+mutmut>=2,<3

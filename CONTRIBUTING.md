@@ -273,3 +273,15 @@ is marked, the site recommends the plain, no-variant listing.
 should start with using `recommended: true` on that listing (one per product).
 `variantNote` is an optional one-sentence note, up to 160 characters, on who a
 variant is for; the site shows it in the variant picker. Both are optional.
+
+## Mutation testing
+
+To mutation-test the auto-merge policy functions in `scripts/bootables.py`
+(`decide`, `look_only`, `text_flags`, `impersonation_flags`, and
+`screenshot_flags`, configured in `setup.cfg` and `mutmut_config.py`):
+
+```sh
+pip install -r tests/requirements-mutation.txt
+mutmut run
+mutmut results
+```

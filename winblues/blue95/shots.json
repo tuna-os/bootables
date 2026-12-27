@@ -1,8 +1,8 @@
 {
  "id": "blue95",
  "owner": "winblues",
- "ref": "ghcr.io/winblues/blue95@sha256:3a60ba2db2f7b42144af5b824b84d0c70032374aee12f05fe6c7eacfe721edca",
- "takenAt": "2026-12-24T02:18:11Z",
+ "ref": "ghcr.io/winblues/blue95@sha256:aeb8f95a01a8941933d076f3931f2e2e9014b5469255d3ac9b7f1f5b6ca0023a",
+ "takenAt": "2026-12-27T17:18:26Z",
  "shots": [
   {
    "file": "1.webp",

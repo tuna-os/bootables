@@ -1,8 +1,8 @@
 {
  "id": "bonito-kde",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/bonito@sha256:146f2661ae8491df8e1dcaf81838db705de9962c5a10fc6f163cd43baafc9331",
- "takenAt": "2026-12-23T02:35:20Z",
+ "ref": "ghcr.io/tuna-os/bonito@sha256:7be5e9e7522f78a51a23666afe91eeb489bb55df8728a238d127c50d7b41a47e",
+ "takenAt": "2026-12-27T14:56:56Z",
  "shots": [
   {
    "file": "1.webp",

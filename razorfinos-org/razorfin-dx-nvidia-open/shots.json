@@ -2,7 +2,7 @@
  "id": "razorfin-dx-nvidia-open",
  "owner": "razorfinos-org",
  "ref": "ghcr.io/razorfinos-org/razorfin-dx-nvidia-open@sha256:c96694df5a16bd6659016511e4abeeadfeb112afe025b3e87c8032c90b694674",
- "takenAt": "2026-12-23T02:08:14Z",
+ "takenAt": "2026-12-27T14:16:48Z",
  "shots": [
   {
    "file": "1.webp",

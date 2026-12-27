@@ -2,7 +2,7 @@
  "id": "dakota-nvidia",
  "owner": "projectbluefin",
  "ref": "ghcr.io/projectbluefin/dakota-nvidia@sha256:f5cf38f679247efefc06eb2b76494148a365e88afad0f33f8fbb2b72ed62647e",
- "takenAt": "2026-12-23T01:48:52Z",
+ "takenAt": "2026-12-27T14:02:16Z",
  "shots": [
   {
    "file": "1.webp",

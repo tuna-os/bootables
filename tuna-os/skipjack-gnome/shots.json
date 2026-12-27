@@ -2,7 +2,7 @@
  "id": "skipjack-gnome",
  "owner": "tuna-os",
  "ref": "ghcr.io/tuna-os/skipjack@sha256:8bc3d7746d29b4905417e530df29835a9ea10a58402e8cc298d9c2d13a5669ae",
- "takenAt": "2026-12-24T01:53:16Z",
+ "takenAt": "2026-12-27T15:26:09Z",
  "shots": [
   {
    "file": "1.webp",

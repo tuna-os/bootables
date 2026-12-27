@@ -1,8 +1,8 @@
 {
  "id": "kompassos-dx-hwe",
  "owner": "l0g0ff",
- "ref": "ghcr.io/l0g0ff/kompassos-dx-hwe@sha256:db7cf9cf569ce3a0c9a7af362d38adfed5864a867bd2400f5e1b82f584b97c38",
- "takenAt": "2026-12-24T03:45:52Z",
+ "ref": "ghcr.io/l0g0ff/kompassos-dx-hwe@sha256:ff062ef5ae2c9c8c30ce53ab60942db9f47076f36aee02b5fe0369a0011d5f21",
+ "takenAt": "2026-12-27T14:17:24Z",
  "shots": [
   {
    "file": "1.webp",

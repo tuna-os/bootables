@@ -1,8 +1,8 @@
 {
  "id": "icefish-gnome",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:333d990fc9206d9cc90649641145f830c5fd86fbd02cf36fd780204495f635d0",
- "takenAt": "2026-12-23T02:46:15Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:6ed6d3d13b7c0a01f30538c981490a585c9e917c1abd1d704a377234061e3b36",
+ "takenAt": "2026-12-27T15:04:28Z",
  "shots": [
   {
    "file": "1.webp",
@@ -26,7 +26,7 @@
   },
   {
    "file": "6.webp",
-   "caption": "Software, the app store"
+   "caption": "Bazaar, the app store"
   },
   {
    "file": "7.webp",

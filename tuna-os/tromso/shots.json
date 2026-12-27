@@ -1,8 +1,8 @@
 {
  "id": "tromso",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/tromso@sha256:176cf968442c9c145e0768f86ed4b4e5efeada1fa38f52e0f8266a7333eb108f",
- "takenAt": "2026-12-23T03:03:56Z",
+ "ref": "ghcr.io/tuna-os/tromso@sha256:0397f272ce04e63e6cadb130cda72a143c85ca02e0f84f8811054bf72e7ee8db",
+ "takenAt": "2026-12-27T15:31:04Z",
  "shots": [
   {
    "file": "1.webp",

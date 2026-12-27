@@ -1,8 +1,8 @@
 {
  "id": "icefish-niri",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:8e4e9c7f55db1df4c0545a0b6b83a058813bc14277ef11cc2be1db8297acc12b",
- "takenAt": "2026-12-25T01:09:26Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:f07a6506e1ab55017c87c7099679d8fae212e7aeeec9b0adfd60b2d01163ec44",
+ "takenAt": "2026-12-27T15:24:15Z",
  "shots": [
   {
    "file": "1.webp",
@@ -26,7 +26,7 @@
   },
   {
    "file": "6.webp",
-   "caption": "Alacritty, the terminal"
+   "caption": "Foot, the terminal"
   }
  ]
 }

@@ -1,8 +1,8 @@
 {
  "id": "dltos",
  "owner": "datalabtechtv",
- "ref": "ghcr.io/datalabtechtv/dltos@sha256:f43fe9f2fdc364e4fbe3a4645b38c6e1c2a18a65aa1dbffc26cf644c9c9f8b3f",
- "takenAt": "2026-12-23T02:15:32Z",
+ "ref": "ghcr.io/datalabtechtv/dltos@sha256:7caafb9b67f89d54241d21fbd7dbfa24fca7a751ca52d180e94ff5dbbf8774f2",
+ "takenAt": "2026-12-27T14:16:31Z",
  "shots": [
   {
    "file": "1.webp",

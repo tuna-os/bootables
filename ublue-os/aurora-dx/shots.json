@@ -2,7 +2,7 @@
  "id": "aurora-dx",
  "owner": "ublue-os",
  "ref": "ghcr.io/ublue-os/aurora-dx@sha256:1b05ef29d9e25aa6d40802de0375ff7d7ae202f0ea645b0aed11bfec2ad88109",
- "takenAt": "2026-12-24T03:45:04Z",
+ "takenAt": "2026-12-27T16:02:49Z",
  "shots": [
   {
    "file": "1.webp",

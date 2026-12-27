@@ -1,8 +1,8 @@
 {
  "id": "icefish-xfce",
  "owner": "tuna-os",
- "ref": "ghcr.io/tuna-os/icefish@sha256:6fa010fd0b0e495334fcf7a098b5401d722bd5ab7cde7f4ff3b9738254e00aa6",
- "takenAt": "2026-12-23T02:52:09Z",
+ "ref": "ghcr.io/tuna-os/icefish@sha256:97ad050656d0e572cfa8f1d3c1955848e4516df9a1f5de54587c700f4500c74a",
+ "takenAt": "2026-12-27T15:14:54Z",
  "shots": [
   {
    "file": "1.webp",

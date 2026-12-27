@@ -1,8 +1,8 @@
 {
  "id": "kyanite",
  "owner": "alyraffauf",
- "ref": "ghcr.io/alyraffauf/kyanite@sha256:df374fb9eff2e048aba22c634700135de5c5315ccdef4b23fbcb40a2b699293f",
- "takenAt": "2026-12-24T03:39:31Z",
+ "ref": "ghcr.io/alyraffauf/kyanite@sha256:5a43823edb4fee4fdf893e6b6176a82b644617ef126292b2500a6e10713a1b34",
+ "takenAt": "2026-12-27T14:08:25Z",
  "shots": [
   {
    "file": "1.webp",

@@ -535,6 +535,26 @@ def _css_text(css: str) -> str:
     return "".join(out)
 
 
+def _xml_unescape(text: str) -> str:
+    """text with XML character references and entities expanded, then lowercased
+    (a reference can give an uppercase letter, and CSS names ignore case).
+    html.unescape raises on a number thousands of digits long. XML allows
+    leading zeros, so drop them; what is then 8 digits or more is no character."""
+    text = re.sub(r"&#(x?)0+", r"&#\1", text)
+    return html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", text)).lower()
+
+
+_CSS_ATTR_VALUE = re.compile(r"""=\s*(?:"([^"]*)"|'([^']*)')""")
+_CSS_STYLE_ELEMENT = re.compile(r"<(?:[\w.-]+:)?style\b[^<>]*>(.*?)(?:</|\Z)", re.S)
+
+
+def _css_contexts(text: str) -> list[str]:
+    """The text of each <style> element and each attribute value, as written.
+    Read on their own, a quote elsewhere in the file can't make a comment in
+    them look like part of a string."""
+    return [a or b for a, b in _CSS_ATTR_VALUE.findall(text)] + _CSS_STYLE_ELEMENT.findall(text)
+
+
 def logo_problems(body: bytes, url: str) -> list[str]:
     """Why a logo file can't be shown: not the format its link says, or an SVG
     that runs script or loads anything from another file or site."""
@@ -549,15 +569,12 @@ def logo_problems(body: bytes, url: str) -> list[str]:
         problems.append("is an SVG with script in it")
     if "<foreignobject" in text:
         problems.append("is an SVG with HTML in it")
-    # CSS may be written with XML entities, such as url(&quot;#a&quot;).
-    # html.unescape raises on a number thousands of digits long. XML allows
-    # leading zeros, so drop them; what is then 8 digits or more is no character.
-    css = re.sub(r"&#(x?)0+", r"&#\1", text)
-    css = html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", css))
-    css = _css_text(css)
+    # CSS is read in the whole file, and again in each place a parser reads it
+    # as CSS on its own: <style> text and attribute values. A quote in the
+    # file would otherwise hide a comment in them from _css_text.
+    css = [_css_text(_xml_unescape(t)) for t in [text, *_css_contexts(text)]]
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
-            or "@import" in css
-            or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", css)):
+            or any("@import" in c or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", c) for c in css)):
         problems.append("is an SVG that loads something from another file or site")
     return problems
 

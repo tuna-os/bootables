@@ -298,7 +298,16 @@ class Logos(unittest.TestCase):
                  b'<svg><style>rect{fill:url( "https://e.example/x.svg#a")}</style></svg>': "another file",
                  b'<svg><rect style="fill:url(https://e.example/x.svg#a)"/></svg>': "another file",
                  b"<svg><rect fill=\"URL('other.svg#a')\"/></svg>": "another file",
-                 b'<svg><rect style="fill:url(&quot;other.svg#a&quot;)"/></svg>': "another file"}
+                 b'<svg><rect style="fill:url(&quot;other.svg#a&quot;)"/></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>a{fill:\\75rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>a{fill:u\\72l(http://evil/x)}</style></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>@\\69mport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\000075rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:u\\72 l(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\u\\rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:url/**/(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@/**/import "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:&#92;75rl(http://evil/x)}</style></svg>': "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',

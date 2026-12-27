@@ -469,6 +469,13 @@ def download_logo(url: str) -> bytes:
     return body
 
 
+def _css_unescape(m: re.Match) -> str:
+    if m.group(2) is not None:
+        return m.group(2)
+    code = int(m.group(1), 16)
+    return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+
+
 def logo_problems(body: bytes, url: str) -> list[str]:
     """Why a logo file can't be shown: not the format its link says, or an SVG
     that runs script or loads anything from another file or site."""
@@ -488,6 +495,11 @@ def logo_problems(body: bytes, url: str) -> list[str]:
     # leading zeros, so drop them; what is then 8 digits or more is no character.
     css = re.sub(r"&#(x?)0+", r"&#\1", text)
     css = html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", css))
+    # A CSS parser drops comments and decodes escapes before it reads a name,
+    # so u\72l( and @\69mport are url( and @import. An unterminated comment
+    # runs to the end of the file, which keeps this linear.
+    css = re.sub(r"/\*.*?(?:\*/|\Z)", "", css, flags=re.S)
+    css = re.sub(r"\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|(.))", _css_unescape, css, flags=re.S)
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
             or "@import" in css
             or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", css)):

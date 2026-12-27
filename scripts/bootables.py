@@ -469,11 +469,70 @@ def download_logo(url: str) -> bytes:
     return body
 
 
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})[ \t\n]?|(.?))", re.S)
+_CSS_STRING_BODY = {q: re.compile(r"[^\\\n" + q + "]*") for q in "\"'"}
+_CSS_URL_BODY = re.compile(r"[^)]*")
+_CSS_SPACE = re.compile(r"[ \t\n]*")
+_CSS_URL_NAME = re.compile(r"(?:^|[^a-z0-9_\-\x80-\U0010ffff])url$")
+_CSS_PLAIN = re.compile(r"[^\\/\"'(]+")
+
+
 def _css_unescape(m: re.Match) -> str:
-    if m.group(2) is not None:
+    if m.group(1) is None:
         return m.group(2)
     code = int(m.group(1), 16)
-    return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+    return chr(code).lower() if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+
+
+def _css_text(css: str) -> str:
+    """css as a parser reads it, for finding url( and @import: newlines made
+    one kind, comments dropped, escapes decoded. Quoted strings keep their
+    text, and so does an unquoted url( token, because /* is no comment in
+    either. Only an escape inside an unquoted url( stays as written."""
+    css = re.sub(r"\r\n?|\f", "\n", css)
+    out: list[str] = []
+    tail = ""
+    i, n = 0, len(css)
+    while i < n:
+        c = css[i]
+        if css.startswith("/*", i):
+            end = css.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        if c == "\\":
+            m = _CSS_ESCAPE.match(css, i)
+            piece, i = _css_unescape(m), m.end()
+        elif c in "\"'":
+            parts, i = [c], i + 1
+            while True:
+                m = _CSS_STRING_BODY[c].match(css, i)
+                parts.append(m.group())
+                i = m.end()
+                if i < n and css[i] == "\\":
+                    m = _CSS_ESCAPE.match(css, i)
+                    parts.append("" if m.group(2) == "\n" else _css_unescape(m))
+                    i = m.end()
+                else:
+                    break
+            if i < n and css[i] == c:
+                parts.append(c)
+                i += 1
+            piece = "".join(parts)
+        elif c == "(":
+            piece, i = c, i + 1
+            if _CSS_URL_NAME.search(tail):
+                k = _CSS_SPACE.match(css, i).end()
+                if k < n and css[k] not in "\"'":
+                    m = _CSS_URL_BODY.match(css, i)
+                    piece, i = c + m.group(), m.end()
+        elif c == "/":
+            piece, i = c, i + 1
+        else:
+            m = _CSS_PLAIN.match(css, i)
+            piece, i = m.group(), m.end()
+        out.append(piece)
+        tail = (tail + piece)[-4:]
+    return "".join(out)
 
 
 def logo_problems(body: bytes, url: str) -> list[str]:
@@ -495,11 +554,7 @@ def logo_problems(body: bytes, url: str) -> list[str]:
     # leading zeros, so drop them; what is then 8 digits or more is no character.
     css = re.sub(r"&#(x?)0+", r"&#\1", text)
     css = html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", css))
-    # A CSS parser drops comments and decodes escapes before it reads a name,
-    # so u\72l( and @\69mport are url( and @import. An unterminated comment
-    # runs to the end of the file, which keeps this linear.
-    css = re.sub(r"/\*.*?(?:\*/|\Z)", "", css, flags=re.S)
-    css = re.sub(r"\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|(.))", _css_unescape, css, flags=re.S)
+    css = _css_text(css)
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
             or "@import" in css
             or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", css)):

@@ -307,7 +307,22 @@ class Logos(unittest.TestCase):
                  b'<svg><style>a{fill:\\u\\rl(http://evil/x)}</style></svg>': "another file",
                  b'<svg><style>a{fill:url/**/(http://evil/x)}</style></svg>': "another file",
                  b'<svg><style>@/**/import "http://evil/x.css";</style></svg>': "another file",
-                 b'<svg><style>a{fill:&#92;75rl(http://evil/x)}</style></svg>': "another file"}
+                 b'<svg><style>a{fill:&#92;75rl(http://evil/x)}</style></svg>': "another file",
+                 # Escapes may give capitals, and CSS names are not case sensitive.
+                 b'<svg><style>a{fill:\\55rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@\\49mport "http://evil/x.css";</style></svg>': "another file",
+                 # CSS reads CRLF, CR and FF as one newline, so one terminator after a hex escape.
+                 b'<svg><style>a{fill:\\75\r\nrl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@\\69\r\nmport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75\rrl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75\frl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75&#13;&#10;rl(http://evil/x)}</style></svg>': "another file",
+                 # Comment markers inside CSS strings, url() and escapes do not make a comment.
+                 b'<svg><style>a{content:"/*"} b{fill:url(http://evil/x)} c{content:"*/"}</style></svg>': "another file",
+                 b'<svg><style>a{content:"/*"} @import "http://evil/x.css"; c{content:"*/"}</style></svg>': "another file",
+                 b"<svg><style>a{content:'/*'} b{fill:u\\72l(http://evil/x)} c{content:'*/'}</style></svg>": "another file",
+                 b'<svg><style>a{fill:url(#a/*)} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file",
+                 b'<svg><style>a{x:\\/*} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',

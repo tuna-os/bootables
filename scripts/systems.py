@@ -168,7 +168,7 @@ def newest(text: str, pattern: str) -> str:
 
 def expected_sum(text: str, name: str) -> str | None:
     """The checksum of `name` in a sha256sum file, or the only one in it."""
-    rows = re.findall(r"(?mi)^([0-9a-f]{64})(?:[ \t]+\*?(\S+))?[ \t]*$", text)
+    rows = re.findall(r"(?mi)^([0-9a-f]{64})(?:[ \t]+\*?(\S+))?[ \t]*\r?$", text)
     for digest, file in rows:
         if file.rsplit("/", 1)[-1] == name:
             return digest.lower()

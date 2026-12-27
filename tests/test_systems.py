@@ -255,5 +255,36 @@ class Catalog(unittest.TestCase):
         self.assertGreater(len(self.matrix(["scripts/systems.py"])), 1)
 
 
+class ExpectedSum(unittest.TestCase):
+    H = "a" * 64
+    G = "b" * 64
+
+    def test_named_file_with_lf_and_crlf(self):
+        for eol in ("\n", "\r\n"):
+            with self.subTest(eol=eol):
+                self.assertEqual(systems.expected_sum(f"{self.H}  a.iso{eol}", "a.iso"), self.H)
+                rows = f"{self.G}  b.iso{eol}{self.H}  a.iso{eol}"
+                self.assertEqual(systems.expected_sum(rows, "a.iso"), self.H)
+
+    def test_binary_marker_and_path_prefix(self):
+        self.assertEqual(systems.expected_sum(f"{self.H} *a.iso\n", "a.iso"), self.H)
+        self.assertEqual(systems.expected_sum(f"{self.H}  dist/a.iso\r\n", "a.iso"), self.H)
+
+    def test_single_bare_digest(self):
+        for eol in ("\n", "\r\n", ""):
+            with self.subTest(eol=eol):
+                self.assertEqual(systems.expected_sum(f"{self.H}{eol}", "a.iso"), self.H)
+
+    def test_name_absent(self):
+        for eol in ("\n", "\r\n"):
+            with self.subTest(eol=eol):
+                rows = f"{self.H}  x.iso{eol}{self.G}  y.iso{eol}"
+                self.assertIsNone(systems.expected_sum(rows, "a.iso"))
+        self.assertIsNone(systems.expected_sum(f"{self.H}  x.iso\n", "a.iso"))
+
+    def test_upper_case_is_lowered(self):
+        self.assertEqual(systems.expected_sum(f"{self.H.upper()}  a.iso\n", "a.iso"), self.H)
+
+
 if __name__ == "__main__":
     unittest.main()

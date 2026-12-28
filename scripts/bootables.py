@@ -469,6 +469,126 @@ def download_logo(url: str) -> bytes:
     return body
 
 
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})[ \t\n]?|(.?))", re.S)
+_CSS_STRING_BODY = {q: re.compile(r"[^\\\n" + q + "]*") for q in "\"'"}
+_CSS_URL_BODY = re.compile(r"(?:\\.|[^)\\])*", re.S)  # an escaped ) is part of the token
+_CSS_SPACE = re.compile(r"[ \t\n]*")
+_CSS_URL_NAME = re.compile(r"(?:^|[^a-z0-9_\-\x80-\U0010ffff])url$")
+_CSS_PLAIN = re.compile(r"[^\\/\"'(]+")
+
+
+def _css_unescape(m: re.Match) -> str:
+    if m.group(1) is None:
+        return m.group(2)
+    code = int(m.group(1), 16)
+    return chr(code).lower() if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+
+
+def _css_text(css: str) -> str:
+    """css as a parser reads it, for finding url( and @import: newlines made
+    one kind, comments dropped, escapes decoded. Quoted strings keep their
+    text, and so does an unquoted url( token, because /* is no comment in
+    either. Only an escape inside an unquoted url( stays as written."""
+    css = re.sub(r"\r\n?|\f", "\n", css)
+    out: list[str] = []
+    tail = ""
+    i, n = 0, len(css)
+    while i < n:
+        c = css[i]
+        if css.startswith("/*", i):
+            end = css.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        if c == "\\":
+            m = _CSS_ESCAPE.match(css, i)
+            piece, i = _css_unescape(m), m.end()
+        elif c in "\"'":
+            parts, i = [c], i + 1
+            while True:
+                m = _CSS_STRING_BODY[c].match(css, i)
+                parts.append(m.group())
+                i = m.end()
+                if i < n and css[i] == "\\":
+                    m = _CSS_ESCAPE.match(css, i)
+                    parts.append("" if m.group(2) == "\n" else _css_unescape(m))
+                    i = m.end()
+                else:
+                    break
+            if i < n and css[i] == c:
+                parts.append(c)
+                i += 1
+            piece = "".join(parts)
+        elif c == "(":
+            piece, i = c, i + 1
+            if _CSS_URL_NAME.search(tail):
+                k = _CSS_SPACE.match(css, i).end()
+                if k < n and css[k] not in "\"'":
+                    m = _CSS_URL_BODY.match(css, i)
+                    piece, i = c + m.group(), m.end()
+        elif c == "/":
+            piece, i = c, i + 1
+        else:
+            m = _CSS_PLAIN.match(css, i)
+            piece, i = m.group(), m.end()
+        out.append(piece)
+        tail = (tail + piece)[-4:]
+    return "".join(out)
+
+
+def _xml_unescape(text: str) -> str:
+    """text with XML character references and entities expanded, then lowercased
+    (a reference can give an uppercase letter, and CSS names ignore case).
+    html.unescape raises on a number thousands of digits long. XML allows
+    leading zeros, so drop them; what is then 8 digits or more is no character."""
+    text = re.sub(r"&#(x?)0+", r"&#\1", text)
+    return html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", text)).lower()
+
+
+# One XML markup item: comment, CDATA section, processing instruction,
+# declaration, or a tag. A tag's quoted values may hold ">", and a quote or
+# tag left open runs to the end of the file, so every item matches and the scan
+# is linear.
+_XML_ITEM = re.compile(
+    r"""<!--.*?(?:-->|\Z)|(<!\[cdata\[)(.*?)(?:\]\]>|\Z)|<\?.*?(?:\?>|\Z)|<!(?!--|\[cdata\[)[^>]*>?"""
+    r"""|<(/?)([^\s/>"'=<]+)((?:"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|[^>"'])*)(?:>|\Z)""", re.S)
+# An attribute starts at a token boundary and its name is possessive, so a long
+# run of name characters is tried once and not again from every offset in it.
+_XML_ATTR = re.compile(r"""(?<![^\s=/"'])[^\s=/"']++\s*+=\s*+(?:"([^"]*)"|'([^']*)')""")
+
+
+def _css_contexts(text: str) -> list[str]:
+    """The CSS in an SVG, read from its markup the way an XML parser does: each
+    attribute value of each tag, and the text of each <style> element (its
+    comments dropped, its CDATA kept as written, the rest with references
+    expanded). Read on their own, a quote or comment marker elsewhere in the
+    file can't hide anything in them."""
+    found: list[str] = []
+    style: list[str] | None = None
+    pos = 0
+    for m in _XML_ITEM.finditer(text):
+        if style is not None:
+            style.append(_xml_unescape(text[pos:m.start()]))
+        pos = m.end()
+        if m.group(1):
+            if style is not None:
+                style.append(m.group(2))
+        elif m.group(4):
+            name = m.group(4).rsplit(":", 1)[-1]
+            if m.group(3):
+                if name == "style" and style is not None:
+                    found.append("".join(style))
+                    style = None
+                continue
+            found += [_xml_unescape(a or b) for a, b in _XML_ATTR.findall(m.group(5))]
+            if name == "style" and not m.group(5).rstrip().endswith("/"):
+                if style is not None:
+                    found.append("".join(style))
+                style = []
+    if style is not None:
+        found.append("".join(style) + _xml_unescape(text[pos:]))
+    return found
+
+
 def logo_problems(body: bytes, url: str) -> list[str]:
     """Why a logo file can't be shown: not the format its link says, or an SVG
     that runs script or loads anything from another file or site."""
@@ -483,14 +603,12 @@ def logo_problems(body: bytes, url: str) -> list[str]:
         problems.append("is an SVG with script in it")
     if "<foreignobject" in text:
         problems.append("is an SVG with HTML in it")
-    # CSS may be written with XML entities, such as url(&quot;#a&quot;).
-    # html.unescape raises on a number thousands of digits long. XML allows
-    # leading zeros, so drop them; what is then 8 digits or more is no character.
-    css = re.sub(r"&#(x?)0+", r"&#\1", text)
-    css = html.unescape(re.sub(r"&#(?:x[0-9a-f]{8,}|[0-9]{8,})", "&#xfffd", css))
+    # CSS is read in the whole file, and again in each place a parser reads it
+    # as CSS on its own: <style> text and attribute values. A quote in the
+    # file would otherwise hide a comment in them from _css_text.
+    css = [_css_text(t) for t in [_xml_unescape(text), *_css_contexts(text)]]
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
-            or "@import" in css
-            or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", css)):
+            or any("@import" in c or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", c) for c in css)):
         problems.append("is an SVG that loads something from another file or site")
     return problems
 

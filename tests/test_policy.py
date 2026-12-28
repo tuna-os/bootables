@@ -298,14 +298,68 @@ class Logos(unittest.TestCase):
                  b'<svg><style>rect{fill:url( "https://e.example/x.svg#a")}</style></svg>': "another file",
                  b'<svg><rect style="fill:url(https://e.example/x.svg#a)"/></svg>': "another file",
                  b"<svg><rect fill=\"URL('other.svg#a')\"/></svg>": "another file",
-                 b'<svg><rect style="fill:url(&quot;other.svg#a&quot;)"/></svg>': "another file"}
+                 b'<svg><rect style="fill:url(&quot;other.svg#a&quot;)"/></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>a{fill:\\75rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>a{fill:u\\72l(http://evil/x)}</style></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><style>@\\69mport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\000075rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:u\\72 l(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\u\\rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:url/**/(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@/**/import "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:&#92;75rl(http://evil/x)}</style></svg>': "another file",
+                 # Escapes may give capitals, and CSS names are not case sensitive.
+                 b'<svg><style>a{fill:\\55rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@\\49mport "http://evil/x.css";</style></svg>': "another file",
+                 # CSS reads CRLF, CR and FF as one newline, so one terminator after a hex escape.
+                 b'<svg><style>a{fill:\\75\r\nrl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@\\69\r\nmport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75\rrl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75\frl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>a{fill:\\75&#13;&#10;rl(http://evil/x)}</style></svg>': "another file",
+                 # Comment markers inside CSS strings, url() and escapes do not make a comment.
+                 b'<svg><style>a{content:"/*"} b{fill:url(http://evil/x)} c{content:"*/"}</style></svg>': "another file",
+                 b'<svg><style>a{content:"/*"} @import "http://evil/x.css"; c{content:"*/"}</style></svg>': "another file",
+                 b"<svg><style>a{content:'/*'} b{fill:u\\72l(http://evil/x)} c{content:'*/'}</style></svg>": "another file",
+                 b'<svg><style>a{fill:url(#a/*)} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file",
+                 b'<svg><style>a{x:\\/*} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file",
+                 # The same in a style= attribute, and with XML character references.
+                 b'<svg><style>a{fill:&#85;rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@&#73;mport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><rect style="fill:&#85;rl(http://evil/x)"/></svg>': "another file",
+                 b'<svg><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b"<svg><rect style='fill:u/**/rl(http://evil/x)'/></svg>": "another file",
+                 b'<svg><rect style="fill:\\75rl(http://evil/x)"/></svg>': "another file",
+                 # An escaped ) belongs to an unquoted url( token, so the token runs on.
+                 b'<svg><style>a{fill:url(#a\\)/*) b{fill:url(http://evil/x)} /* */</style></svg>': "another file",
+                 b'<svg><rect style="fill:url(#a\\)/*) ;fill:url(http://evil/x) /* */"/></svg>': "another file",
+                 # </ in a CDATA section is text, and a quote elsewhere must not hide the CSS after it.
+                 b'<svg><title>\'</title><style><![CDATA[a{content:"</"} b{fill:url/**/(http://evil/x)}]]></style></svg>': "another file",
+                 b'<svg><title>\'</title><style><![CDATA[a{content:"</style>"} b{fill:url/**/(http://evil/x)}]]></style></svg>': "another file",
+                 b'<svg><title>\'</title><svg:style><![CDATA[a{x:"</"} @/**/import "http://evil/x.css";]]></svg:style></svg>': "another file",
+                 # ="  and =' in text content are no attributes.
+                 b'<svg><title>\'</title><text>="</text><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b"<svg><title>'</title><text>='</text><rect style='fill:url/**/(http://evil/x)'/></svg>": "another file",
+                 b'<svg><!-- =" --><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b'<svg><![CDATA[="]]><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 # An XML comment is no CSS, so a /* in it opens no CSS comment.
+                 b'<svg><style><!-- /* --> a{fill:url(http://evil/x)} /* */</style></svg>': "another file",
+                 b'<svg><style><![CDATA[<!--]]> a{fill:url(http://evil/x)} <!-- --></style></svg>': "another file",
+                 # A prefixed <style> whose name holds XML name characters outside \w.
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u00b7:style xmlns:a\u00b7="http://www.w3.org/2000/svg">a{fill:url/**/(http://evil/x)}</a\u00b7:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><a\u0301:style xmlns:a\u0301="http://www.w3.org/2000/svg"><!-- /* --> a{fill:url(http://evil/x)} /* */</a\u0301:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u200c:style xmlns:a\u200c="http://www.w3.org/2000/svg">@/**/import "http://evil/x.css";</a\u200c:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u203f:style xmlns:a\u203f="http://www.w3.org/2000/svg">a{fill:u/**/rl(http://evil/x)}</a\u203f:style></svg>'.encode(): "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',
                                                  "https://x.example/logo.svg"), [], "links inside the file are fine")
         for body in (b'<svg><rect fill="url(#a)" style="stroke:url( \'#a\' )"/></svg>',
                      b'<svg><rect style="fill:url(&quot;#a&quot;)"/></svg>',
-                     b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>'):
+                     b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>',
+                     b'<svg><style>a{fill:url(#a\\))}</style></svg>',
+                     b'<svg><title>\'</title><text>="</text><rect style="fill:url(#a)"/></svg>',
+                     b'<svg><style><![CDATA[a{content:"</"} b{fill:url(#a)}]]></style></svg>'):
             self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
 
     def test_hostile_files_are_checked_quickly(self):
@@ -315,7 +369,14 @@ class Logos(unittest.TestCase):
                      b"<svg>url(" + pad + b'"' + pad + b"x</svg>",
                      b"<svg>url(&#" + b"0" * 5000 + b"32;x.svg)</svg>",
                      b"<svg>&#" + b"1" * 5000 + b";url(x.svg)</svg>",
-                     b"<svg>&#x" + b"f" * 5000 + b";url(x.svg)</svg>"):
+                     b"<svg>&#x" + b"f" * 5000 + b";url(x.svg)</svg>",
+                     b"<svg><a " + b"a" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a " + b"-" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg>" + b"<a" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b" a" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b' a="' * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b" a=" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a a" + b" " * 200_000 + b'b style="fill:url(http://evil/x)"/></svg>'):
             start = time.monotonic()
             found = bootables.logo_problems(body, "https://x.example/logo.svg")
             self.assertLess(time.monotonic() - start, 5, body[:20])

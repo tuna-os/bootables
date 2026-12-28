@@ -322,14 +322,39 @@ class Logos(unittest.TestCase):
                  b'<svg><style>a{content:"/*"} @import "http://evil/x.css"; c{content:"*/"}</style></svg>': "another file",
                  b"<svg><style>a{content:'/*'} b{fill:u\\72l(http://evil/x)} c{content:'*/'}</style></svg>": "another file",
                  b'<svg><style>a{fill:url(#a/*)} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file",
-                 b'<svg><style>a{x:\\/*} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file"}
+                 b'<svg><style>a{x:\\/*} b{fill:url(http://evil/x)} c{x:y} /* */</style></svg>': "another file",
+                 # The same in a style= attribute, and with XML character references.
+                 b'<svg><style>a{fill:&#85;rl(http://evil/x)}</style></svg>': "another file",
+                 b'<svg><style>@&#73;mport "http://evil/x.css";</style></svg>': "another file",
+                 b'<svg><rect style="fill:&#85;rl(http://evil/x)"/></svg>': "another file",
+                 b'<svg><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b"<svg><rect style='fill:u/**/rl(http://evil/x)'/></svg>": "another file",
+                 b'<svg><rect style="fill:\\75rl(http://evil/x)"/></svg>': "another file",
+                 # An escaped ) belongs to an unquoted url( token, so the token runs on.
+                 b'<svg><style>a{fill:url(#a\\)/*) b{fill:url(http://evil/x)} /* */</style></svg>': "another file",
+                 b'<svg><rect style="fill:url(#a\\)/*) ;fill:url(http://evil/x) /* */"/></svg>': "another file",
+                 # </ in a CDATA section is text, and a quote elsewhere must not hide the CSS after it.
+                 b'<svg><title>\'</title><style><![CDATA[a{content:"</"} b{fill:url/**/(http://evil/x)}]]></style></svg>': "another file",
+                 b'<svg><title>\'</title><style><![CDATA[a{content:"</style>"} b{fill:url/**/(http://evil/x)}]]></style></svg>': "another file",
+                 b'<svg><title>\'</title><svg:style><![CDATA[a{x:"</"} @/**/import "http://evil/x.css";]]></svg:style></svg>': "another file",
+                 # ="  and =' in text content are no attributes.
+                 b'<svg><title>\'</title><text>="</text><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b"<svg><title>'</title><text>='</text><rect style='fill:url/**/(http://evil/x)'/></svg>": "another file",
+                 b'<svg><!-- =" --><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 b'<svg><![CDATA[="]]><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
+                 # An XML comment is no CSS, so a /* in it opens no CSS comment.
+                 b'<svg><style><!-- /* --> a{fill:url(http://evil/x)} /* */</style></svg>': "another file",
+                 b'<svg><style><![CDATA[<!--]]> a{fill:url(http://evil/x)} <!-- --></style></svg>': "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',
                                                  "https://x.example/logo.svg"), [], "links inside the file are fine")
         for body in (b'<svg><rect fill="url(#a)" style="stroke:url( \'#a\' )"/></svg>',
                      b'<svg><rect style="fill:url(&quot;#a&quot;)"/></svg>',
-                     b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>'):
+                     b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>',
+                     b'<svg><style>a{fill:url(#a\\))}</style></svg>',
+                     b'<svg><title>\'</title><text>="</text><rect style="fill:url(#a)"/></svg>',
+                     b'<svg><style><![CDATA[a{content:"</"} b{fill:url(#a)}]]></style></svg>'):
             self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
 
     def test_hostile_files_are_checked_quickly(self):

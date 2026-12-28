@@ -698,12 +698,18 @@
     return "Signed by a GitHub Actions workflow in " + e.source.split("/")[0];
   }
 
+  function shellQuote(s) {
+    var str = String(s);
+    if (/^[A-Za-z0-9._:/@-]+$/.test(str)) return str;
+    return "'" + str.replace(/'/g, "'\\''") + "'";
+  }
+
   function verifyCmd(e) {
-    var ref = e.check && e.check.digest ? e.image + "@" + e.check.digest : e.ref;
-    if (e.signature.key) return "cosign verify --key " + e.signature.key +
+    var ref = shellQuote(e.check && e.check.digest ? e.image + "@" + e.check.digest : e.ref);
+    if (e.signature.key) return "cosign verify --key " + shellQuote(e.signature.key) +
       (e.signature.transparencyLog === false ? " --insecure-ignore-tlog=true " : " ") + ref;
-    return "cosign verify --certificate-oidc-issuer " + (e.signature.keyless.issuer || "https://token.actions.githubusercontent.com") +
-      " --certificate-identity-regexp '" + e.signature.keyless.identityRegexp + "' " + ref;
+    return "cosign verify --certificate-oidc-issuer " + shellQuote(e.signature.keyless.issuer || "https://token.actions.githubusercontent.com") +
+      " --certificate-identity-regexp " + shellQuote(e.signature.keyless.identityRegexp) + " " + ref;
   }
 
   // Caption, credit and, for borrowed screenshots, the sibling they were taken on.

@@ -3,8 +3,10 @@
 Skipped where Node is missing; CI's runners have it.
 """
 import json
+import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -52,12 +54,107 @@ setTimeout(() => {
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
 class VerifyCommand(unittest.TestCase):
+    def render_verify_cmd(self, entry):
+        out = subprocess.run(["node", "-e", PAGE], input=json.dumps([APP.read_text(), entry]),
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        cmds = [c for c in json.loads(out.stdout) if c.startswith("cosign verify ")]
+        self.assertEqual(len(cmds), 1, out.stdout)
+        return cmds[0]
+
+    def run_with_stub_cosign(self, cmd, marker):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            argv_file = tmp / "argv.json"
+            stub = tmp / "cosign"
+            stub.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                f"open({str(argv_file)!r}, 'w').write(json.dumps(sys.argv[1:]))\n"
+            )
+            stub.chmod(0o755)
+            env = {**os.environ, "PATH": f"{tmp}:{os.environ.get('PATH', '')}"}
+            proc = subprocess.run(["/bin/sh", "-c", cmd], env=env, capture_output=True, text=True, timeout=30)
+            argv = json.loads(argv_file.read_text()) if argv_file.exists() else None
+            return proc, argv, marker.exists()
+
     def test_omitted_keyless_issuer_defaults_to_github_actions(self):
         out = subprocess.run(["node", "-e", PAGE], input=json.dumps([APP.read_text(), ENTRY]),
                              capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn(f"cosign verify --certificate-oidc-issuer {ISSUER} "
                       f"--certificate-identity-regexp '{IDENTITY}' ghcr.io/o/r:latest", json.loads(out.stdout))
+
+    def test_ordinary_key_command_is_unchanged(self):
+        key_url = "https://raw.githubusercontent.com/o/r/main/cosign.pub"
+        entry = {**ENTRY, "signature": {"key": key_url}}
+        self.assertEqual(self.render_verify_cmd(entry), f"cosign verify --key {key_url} ghcr.io/o/r:latest")
+
+    def _assert_payloads_inert(self, payloads):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            marker = Path(tmpdir) / "pwned"
+            for label, make_case in payloads:
+                with self.subTest(label):
+                    marker.unlink(missing_ok=True)
+                    entry, expected_argv = make_case(marker)
+                    cmd = self.render_verify_cmd(entry)
+                    proc, argv, created = self.run_with_stub_cosign(cmd, marker)
+                    self.assertFalse(created, f"shell payload executed for {label}: {cmd}")
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertEqual(argv, expected_argv)
+
+    def test_shell_metacharacters_in_identity_regexp_are_inert(self):
+        def case(tmpl):
+            def build(marker):
+                identity = tmpl.format(marker=marker)
+                return (
+                    {**ENTRY, "signature": {"keyless": {"identityRegexp": identity}}},
+                    ["verify", "--certificate-oidc-issuer", ISSUER,
+                     "--certificate-identity-regexp", identity, "ghcr.io/o/r:latest"],
+                )
+            return build
+
+        self._assert_payloads_inert([
+            ("quote_semicolon", case(r"^https://github\.com/o/r/(?:a|';touch {marker};#)$")),
+            ("command_sub", case(r"^https://github\.com/o/r/'$(touch {marker})'$")),
+            ("backticks", case(r"^https://github\.com/o/r/'`touch {marker}`'$")),
+            ("combined", case(r"^https://github\.com/o/r/';$(touch {marker});`touch {marker}`;#$")),
+        ])
+
+    def test_shell_metacharacters_in_key_are_inert(self):
+        def case(tmpl):
+            def build(marker):
+                key_url = tmpl.format(marker=marker)
+                return (
+                    {**ENTRY, "signature": {"key": key_url}},
+                    ["verify", "--key", key_url, "ghcr.io/o/r:latest"],
+                )
+            return build
+
+        self._assert_payloads_inert([
+            ("quote_semicolon", case("https://raw.githubusercontent.com/o/r/main/';touch {marker};#/cosign.pub")),
+            ("command_sub", case("https://raw.githubusercontent.com/o/r/main/$(touch {marker})/cosign.pub")),
+            ("backticks", case("https://raw.githubusercontent.com/o/r/main/`touch {marker}`/cosign.pub")),
+            ("combined", case("https://raw.githubusercontent.com/o/r/main/';$(touch {marker});`touch {marker}`;#/cosign.pub")),
+        ])
+
+    def test_shell_metacharacters_in_issuer_are_inert(self):
+        def case(tmpl):
+            def build(marker):
+                issuer = tmpl.format(marker=marker)
+                return (
+                    {**ENTRY, "signature": {"keyless": {"issuer": issuer, "identityRegexp": IDENTITY}}},
+                    ["verify", "--certificate-oidc-issuer", issuer,
+                     "--certificate-identity-regexp", IDENTITY, "ghcr.io/o/r:latest"],
+                )
+            return build
+
+        self._assert_payloads_inert([
+            ("quote_semicolon", case("https://token.actions.githubusercontent.com/';touch {marker};#")),
+            ("command_sub", case("https://token.actions.githubusercontent.com/$(touch {marker})")),
+            ("backticks", case("https://token.actions.githubusercontent.com/`touch {marker}`")),
+            ("combined", case("https://token.actions.githubusercontent.com/';$(touch {marker});`touch {marker}`;#")),
+        ])
 
 
 if __name__ == "__main__":

@@ -344,7 +344,12 @@ class Logos(unittest.TestCase):
                  b'<svg><![CDATA[="]]><rect style="fill:url/**/(http://evil/x)"/></svg>': "another file",
                  # An XML comment is no CSS, so a /* in it opens no CSS comment.
                  b'<svg><style><!-- /* --> a{fill:url(http://evil/x)} /* */</style></svg>': "another file",
-                 b'<svg><style><![CDATA[<!--]]> a{fill:url(http://evil/x)} <!-- --></style></svg>': "another file"}
+                 b'<svg><style><![CDATA[<!--]]> a{fill:url(http://evil/x)} <!-- --></style></svg>': "another file",
+                 # A prefixed <style> whose name holds XML name characters outside \w.
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u00b7:style xmlns:a\u00b7="http://www.w3.org/2000/svg">a{fill:url/**/(http://evil/x)}</a\u00b7:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><a\u0301:style xmlns:a\u0301="http://www.w3.org/2000/svg"><!-- /* --> a{fill:url(http://evil/x)} /* */</a\u0301:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u200c:style xmlns:a\u200c="http://www.w3.org/2000/svg">@/**/import "http://evil/x.css";</a\u200c:style></svg>'.encode(): "another file",
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u203f:style xmlns:a\u203f="http://www.w3.org/2000/svg">a{fill:u/**/rl(http://evil/x)}</a\u203f:style></svg>'.encode(): "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',

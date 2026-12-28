@@ -369,7 +369,14 @@ class Logos(unittest.TestCase):
                      b"<svg>url(" + pad + b'"' + pad + b"x</svg>",
                      b"<svg>url(&#" + b"0" * 5000 + b"32;x.svg)</svg>",
                      b"<svg>&#" + b"1" * 5000 + b";url(x.svg)</svg>",
-                     b"<svg>&#x" + b"f" * 5000 + b";url(x.svg)</svg>"):
+                     b"<svg>&#x" + b"f" * 5000 + b";url(x.svg)</svg>",
+                     b"<svg><a " + b"a" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a " + b"-" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg>" + b"<a" * 200_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b" a" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b' a="' * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a" + b" a=" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><a a" + b" " * 200_000 + b'b style="fill:url(http://evil/x)"/></svg>'):
             start = time.monotonic()
             found = bootables.logo_problems(body, "https://x.example/logo.svg")
             self.assertLess(time.monotonic() - start, 5, body[:20])

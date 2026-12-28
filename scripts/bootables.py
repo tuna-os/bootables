@@ -551,7 +551,9 @@ def _xml_unescape(text: str) -> str:
 _XML_ITEM = re.compile(
     r"""<!--.*?(?:-->|\Z)|(<!\[cdata\[)(.*?)(?:\]\]>|\Z)|<\?.*?(?:\?>|\Z)|<!(?!--|\[cdata\[)[^>]*>?"""
     r"""|<(/?)([^\s/>"'=<]+)((?:"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|[^>"'])*)(?:>|\Z)""", re.S)
-_XML_ATTR = re.compile(r"""[^\s=/"']+\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+# An attribute starts at a token boundary and its name is possessive, so a long
+# run of name characters is tried once and not again from every offset in it.
+_XML_ATTR = re.compile(r"""(?<![^\s=/"'])[^\s=/"']++\s*+=\s*+(?:"([^"]*)"|'([^']*)')""")
 
 
 def _css_contexts(text: str) -> list[str]:

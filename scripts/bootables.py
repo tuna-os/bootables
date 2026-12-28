@@ -74,24 +74,48 @@ def family_problems(families) -> list[str]:
         if not isinstance(f, dict) or not {"id", "name", "owners"} <= set(f) or set(f) - FAMILY_KEYS:
             errs.append(f"{where}: needs id, name and owners, and may add summary and homepage")
             continue
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", str(f["id"])):
-            errs.append(f"{where}: id must be lower case letters, digits and dashes")
-        if f["id"] in ids:
-            errs.append(f"{where}: id {f['id']} is used twice")
-        ids.add(f["id"])
-        for o in f["owners"] if isinstance(f["owners"], list) else []:
-            if o in owners:
-                errs.append(f"{where}: owner {o} is already in another family")
-            owners.add(o)
-        if "homepage" in f and not str(f["homepage"]).startswith("https://"):
+        if not isinstance(f["id"], str):
+            errs.append(f"{where}: id must be a string")
+        else:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", f["id"]):
+                errs.append(f"{where}: id must be lower case letters, digits and dashes")
+            if f["id"] in ids:
+                errs.append(f"{where}: id {f['id']} is used twice")
+            ids.add(f["id"])
+        if not isinstance(f["name"], str):
+            errs.append(f"{where}: name must be a string")
+        if not isinstance(f["owners"], list):
+            errs.append(f"{where}: owners must be a list of strings")
+        else:
+            bad_owner = False
+            for o in f["owners"]:
+                if not isinstance(o, str):
+                    bad_owner = True
+                    continue
+                if o in owners:
+                    errs.append(f"{where}: owner {o} is already in another family")
+                owners.add(o)
+            if bad_owner:
+                errs.append(f"{where}: owners must be a list of strings")
+        if "summary" in f and not isinstance(f["summary"], str):
+            errs.append(f"{where}: summary must be a string")
+        if "homepage" in f and (not isinstance(f["homepage"], str) or not f["homepage"].startswith("https://")):
             errs.append(f"{where}: homepage must be an https address")
     return errs
 
 
 def family_for(owner: str, families: list[dict]) -> dict:
-    for f in families:
-        if owner in f["owners"]:
-            return {k: f[k] for k in ("id", "name", "summary", "homepage") if k in f}
+    if isinstance(families, list):
+        for f in families:
+            if not isinstance(f, dict):
+                continue
+            owners = f.get("owners")
+            if not isinstance(owners, list):
+                continue
+            if not isinstance(f.get("id"), str) or not isinstance(f.get("name"), str):
+                continue
+            if any(isinstance(o, str) and o == owner for o in owners):
+                return {k: f[k] for k in ("id", "name", "summary", "homepage") if isinstance(f.get(k), str)}
     return {"id": "owner-" + owner.lower(), "name": owner}
 
 

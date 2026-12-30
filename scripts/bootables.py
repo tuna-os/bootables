@@ -210,6 +210,10 @@ def signature_problems(data: dict) -> list[str]:
         key_owner = sig["key"].split("/")[3]
         if key_owner.lower() != src_owner.lower():
             errs.append(f"signature.key must be a file in a {src_owner} repository")
+        # GitHub resolves HEAD, but Escape Hatch reads it as a branch of that name.
+        ref = sig["key"].split("/")[5:]
+        if ref[:1] == ["HEAD"] or ref[:3] == ["refs", "heads", "HEAD"]:
+            errs.append("signature.key must name a branch such as main, not HEAD")
     return errs
 
 

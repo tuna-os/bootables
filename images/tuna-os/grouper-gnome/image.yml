@@ -15,6 +15,7 @@ base: Ubuntu 26.04 LTS
 backend: composefs
 architectures:
 - amd64
+- arm64
 homepage: https://github.com/tuna-os/tunaOS
 keywords:
 - tunaos

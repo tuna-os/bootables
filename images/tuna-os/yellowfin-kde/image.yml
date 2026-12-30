@@ -15,6 +15,7 @@ base: AlmaLinux Kitten 10
 backend: ostree
 architectures:
 - amd64
+- arm64
 homepage: https://github.com/tuna-os/tunaOS
 keywords:
 - tunaos

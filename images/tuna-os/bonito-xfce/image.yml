@@ -15,6 +15,7 @@ base: Fedora 44
 backend: ostree
 architectures:
 - amd64
+- arm64
 homepage: https://github.com/tuna-os/tunaOS
 keywords:
 - tunaos

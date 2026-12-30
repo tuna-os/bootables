@@ -83,8 +83,8 @@ class Build(unittest.TestCase):
 
     def test_escape_hatch_link_signer_and_reason(self):
         out = self.build([listing("good"), listing("off", escapeHatch=False), listing("bad"),
-                          listing("arm", architectures=["arm64"]), listing("hub", image="docker.io/o/hub")],
-                         {"good": status(), "off": status(), "bad": status(False), "arm": status(), "hub": status()})
+                          listing("riscv", architectures=["riscv64"]), listing("hub", image="docker.io/o/hub")],
+                         {"good": status(), "off": status(), "bad": status(False), "riscv": status(), "hub": status()})
         good = out["good"]["escapeHatch"]
         self.assertEqual((good["available"], good["signedBy"], good["imageRef"]),
                          (True, "o/r", "ghcr.io/o/good@sha256:abc"))
@@ -92,10 +92,18 @@ class Build(unittest.TestCase):
         self.assertEqual(good["link"], "tunaos-media-writer://build?bootables=o%2Fgood")
         self.assertNotIn("reason", good)
         reasons = {"off": "its maintainers turned this off", "bad": "the latest check did not pass",
-                   "arm": "no amd64 build", "hub": "Escape Hatch reads images from ghcr.io and quay.io only"}
+                   "riscv": "no amd64 or arm64 build", "hub": "Escape Hatch reads images from ghcr.io and quay.io only"}
         for id_, reason in reasons.items():
             eh = out[id_]["escapeHatch"]
             self.assertEqual((eh["available"], eh["link"], eh["reason"]), (False, None, reason), id_)
+
+    def test_escape_hatch_accepts_arm64_and_names_the_architectures(self):
+        archs = {"arm": ["arm64"], "pc": ["amd64"], "both": ["amd64", "arm64", "s390x"], "riscv": ["riscv64"]}
+        out = self.build([listing(i, architectures=a) for i, a in archs.items()], {i: status() for i in archs})
+        for id_, usable in (("arm", ["arm64"]), ("pc", ["amd64"]), ("both", ["amd64", "arm64"]), ("riscv", [])):
+            eh = out[id_]["escapeHatch"]
+            self.assertEqual((eh["architectures"], eh["available"]), (usable, bool(usable)), id_)
+            self.assertEqual(eh["link"], f"tunaos-media-writer://build?bootables=o%2F{id_}" if usable else None, id_)
 
     def test_variants_inherit_screenshots_from_a_sibling_with_the_same_desktop(self):
         shots = [{"file": "a.png", "caption": "c"}]

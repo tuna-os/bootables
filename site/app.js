@@ -230,6 +230,12 @@
     var w = words[0] || "?";
     return w[0].toUpperCase() + (w[1] || "").toLowerCase();
   }
+  // A listing with an ARM build and none for Intel or AMD computers.
+  function armOnly(e) {
+    var archs = e.architectures || [];
+    return archs.indexOf("arm64") >= 0 && archs.indexOf("amd64") < 0;
+  }
+  var ARM_NOTE = "For ARM (arm64) computers only, not for Intel or AMD ones.";
   // How Escape Hatch can install a listing: "move" (a deep link opens the app on
   // "Move this computer" with it marked: no USB stick), "link" (a deep link opens
   // the app ready to write a USB installer), "custom" (the app's custom image
@@ -445,7 +451,7 @@
   var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
   function featuredEligible(e) {
     var mode = ehInfo(e).mode;
-    return newcomerSafe(e) && (mode === "move" || mode === "link");
+    return newcomerSafe(e) && !armOnly(e) && (mode === "move" || mode === "link");
   }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
@@ -853,7 +859,8 @@
         (x.eh.link ? " a USB installer from " + (x.eh.link.indexOf("bootables=") >= 0 ? "Windows or Linux" : "Windows or Linux, or from macOS (USB installer only)") : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
-    return [row, hint, context];
+    var arm = armOnly(e) && x.mode !== "none" ? el("p", { class: "ehhint" }, [el("strong", { text: ARM_NOTE })]) : null;
+    return [row, arm, hint, context];
   }
 
   function installSection(e, x, similar) {
@@ -1057,7 +1064,7 @@
       var similar = null;
       if (x.mode === "none") {
         var pool = cat.entries.filter(function (s) {
-          return !s.hidden && s.id !== e.id && s.desktop !== "none" && !s.experimental && ehInfo(s).mode !== "none";
+          return !s.hidden && s.id !== e.id && s.desktop !== "none" && !s.experimental && !armOnly(s) && ehInfo(s).mode !== "none";
         });
         similar = pool.filter(function (s) { return s.desktop === e.desktop; })[0] || pool[0] || null;
       }

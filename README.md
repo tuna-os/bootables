@@ -58,7 +58,8 @@ has an `escapeHatch` block:
 
 | Field | What it is |
 | --- | --- |
-| `available` | Escape Hatch's helper can check this image: it passed its check, it has an amd64 build, it is on ghcr.io or quay.io, and its signer can be named below. |
+| `available` | Escape Hatch's helper can check this image: it passed its check, it has an amd64 or arm64 build, it is on ghcr.io or quay.io, and its signer can be named below. |
+| `architectures` | The kinds of computer it is for, of `amd64` and `arm64`. `["arm64"]` alone means ARM computers only. |
 | `imageRef` | The image pinned to the digest the catalog checked. |
 | `signer` | The signer as the helper names it ([escape-hatch#236](https://github.com/tuna-os/escape-hatch/issues/236)): `{"keyless": "OWNER/REPO[@BRANCH]"}` or `{"key": "OWNER/REPO@BRANCH:PATH", "keySha256": "HEX"}`, with the helper flags in `args`. |
 | `link` | Opens Escape Hatch ready to write a USB installer: `tunaos-media-writer://build?target=ID` for an image Escape Hatch builds itself, else `tunaos-media-writer://build?bootables=OWNER%2FID`. |

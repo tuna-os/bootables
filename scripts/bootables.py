@@ -441,8 +441,8 @@ def check_listing(path: Path) -> dict:
     missing = sorted(set(data["architectures"]) - set(res["architectures"]))
     if missing:
         res["problems"].append(f"listed architectures not in the image: {', '.join(missing)}")
-    if "amd64" not in res["architectures"]:
-        res["warnings"].append("no amd64 build: Escape Hatch can't make an installer for it")
+    if not set(ESCAPE_HATCH_ARCHS) & set(res["architectures"]):
+        res["warnings"].append("no amd64 or arm64 build: Escape Hatch can't make an installer for it")
 
     digest_ref = f"{data['image']}@{res['digest']}"
     ok, signer, detail = cosign_verify(digest_ref, data["signature"])
@@ -1444,6 +1444,8 @@ def escape_hatch_signed_by(data: dict, signer: str | None) -> str | None:
 
 
 ESCAPE_HATCH_HOSTS = ("ghcr.io", "quay.io")
+# The kinds of computer Escape Hatch can make an installer for (escape-hatch#946).
+ESCAPE_HATCH_ARCHS = ("amd64", "arm64")
 KEY_URL_RX = re.compile(r"^https://raw\.githubusercontent\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/(?:refs/heads/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.][A-Za-z0-9_./-]*)$")
 KEYLESS_RX = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/\.github/workflows/[^@]+@refs/heads/([A-Za-z0-9_.-]+)$")
 
@@ -1704,7 +1706,8 @@ def cmd_build(args) -> int:
         eh_signer = escape_hatch_signer(data, (e["check"] or {}).get("signer"), key_cache) if enabled else None
         # The helper reads keyless signatures in both the Sigstore bundle and
         # the classic .sig format since Escape Hatch 0.13.1 (escape-hatch#254).
-        eh_ok = bool(enabled and "amd64" in data["architectures"] and eh_signer)
+        eh_archs = [a for a in ESCAPE_HATCH_ARCHS if a in data["architectures"]]
+        eh_ok = bool(enabled and eh_archs and eh_signer)
         ref = f"{data['image']}:{data['tag']}"
         target = eh_targets.get(ref) if enabled else None
         if target:
@@ -1718,6 +1721,8 @@ def cmd_build(args) -> int:
             link = None
         move = eh_moves.get(ref) if enabled else None
         e["escapeHatch"] = {"available": eh_ok, "signedBy": signed_by,
+                            # Which computers it is for; only ["arm64"] means ARM computers only.
+                            "architectures": eh_archs,
                             "imageRef": f"{data['image']}@{e['check']['digest']}" if eh_ok or eh_signer else None,
                             # How the helper checks this image (escape-hatch#236).
                             "signer": eh_signer,
@@ -1737,8 +1742,8 @@ def cmd_build(args) -> int:
                 why = "the latest check did not pass"
             elif e["hidden"]:
                 why = "the listing is hidden"
-            elif "amd64" not in data["architectures"]:
-                why = "no amd64 build"
+            elif not eh_archs:
+                why = "no amd64 or arm64 build"
             elif data["image"].split("/")[0] not in ESCAPE_HATCH_HOSTS:
                 why = "Escape Hatch reads images from ghcr.io and quay.io only"
             else:

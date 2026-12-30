@@ -15,6 +15,7 @@ base: Arch Linux
 backend: composefs
 architectures:
 - amd64
+- arm64
 homepage: https://github.com/tuna-os/tunaOS
 keywords:
 - tunaos

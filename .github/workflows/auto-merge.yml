@@ -17,7 +17,7 @@
 name: Auto-merge maintainer updates
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] checks out main and reads the pull request only as data
     workflows: ["PR checks"]
     types: [completed]
 
@@ -41,11 +41,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out main (not the pull request)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 

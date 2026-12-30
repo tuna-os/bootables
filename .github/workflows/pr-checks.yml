@@ -25,11 +25,12 @@ jobs:
       boot-matrix: ${{ steps.boot.outputs.matrix }}
       boot-count: ${{ steps.boot.outputs.count || '0' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
@@ -94,7 +95,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the site preview
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-preview
           path: _preview
@@ -124,12 +125,12 @@ jobs:
     # each changed listing.
     name: boot ${{ matrix.owner }}/${{ matrix.id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Boot it and sign in
-        uses: ./.github/actions/boot-image
+        uses: $/.github/actions/boot-image
         with:
           ref: ${{ matrix.ref }}
           id: ${{ matrix.id }}
@@ -140,7 +141,7 @@ jobs:
 
       - name: Keep the screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shot-${{ matrix.owner }}-${{ matrix.id }}
           path: shots
@@ -149,7 +150,7 @@ jobs:
 
       - name: Keep the result
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: boot-result-${{ matrix.owner }}-${{ matrix.id }}
           path: boot-result
@@ -158,7 +159,7 @@ jobs:
 
       - name: Keep the frames for debugging
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frames-${{ matrix.owner }}-${{ matrix.id }}
           path: |

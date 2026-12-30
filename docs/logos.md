@@ -49,11 +49,19 @@ project that objects can have its logo removed.
 `ubuntu-core-desktop` and `ubuntu-core-desktop-kde` have no logo: Canonical's
 trademark policy limits use of the Ubuntu marks.
 
+## Universal Blue and Nizho (30 Dec 2026)
+
+Each link is pinned to a commit. No colour is given.
+
+| Listings | Logo | Licence |
+|---|---|---|
+| ublue-os `base-main`, `silverblue-main`, `kinoite-main`, `ucore*` | `docs/assets/logo.png` from ublue-os/website | CC BY-SA 4.0, the repository licence since September 2023; the same file was added under Apache-2.0, the licence at the pinned commit |
+| nizho-os `nizho` | `assets/branding/nizho-mark.png`, Nizho's own mark | Repository licence GPL-3.0, but its `NOTICE.md` says the mark's origin is not recorded and claims no licence for it. It is linked only to name the project |
+
 ## Left out
 
 | Listings | Why |
 |---|---|
-| ublue-os base images (`base-main`, `silverblue-main`, `kinoite-main`, `ucore*`) | The Universal Blue logo is an SVG wrapped round a masked picture, which installers can't draw reliably. A plain SVG from the project would fix this. |
 | wayblueorg | No logo file in the repository. |
 | almalinux | AlmaLinux's trademark policy gives no licence for the artwork and limits use with rebuilds. Ask the AlmaLinux OS Foundation before adding it. |
 | bootcrew (`arch-bootc`, `debian-bootc`, `opensuse-bootc`) | bootcrew has no logo of its own, and the Arch, Debian and openSUSE trademark policies don't allow their logos on a third-party build. |

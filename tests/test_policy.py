@@ -429,6 +429,19 @@ class Logos(unittest.TestCase):
         self.assertFalse(bootables.look_only(None, listing(color="#112233"), yml), "a new listing")
 
 
+class CatalogLogos(unittest.TestCase):
+    def test_universal_blue_and_nizho_listings_have_a_pinned_logo(self):
+        images = Path(__file__).resolve().parent.parent / "images"
+        for name in ("ublue-os/base-main", "ublue-os/silverblue-main", "ublue-os/kinoite-main", "ublue-os/ucore",
+                     "ublue-os/ucore-hci", "ublue-os/ucore-minimal", "nizho-os/nizho"):
+            with self.subTest(name):
+                data = yaml.safe_load((images / name / "image.yml").read_text())
+                owner = name.split("/")[0]
+                self.assertRegex(data.get("logo", ""),
+                                 rf"^https://raw\.githubusercontent\.com/{owner}/[^/]+/[0-9a-f]{{40}}/.+\.png$")
+                self.assertEqual(bootables.logo_flags(data, owner), [])
+
+
 class ScreenshotFiles(unittest.TestCase):
     def test_format_size_and_extension(self):
         self.assertEqual(bootables.screenshot_problems("a.png", png(1280, 720)), [])

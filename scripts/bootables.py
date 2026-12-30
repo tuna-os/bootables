@@ -577,7 +577,7 @@ _XML_ITEM = re.compile(
     r"""|<(/?)([^\s/>"'=<]+)((?:"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|[^>"'])*)(?:>|\Z)""", re.S)
 # An attribute starts at a token boundary and its name is possessive, so a long
 # run of name characters is tried once and not again from every offset in it.
-_XML_ATTR = re.compile(r"""(?<![^\s=/"'])[^\s=/"']++\s*+=\s*+(?:"([^"]*)"|'([^']*)')""")
+_XML_ATTR = re.compile(r"""(?<![^\s=/"'])([^\s=/"']++)\s*+=\s*+(?:"([^"]*)"|'([^']*)')""")
 
 
 def _css_contexts(text: str) -> list[str]:
@@ -603,7 +603,7 @@ def _css_contexts(text: str) -> list[str]:
                     found.append("".join(style))
                     style = None
                 continue
-            found += [_xml_unescape(a or b) for a, b in _XML_ATTR.findall(m.group(5))]
+            found += [_xml_unescape(a or b) for _, a, b in _XML_ATTR.findall(m.group(5))]
             if name == "style" and not m.group(5).rstrip().endswith("/"):
                 if style is not None:
                     found.append("".join(style))
@@ -611,6 +611,19 @@ def _css_contexts(text: str) -> list[str]:
     if style is not None:
         found.append("".join(style) + _xml_unescape(text[pos:]))
     return found
+
+
+def _animates_href_outside(text: str) -> bool:
+    """Whether an SVG animation (<set>, <animate>) points some href at anything
+    but the file itself or a data: URL."""
+    for m in _XML_ITEM.finditer(text):
+        attrs = {name: _xml_unescape(a or b) for name, a, b in _XML_ATTR.findall(m.group(5) or "")}
+        if attrs.get("attributename", "").strip().rsplit(":", 1)[-1] != "href":
+            continue
+        targets = [attrs.get("to", ""), attrs.get("from", ""), *attrs.get("values", "").split(";")]
+        if any(t.strip() and not t.strip().startswith(("#", "data:")) for t in targets):
+            return True
+    return False
 
 
 def logo_problems(body: bytes, url: str) -> list[str]:
@@ -632,6 +645,7 @@ def logo_problems(body: bytes, url: str) -> list[str]:
     # file would otherwise hide a comment in them from _css_text.
     css = [_css_text(t) for t in [_xml_unescape(text), *_css_contexts(text)]]
     if (re.search(r"""(?:xlink:)?href\s*=\s*["'](?!#|data:)""", text)
+            or _animates_href_outside(text)
             or any("@import" in c or re.search(r"""url\((?!\s*(?:["']\s*)?(?:#|data:))""", c) for c in css)):
         problems.append("is an SVG that loads something from another file or site")
     return problems

@@ -349,7 +349,13 @@ class Logos(unittest.TestCase):
                  '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u00b7:style xmlns:a\u00b7="http://www.w3.org/2000/svg">a{fill:url/**/(http://evil/x)}</a\u00b7:style></svg>'.encode(): "another file",
                  '<svg xmlns="http://www.w3.org/2000/svg"><a\u0301:style xmlns:a\u0301="http://www.w3.org/2000/svg"><!-- /* --> a{fill:url(http://evil/x)} /* */</a\u0301:style></svg>'.encode(): "another file",
                  '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u200c:style xmlns:a\u200c="http://www.w3.org/2000/svg">@/**/import "http://evil/x.css";</a\u200c:style></svg>'.encode(): "another file",
-                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u203f:style xmlns:a\u203f="http://www.w3.org/2000/svg">a{fill:u/**/rl(http://evil/x)}</a\u203f:style></svg>'.encode(): "another file"}
+                 '<svg xmlns="http://www.w3.org/2000/svg"><title>\'</title><a\u203f:style xmlns:a\u203f="http://www.w3.org/2000/svg">a{fill:u/**/rl(http://evil/x)}</a\u203f:style></svg>'.encode(): "another file",
+                 # An animation can point href elsewhere while the image is shown.
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><image width="9" height="9"><set attributeName="href" to="https://evil.example/x.png"/></image></svg>': "another file",
+                 b'<svg xmlns="http://www.w3.org/2000/svg"><image><animate attributeName="xlink:href" values="https://evil.example/x.png" dur="1s"/></image></svg>': "another file",
+                 b'<svg><image><animate attributeName="href" values="#a; https://evil.example/x.png" dur="1s"/></image></svg>': "another file",
+                 b'<svg><image><animate attributeName="href" from="other.png" to="#a" dur="1s"/></image></svg>': "another file",
+                 b"<svg><image><svg:set to='https://evil.example/x.png' attributeName='&#104;ref'/></image></svg>": "another file"}
         for body, want in risky.items():
             self.assertIn(want, " ".join(bootables.logo_problems(body, "https://x.example/logo.svg")), body)
         self.assertEqual(bootables.logo_problems(b'<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>',
@@ -359,7 +365,10 @@ class Logos(unittest.TestCase):
                      b'<svg><style>rect{fill:url("data:image/png;base64,AA")}</style></svg>',
                      b'<svg><style>a{fill:url(#a\\))}</style></svg>',
                      b'<svg><title>\'</title><text>="</text><rect style="fill:url(#a)"/></svg>',
-                     b'<svg><style><![CDATA[a{content:"</"} b{fill:url(#a)}]]></style></svg>'):
+                     b'<svg><style><![CDATA[a{content:"</"} b{fill:url(#a)}]]></style></svg>',
+                     b'<svg><image><set attributeName="href" to="#a"/></image></svg>',
+                     b'<svg><image><animate attributeName="href" values="#a; #b;" dur="1s"/></image></svg>',
+                     b'<svg><rect><animate attributeName="x" values="0;9" dur="1s"/></rect></svg>'):
             self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
 
     def test_hostile_files_are_checked_quickly(self):

@@ -186,6 +186,11 @@ class Fetch(unittest.TestCase):
         self.assertEqual(systems.newest("v6.0.8 v6.0.10 v6.0.9", r"v([0-9.]+)"), "6.0.10")
         self.assertEqual(systems.fill("{latest}/v{latestDotted}", "20261205"), "20261205/v2026.12.05")
 
+    def test_newest_version_reads_only_ascii_digits_as_numbers(self):
+        self.assertEqual(systems.newest("v1.2² v1.3", r"v(\d+\.\d+\S*)"), "1.3")
+        # An Arabic-Indic digit is text, so it must not be compared with a number.
+        systems.newest("v1.٣ v1.3 v٣ va", r"v(\S+)")
+
 
 class Token(unittest.TestCase):
     def test_only_the_github_api_gets_it(self):

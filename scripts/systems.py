@@ -159,8 +159,9 @@ def fill(url: str, latest: str | None) -> str:
 
 def newest(text: str, pattern: str) -> str:
     # Numbers compare as numbers, so 6.0.10 comes after 6.0.8.
+    # The split leaves runs of ASCII digits at the odd places; anything else is text.
     found = sorted(set(re.findall(pattern, text)),
-                   key=lambda v: [int(p) if p.isdigit() else p for p in re.split(r"([0-9]+)", v)])
+                   key=lambda v: [int(p) if i % 2 else p for i, p in enumerate(re.split(r"([0-9]+)", v))])
     if not found:
         raise RuntimeError("no version found where the listing says to look")
     return found[-1]

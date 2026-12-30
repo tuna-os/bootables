@@ -6,6 +6,7 @@ base: Debian
 homepage: https://vanillaos.org/
 download: https://github.com/Vanilla-OS/live-iso/releases/latest
 source: https://github.com/Vanilla-OS/desktop-image
+logo: https://raw.githubusercontent.com/Vanilla-OS/website/917533e86c8c7f471475a165766641bd94df284c/public/assets/images/brand/vanillaos-logo-icon.svg
 architectures: [amd64, arm64]
 readOnlyRoot:
   how: Its updater, ABRoot, gives the system full immutability with two root filesystems.

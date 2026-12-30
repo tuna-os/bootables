@@ -297,6 +297,19 @@ def cmd_look(args) -> int:
     return 0
 
 
+def logo_checks(data: dict) -> list[str]:
+    """Why an installer could not show this system's logo."""
+    import bootables  # it imports this module
+    found = []
+    for field in ("logo", "logoDark"):
+        if url := data.get(field):
+            try:
+                found += [f"{field} {url} {p}" for p in bootables.logo_problems(bootables.download_logo(url), url)]
+            except Exception as exc:  # noqa: BLE001
+                found.append(f"{field} {url} could not be downloaded: {exc}")
+    return found
+
+
 def cmd_links(args) -> int:
     bad = 0
     for path in paths():
@@ -318,6 +331,9 @@ def cmd_links(args) -> int:
             except Exception as exc:  # noqa: BLE001
                 bad += 1
                 print(f"::error::systems/{path.name}: {url}: {exc}")
+        for problem in logo_checks(data):
+            bad += 1
+            print(f"::error::systems/{path.name}: {problem}")
     print(f"{bad} links do not work")
     return 1 if bad else 0
 

@@ -30,6 +30,14 @@
     "readOnlyRoot": {"$ref": "#/$defs/rule"},
     "imageBased": {"$ref": "#/$defs/rule"},
     "sandboxedApps": {"$ref": "#/$defs/rule"},
+    "logo": {
+      "description": "Link to the project's own official logo, shown beside the system's name. Same rules as `logo` of an image listing (schema/image.schema.json); say where it came from in docs/logos.md.",
+      "type": "string", "maxLength": 500, "pattern": "^https://[^\\s?#]+\\.(svg|png)$"
+    },
+    "logoDark": {
+      "description": "Optional link to a version of the logo for dark backgrounds.",
+      "type": "string", "maxLength": 500, "pattern": "^https://[^\\s?#]+\\.(svg|png)$"
+    },
     "experimental": {"description": "True when the project itself calls it a preview, testing or beta.", "type": "boolean"},
     "installer": {
       "description": "The project's own amd64 installer, as an image that is written to a USB stick as it is. Escape Hatch downloads it, compares it with the project's checksum and writes it.",

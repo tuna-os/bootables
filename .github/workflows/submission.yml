@@ -24,15 +24,16 @@ jobs:
     if: contains(github.event.issue.labels.*.name, 'submission')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           # A bot token (the BST_BOT_TOKEN org secret, else a BOT_TOKEN repo
           # secret; both optional) lets the new PR start its own checks; a PR
           # opened with the built-in token does not trigger other workflows.
           token: ${{ secrets.BST_BOT_TOKEN || secrets.BOT_TOKEN || github.token }}
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
 
@@ -63,6 +64,7 @@ jobs:
           git checkout -B "$branch"
           git add images/
           git commit -m "Add listing from issue #$NUMBER" || exit 0
+          gh auth setup-git
           git push --force origin "$branch"
           if ! gh pr view "$branch" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main \

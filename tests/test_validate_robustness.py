@@ -52,5 +52,23 @@ class HostileYaml(unittest.TestCase):
         self.assertIn("nested too deeply", errs[0])
 
 
+class KeyUrlBranch(unittest.TestCase):
+    def errors(self, ref: str) -> list[str]:
+        key = f"https://raw.githubusercontent.com/acme/acme-os/{ref}/cosign.pub"
+        return problems(yaml.safe_dump({**BASE, "signature": {"key": key}}))
+
+    def test_head_is_refused(self):
+        for ref in ("HEAD", "refs/heads/HEAD"):
+            with self.subTest(ref=ref):
+                errs = self.errors(ref)
+                self.assertEqual(len(errs), 1)
+                self.assertIn("not HEAD", errs[0])
+
+    def test_a_branch_is_accepted(self):
+        for ref in ("main", "refs/heads/main"):
+            with self.subTest(ref=ref):
+                self.assertEqual(self.errors(ref), [])
+
+
 if __name__ == "__main__":
     unittest.main()

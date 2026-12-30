@@ -8,7 +8,7 @@ image: quay.io/stillhq/stillos-workstation-nvidia
 tag: latest
 source: stillhq/stillos-workstation
 signature:
-  key: https://raw.githubusercontent.com/stillhq/stillos-workstation/HEAD/cosign.pub
+  key: https://raw.githubusercontent.com/stillhq/stillos-workstation/main/cosign.pub
 desktop: gnome
 base: AlmaLinux 10
 backend: ostree

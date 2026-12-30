@@ -92,7 +92,13 @@ runs:
       shell: bash
       env:
         REF: ${{ inputs.ref }}
-      run: sudo podman pull -q "$REF"
+      run: |
+        # Registries now and then answer a blob with a 5xx; try three times.
+        for try in 1 2 3; do
+          sudo podman pull -q "$REF" && exit 0
+          if [ "$try" != 3 ]; then sleep $((try * 30)); fi
+        done
+        exit 1
 
     - name: Install it to a disk image
       shell: bash

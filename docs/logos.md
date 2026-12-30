@@ -32,6 +32,23 @@ the project, unchanged.
 | datalabtechtv `dltos` | `repo_files/dltos-logo.png` | Apache-2.0 | none |
 | l0g0ff `kompassos-dx-hwe` | `distributor-logo.svg` shipped in the image | Apache-2.0 | none |
 
+## Logos of the other systems (30 Dec 2026)
+
+For the systems in `systems/*.yml`. Each link is pinned to a commit. No colour
+is given. No trademark search was made beyond each repository's licence, so a
+project that objects can have its logo removed.
+
+| System | Logo | Licence |
+|---|---|---|
+| `arkane-linux` | `originals/arkanelinux-logo-3.svg` from arkanelinux/artwork | CC BY-SA 4.0, by Arkane Linux and Karina Plaksina (Brachium) |
+| `endless-os` | `logos/endlessos.svg` from endlessm/eos-theme | LGPL-2.1 |
+| `kde-linux` | `kde-linux-logo.png` shipped in the system (KDE/kde-linux) | LGPL-3.0; a KDE logo naming a KDE project |
+| `shanios` | `filesystem/shani-logo.svg` from shani8dev/shani-pkgbuilds | GPL-3.0 |
+| `vanilla-os` | `vanillaos-logo-icon.svg` from Vanilla-OS/website | AGPL-3.0 |
+
+`ubuntu-core-desktop` and `ubuntu-core-desktop-kde` have no logo: Canonical's
+trademark policy limits use of the Ubuntu marks.
+
 ## Left out
 
 | Listings | Why |

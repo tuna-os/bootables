@@ -6,6 +6,7 @@ base: Arch Linux packages
 homepage: https://linux.kde.org/
 download: https://linux.kde.org/docs/install/
 source: https://github.com/KDE/kde-linux
+logo: https://raw.githubusercontent.com/KDE/kde-linux/527b3d434cc24af5ab9c331be5018ebdd5ab8ee4/mkosi.extra/usr/share/pixmaps/kde-linux-logo.png
 architectures: [amd64]
 readOnlyRoot:
   how: All system files (/usr) come as one read-only image; settings and your files stay writable.

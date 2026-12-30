@@ -6,6 +6,7 @@ base: Arch Linux
 homepage: https://shani.dev/
 download: https://downloads.shani.dev/
 source: https://github.com/shani8dev/shani-install-media
+logo: https://raw.githubusercontent.com/shani8dev/shani-pkgbuilds/73fd818f7711004c4fa96f5f7e3284d8095cb991/filesystem/shani-logo.svg
 architectures: [amd64]
 readOnlyRoot:
   how: The root filesystem is read-only while the system runs.

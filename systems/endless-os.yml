@@ -6,6 +6,7 @@ base: Debian
 homepage: https://www.endlessos.org/
 download: https://support.endlessos.org/en/installation/direct-download
 source: https://github.com/endlessm
+logo: https://raw.githubusercontent.com/endlessm/eos-theme/6ebe50d39dbf976c61b5f6bcfb86e367d2454fbf/logos/endlessos.svg
 architectures: [amd64]
 readOnlyRoot:
   how: The root filesystem is read-only.

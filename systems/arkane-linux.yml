@@ -6,6 +6,7 @@ base: Arch Linux
 homepage: https://www.arkanelinux.org/
 download: https://www.arkanelinux.org/downloads/
 source: https://github.com/arkanelinux/arkdep
+logo: https://raw.githubusercontent.com/arkanelinux/artwork/883d08b50bc7078b5291229151ad833304ff58f2/originals/arkanelinux-logo-3.svg
 architectures: [amd64]
 readOnlyRoot:
   how: The root filesystem is read-only; experts can unlock it.

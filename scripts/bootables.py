@@ -190,6 +190,32 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
     return errs
 
 
+def alternation_problem(rx: str) -> str | None:
+    """Why rx may match outside its own prefix: a | outside every group and
+    character class, or a [ in a class, which hides where RE2 (cosign's engine)
+    ends the class. None if neither."""
+    depth, i, in_class = 0, 0, False
+    while i < len(rx):
+        c = rx[i]
+        if c == "\\":
+            i += 1
+        elif in_class:
+            if c == "[":
+                return "must not have an unescaped [ inside [...]; write \\[ there, and list characters instead of [:alpha:]"
+            in_class = c != "]"
+        elif c == "[":
+            in_class = True
+            # A ] that comes first (after any ^) is part of the class.
+            i += rx[i + 1:i + 2] == "^"
+            i += rx[i + 1:i + 2] == "]"
+        elif c in "()":
+            depth += 1 if c == "(" else -1
+        elif c == "|" and depth == 0:
+            return "must not have a top-level |, which escapes the owner prefix; put alternatives in parentheses after it"
+        i += 1
+    return None
+
+
 def signature_problems(data: dict) -> list[str]:
     """The signing identity or key must belong to the source repository's owner."""
     errs = []
@@ -202,6 +228,8 @@ def signature_problems(data: dict) -> list[str]:
         want = "^https://github\\.com/" + regex_literal(src_owner) + "/"
         if not rx.lower().startswith(want.lower()):
             errs.append(f"signature.keyless.identityRegexp must start with {want} so only {src_owner}'s workflows can sign it")
+        if problem := alternation_problem(rx):
+            errs.append(f"signature.keyless.identityRegexp {problem}")
         try:
             re.compile(rx)
         except (re.error, OverflowError, RecursionError) as e:

@@ -1,12 +1,15 @@
 """Newcomer-safety rules for the static site (no network, no browser).
 
-The "New here? Start with…" badge is a recommendation to first-time
-visitors, so it must never appear on experimental, pre-alpha, stale or
-experienced-user listings (Dakota, Apollo, Icefish, Marlin were the
-reported cases). These tests pin the guard in site/app.js, the
-detail-page summary-before-install order, and start.html links.
+A first pick must never be an experimental, pre-alpha, stale or
+experienced-user listing (Dakota, Apollo, Icefish, Marlin were the
+reported cases), and only a newcomerSafe gating record for the visitor's
+system may back "start here" wording. Also pins the detail-page
+summary-before-install order and start.html links.
 """
+import json
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -17,8 +20,8 @@ START = (ROOT / "site" / "start.html").read_text()
 
 class NewcomerBadge(unittest.TestCase):
     def test_guard_covers_experimental_stale_prealpha_experienced(self):
-        m = re.search(r"function newcomerSafe\(e\) \{(.+?)\n  \}", APP, re.S)
-        self.assertIsNotNone(m, "newcomerSafe guard missing")
+        m = re.search(r"function firstPickEligible\(e\) \{(.+?)\n  \}", APP, re.S)
+        self.assertIsNotNone(m, "firstPickEligible guard missing")
         body = m.group(1)
         for needle in ("e.experimental", "e.stale", "e.check",
                        "pre-alpha", "experimental", "experienced users"):
@@ -27,12 +30,39 @@ class NewcomerBadge(unittest.TestCase):
     def test_badge_and_start_label_are_guarded(self):
         self.assertIn("if (safe) kids.push(el(\"p\", { class: \"starthere\"", APP)
         self.assertIn("var start = safe && e.id === main.id", APP)
+        self.assertIn('"Usual first pick: "', APP)
         # Detail page variant chips and variant help use the same guard.
-        self.assertIn("newcomerSafe(s) && s.id === recommended(siblings).id", APP)
-        self.assertIn("var safe = newcomerSafe(rec)", APP)
+        self.assertIn("firstPickEligible(s) && s.id === recommended(siblings).id", APP)
+        self.assertIn("var safe = firstPickEligible(rec)", APP)
 
     def test_featured_uses_same_guard(self):
-        self.assertIn("return newcomerSafe(e) &&", APP)
+        self.assertIn("return firstPickEligible(e) &&", APP)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TestedRecords(unittest.TestCase):
+    """Runs the helper from site/app.js itself."""
+    UA = {"windows": "Windows NT 10.0", "macos": "Macintosh", "linux": "X11; Linux", "": "Android; Linux"}
+
+    def records(self, os, entry):
+        funcs = [re.search(rf"  function {name}\(.*?\n  \}}", APP, re.S) for name in ("visitorOS", "testedRecords")]
+        self.assertNotIn(None, funcs, "helper missing")
+        script = "(function (navigator) {%s\nconsole.log(JSON.stringify(testedRecords(%s)));})(%s)" % (
+            "\n".join(f.group(0) for f in funcs), json.dumps(entry), json.dumps({"userAgent": self.UA[os]}))
+        return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+
+    def test_only_fresh_records_for_the_visitors_system(self):
+        fresh = {"startingOS": "windows", "newcomerSafe": True}
+        self.assertEqual(self.records("windows", {"gating": [fresh]}), [fresh])
+        for os in ("macos", "linux", ""):
+            self.assertEqual(self.records(os, {"gating": [fresh]}), [], os)
+
+    def test_missing_stale_or_blocked_is_not_tested(self):
+        # The catalog publishes stale, blocked and failing records as false.
+        for entry in ({}, {"gating": []}, {"gating": [{"startingOS": "windows", "newcomerSafe": False}]},
+                      {"gating": [{"startingOS": "windows", "newcomerSafe": "true"}]},
+                      {"gating": [{"startingOS": "windows"}]}):
+            self.assertEqual(self.records("windows", entry), [], entry)
 
 
 class DetailOrder(unittest.TestCase):

@@ -207,6 +207,10 @@ class FromMacPage(SwitchPageCase):
         self.assertIn("https://github.com/tuna-os/escape-hatch/issues/141", os_section("mac"))
         self.assertNotIn("Proven in a virtual machine (", os_section("mac"))
 
+    def test_go_back_and_remove_warn_to_copy_linux_files_first(self):
+        for needle in ("Restoring or reinstalling macOS", "Removing the Linux partitions"):
+            self.assertIn("Copy anything you made in Linux first", self.claim("mac", needle))
+
 
 class FromLinuxPage(SwitchPageCase):
     def test_linked(self):
@@ -229,6 +233,40 @@ class FromLinuxPage(SwitchPageCase):
         self.assertIn("no proven way back", claim)
         self.assertIn("<strong>Unproven", claim)
         self.assertIn("<strong>not</strong> in the new boot menu", os_section("linux"))
+
+    def test_go_back_warns_that_later_files_are_missing(self):
+        for start in ("From a package-based system:", "From ostree to composefs:",
+                      "From ostree to composefs, if", "Other moves:", "After a USB installer"):
+            claim = self.claim("linux", f"<b>{start}")
+            self.assertRegex(claim, r"[Cc]opy [^.]*(first|before)", start)
+        for start in ("From ostree to composefs:", "From ostree to composefs, if"):
+            claim = self.claim("linux", f"<b>{start}")
+            self.assertIn("are not in the old system", claim, start)
+            self.assertIn("bootc-migrate/README.md", claim, start)
+        start_page = (ROOT / "site" / "start.html").read_text()
+        self.assertIn("files you make after the move may not be in the old system", start_page)
+
+    def test_files_left_behind_are_named_and_backed_up(self):
+        files = self.claim("linux", "<b>Files:</b>")
+        for needle in ("separate copy", "<code>/srv</code>", "database",
+                       "bootc-migrate/README.md#coming-from-a-regular-non-bootc-install"):
+            self.assertIn(needle, files)
+        backup = os_section("linux").split("<h2>Back up before")[1].split("</ul>")[0]
+        for needle in ("<code>/srv</code>", "database"):
+            self.assertIn(needle, backup)
+        self.assertIn("also missing if you go back", self.claim("linux", "<b>Wallpaper"))
+
+    def test_printed_firmware_step_says_what_to_pick(self):
+        claim = self.claim("linux", "does not start")
+        for needle in ("F12", "F8", "Esc", "<strong>Fedora</strong>", "original entry", "______",
+                       "bootc-migrate/README.md#manual-firmware-recovery"):
+            self.assertIn(needle, claim)
+
+    def test_remove_says_what_is_lost_and_where_there_is_no_button(self):
+        claim = self.claim("linux", "Remove the Previous System")
+        for needle in ("no Remove button", "linux/README.md", "<code>/srv</code>", "database"):
+            self.assertIn(needle, claim)
+        self.assertNotIn("After other moves", claim)
 
     def test_start_page_promises_are_route_specific(self):
         start = (ROOT / "site" / "start.html").read_text()

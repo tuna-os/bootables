@@ -273,6 +273,26 @@
     return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os, arch), text: "Download Escape Hatch for " + a.name }),
       " and open it once. " + a.firstRun + " ", trustLink()];
   }
+  // A custom-scheme link does nothing when the app is missing, and a page can't
+  // tell whether it opened, so every click shows what to do next. `slot` is an
+  // empty status region after the link's row: filling it is announced without
+  // moving focus. The click is left alone, so an installed app still opens.
+  function retrySlot() { return el("div", { class: "ehretry", role: "status" }); }
+  function appLink(slot, x, attrs, kids) {
+    var a = el("a", attrs, kids);
+    a.addEventListener("click", function () {
+      if (slot.shownFor === attrs.href) return;
+      slot.shownFor = attrs.href;
+      slot.textContent = "";
+      slot.appendChild(el("p", {}, [el("strong", { text: "Nothing happened?" }), " Escape Hatch may not be on this computer yet."]));
+      slot.appendChild(el("ol", {}, [
+        el("li", {}, downloadStep(x)),
+        EH_ASSETS[x.os] ? null : el("li", { text: "Open it once." }),
+        el("li", {}, [el("a", { href: attrs.href, text: "Then try again" })])
+      ]));
+    });
+    return a;
+  }
   function stickLabel(x) { return x.installer ? "Write a USB installer" : "Make a USB stick"; }
   function platformNames(list) {
     return (list || []).map(function (p) { return (EH_ASSETS[p] || { name: p }).name; }).join(" and ");
@@ -830,13 +850,14 @@
     var cmd = "sudo bootc switch " + e.ref;
     var row = el("div", { class: "actionrow" });
     var hint;
+    var retry = x.moveHere || x.buildHere ? retrySlot() : null;
     if (x.moveHere) {
-      row.appendChild(el("a", { class: "install", href: x.moveHere }, [icon("laptop"), "Install on this computer"]));
-      if (x.buildHere) row.appendChild(el("a", { class: "textlink", href: x.buildHere }, [icon("usb"), stickLabel(x)]));
+      row.appendChild(appLink(retry, x, { class: "install", href: x.moveHere }, [icon("laptop"), "Install on this computer"]));
+      if (x.buildHere) row.appendChild(appLink(retry, x, { class: "textlink", href: x.buildHere }, [icon("usb"), stickLabel(x)]));
       hint = el("p", { class: "ehhint" }, ["Escape Hatch installs " + title(e) + " on this computer: no USB stick, no BIOS settings. You check every step before anything changes. "]
         .concat(downloadHint(x)));
     } else if (x.buildHere) {
-      row.appendChild(el("a", { class: "install", href: x.buildHere }, [icon("usb"), x.installer ? "Install with Escape Hatch" : stickLabel(x)]));
+      row.appendChild(appLink(retry, x, { class: "install", href: x.buildHere }, [icon("usb"), x.installer ? "Install with Escape Hatch" : stickLabel(x)]));
       hint = el("p", { class: "ehhint" }, [(x.installer ? "Escape Hatch writes a USB installer for " + title(e) + ". "
         : "Escape Hatch writes a USB stick that starts " + title(e) + " so you can try it. It may have no installer. ")].concat(downloadHint(x)));
     } else if (x.mode === "move" || x.mode === "link") {
@@ -871,7 +892,7 @@
         : "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes " + stickOffer : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
-    return [row, hint, context];
+    return [row, retry, hint, context].filter(Boolean);
   }
 
   function installSection(e, x, similar) {
@@ -894,6 +915,7 @@
         ? "a USB installer for " + title(e) + " from Windows or Linux, or from macOS, where a USB installer is the only option."
         : "a USB stick from Windows or Linux that starts " + title(e) + " so you can try it. The stick may have no installer.") }));
       var usable = x.moveHere || x.buildHere;
+      var retry = usable ? retrySlot() : null;
       kids.push(el("div", { class: "installbox" }, [
         el("div", { class: "ehtitle" }, [mark, installs ? "Install with Escape Hatch" : "Try it with Escape Hatch"])].concat(steps, [
         usable ? el("ol", {}, [
@@ -902,10 +924,11 @@
           el("li", { text: "Escape Hatch opens on " + title(e) + ". Follow its steps." })
         ]) : null,
         el("div", { class: "actions" }, [
-          x.moveHere ? el("a", { class: "btn", href: x.moveHere }, [icon("laptop"), "Install on this computer"]) : null,
-          x.buildHere ? el("a", { class: x.moveHere ? "btn ghost" : "btn", href: x.buildHere }, [icon("usb"), stickLabel(x)]) : null,
+          x.moveHere ? appLink(retry, x, { class: "btn", href: x.moveHere }, [icon("laptop"), "Install on this computer"]) : null,
+          x.buildHere ? appLink(retry, x, { class: x.moveHere ? "btn ghost" : "btn", href: x.buildHere }, [icon("usb"), stickLabel(x)]) : null,
           el("a", { class: usable ? "btn ghost" : "btn", href: x.download }, [icon("download"), "All downloads"])
         ]),
+        retry,
         // With a button that works here, the download step above has the link.
         el("p", { class: "note" }, ["Escape Hatch checks this catalog's signature and the image's signature before it " + (installs ? "installs" : "writes") + " anything.",
           usable ? null : " ", usable ? null : trustLink()])
@@ -1140,6 +1163,7 @@
     });
   }
   function systemCard(s) {
+    var x = { os: visitorOS(), download: EH_DOWNLOAD }, retry = s.installer ? retrySlot() : null;
     var shot = firstShot([s]);
     var name = s.desktopName || SYSTEM_DESKTOPS[s.desktop] || cap(s.desktop);
     var rules = [["Read-only system", s.readOnlyRoot], ["Updates in one piece", s.imageBased], ["Sandboxed apps", s.sandboxedApps]];
@@ -1158,9 +1182,10 @@
         })),
         s.installer ? el("p", { class: "meta", text: usbNote(s.installer) }) : null,
         el("div", { class: "actions" }, [
-          s.installer ? el("a", { class: "btn", href: systemLink(s), "aria-label": "Write a USB installer for " + s.name + " with Escape Hatch" }, [icon("usb"), "Write a USB installer"]) : null,
+          s.installer ? appLink(retry, x, { class: "btn", href: systemLink(s), "aria-label": "Write a USB installer for " + s.name + " with Escape Hatch" }, [icon("usb"), "Write a USB installer"]) : null,
           el("a", { class: s.installer ? "btn soft" : "btn", href: s.download, "aria-label": "Download " + s.name + " from its project" }, [icon("download"), "Go to download"]),
-          el("a", { class: "btn soft", href: s.homepage, text: "Project site", "aria-label": s.name + " project site" })].filter(Boolean))
+          el("a", { class: "btn soft", href: s.homepage, text: "Project site", "aria-label": s.name + " project site" })].filter(Boolean)),
+        retry
       ].filter(Boolean))
     ].filter(Boolean));
   }

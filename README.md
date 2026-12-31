@@ -69,7 +69,7 @@ has an `escapeHatch` block:
 A link names a listing or an entry, never an image or a digest. Escape Hatch reads
 this catalog itself, verifies the bundle above, and checks the image's signature
 before it builds or installs anything. A move installs the entry's own tag, so the
-computer keeps getting updates. The website shows these links as its install
+computer keeps getting updates. The website shows these links as its
 buttons, with a download of Escape Hatch for the visitor's system.
 
 The helper reads keyless signatures in the Sigstore bundle format. A keyless image

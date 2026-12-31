@@ -45,8 +45,8 @@ class StickWording(unittest.TestCase):
                 page = self.render(eh)
                 self.assertIsNone(PROMISE.search(page["text"]), page["text"])
                 labels = [t for t in page["labels"] if "install" in t.lower()]
-                # Only the move really installs.
-                if name == "move":
+                # Only the move and a custom image really install, on this computer.
+                if name != "bootables":
                     labels = [t for t in labels if t not in ("Install", "Install on this computer", "Install with Escape Hatch")]
                 self.assertEqual(labels, [])
 
@@ -61,6 +61,12 @@ class StickWording(unittest.TestCase):
         for name, eh in (("bootables", BOOTABLES), ("custom", CUSTOM), ("move", {**BOOTABLES, **MOVE})):
             with self.subTest(name):
                 self.assertRegex(self.render(eh)["note"], r"(?i)\breplace\b")
+
+    def test_custom_image_covers_its_install_on_this_computer(self):
+        page = self.render(CUSTOM)
+        self.assertRegex(page["note"], r"(?i)\brestarts\b")
+        self.assertRegex(page["context"], r"(?i)\binstalls\b")
+        self.assertEqual([t for t in page["labels"] if t.startswith("Try it")], [])
 
     def test_target_link_is_still_an_installer(self):
         self.assertRegex(self.render(TARGET)["text"], PROMISE)

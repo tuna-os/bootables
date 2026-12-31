@@ -17,7 +17,7 @@ update it without waiting for anyone.
     (`cosign sign --yes "$IMAGE@$DIGEST"` with `id-token: write`), or
   - **a key pair**, with `cosign.pub` committed to your repository.
     If you sign without uploading to the public transparency log, add `transparencyLog: false` under `signature`.
-- Any architecture bootc supports. Tools that make installers (Escape Hatch among
+- Any architecture bootc supports. Tools that make USB sticks (Escape Hatch among
   them) may need amd64.
 
 ## Desktops that are not bootc images

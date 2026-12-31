@@ -440,7 +440,7 @@
 
   // Featured curation, for first-time visitors: a desktop is eligible only if
   // it is not experimental/pre-alpha, not stale, passing its checks, has a
-  // screenshot, and installs with Escape Hatch from a button on its page (a
+  // screenshot, and opens in Escape Hatch from a button on its page (a
   // desktop that needs a pasted custom image reference is not a first pick).
   // Among eligible desktops we prefer the no-USB install. FEATURED_BOOST is
   // the one hand-picked input: it ranks a few well-known, broadly compatible
@@ -815,7 +815,7 @@
     return n.length ? el("div", { class: "notices" }, n) : null;
   }
 
-  // The header's install button, FlatPark-style: Escape Hatch first, with the
+  // The header's main button, FlatPark-style: Escape Hatch first, with the
   // download link always beside it because a custom-scheme link does nothing
   // when the app is not installed.
   function installHero(e, x) {
@@ -858,7 +858,8 @@
       el("span", {}, [icon("laptop"), (e.architectures || []).join(", ")]),
       el("a", { href: "#verify" }, [icon("shield"), "Check the signature"])
     ] : [
-      el("span", {}, [icon("laptop"), x.mode !== "move" ? "Writes " + stickOffer
+      el("span", {}, [icon("laptop"), x.mode === "custom" ? "Installs from Windows or Linux, or writes " + stickOffer
+        : x.mode === "link" ? "Writes " + stickOffer
         : "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes " + stickOffer : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
@@ -867,7 +868,8 @@
 
   function installSection(e, x, similar) {
     var cmd = "sudo bootc switch " + e.ref;
-    var installs = !!x.eh.migrateLink || x.installer || x.mode === "none";
+    // A custom image has no button for it, but installs on this computer too.
+    var installs = !!x.eh.migrateLink || x.installer || x.mode === "custom" || x.mode === "none";
     var kids = [el("h2", { id: "install", text: installs ? "Install" : "Try it" })];
     function refs() {
       return el("div", { class: "refs" }, [
@@ -900,7 +902,7 @@
       ])));
     } else if (x.mode === "custom") {
       kids.push(el("div", { class: "installbox" }, [
-        el("div", { class: "ehtitle" }, [mark, "Try it with Escape Hatch"]),
+        el("div", { class: "ehtitle" }, [mark, "Install with Escape Hatch"]),
         el("p", { text: "Open Escape Hatch and choose a custom image. Paste this image reference, and enter " + x.eh.signedBy + " as the signer." }),
         refs(),
         el("div", { class: "actions" }, [el("a", { class: "btn", href: x.download }, [icon("download"), "Download Escape Hatch"])]),
@@ -922,7 +924,8 @@
           // A move-only listing has no stick to warn about.
           ? (stick ? "Before you start" : "Before you install") + ": back up files you care about. " +
             (stick ? "Writing a USB stick erases what is on it. If the stick has its own installer and you run it, it can replace the system you have now. " : "") +
-            (x.eh.migrateLink ? moving + "The computer restarts during that install. " : "")
+            (x.eh.migrateLink ? moving + "The computer restarts during that install. "
+              : x.mode === "custom" ? "Installing on this computer instead changes the system you have now. It is early software, and the computer restarts during that install. " : "")
           : x.eh.migrateLink
             ? "Before you install: back up files you care about. " + moving + "A USB install usually replaces the system you have now. The computer restarts during either install. "
             : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",

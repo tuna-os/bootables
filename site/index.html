@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bootables: try a new desktop on your computer</title>
-<meta name="description" content="Browse Linux desktops, see what they look like, and try one with Escape Hatch. Made for people trying Linux for the first time.">
+<meta name="description" content="Find a Linux desktop for your computer and try it with Escape Hatch. Made for people trying Linux for the first time.">
 <meta name="color-scheme" content="light dark">
+<script>/* The catalog used to be on this page: send its old addresses on. */
+if (/^#(images$|family-)/.test(location.hash) || ["q", "eh", "desktop", "base", "hardware"].some(function (k) { return new URLSearchParams(location.search).has(k); }))
+  location.replace("catalog.html" + location.search + location.hash);</script>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 <script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.classList.add(t)}catch(e){}</script>
@@ -18,7 +21,7 @@
 <div class="brandslot hide-on-search">
 <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""><span>Bootables</span></a>
 <nav class="topnav" aria-label="Main">
-<a href="./" data-nav="browse" aria-current="page">Browse</a>
+<a href="catalog.html" data-nav="catalog">Catalog</a>
 <a href="start.html" data-nav="start">New to Linux?</a>
 <a href="servers.html" data-nav="servers">Servers and base images</a>
 <a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a>
@@ -27,7 +30,7 @@
 </div>
 <button type="button" class="iconbtn searchbtn mobile-only hide-on-search" data-search-open aria-label="Search images"><span data-icon="search"></span></button>
 <div class="searchwrap">
-<form class="search" role="search" action="./" method="get" data-search-form>
+<form class="search" role="search" action="catalog.html" method="get" data-search-form>
 <span data-icon="search"></span>
 <label for="q" class="visually-hidden">Search images</label>
 <input id="q" name="q" type="search" placeholder="Search images, desktops, bases" autocomplete="off" data-search>
@@ -45,7 +48,7 @@
 </div>
 <div class="drawer mobile-only" id="drawer"><div><div class="wrap">
 <nav aria-label="Menu">
-<a href="./" data-nav="browse" aria-current="page"><span data-icon="compass"></span>Browse</a>
+<a href="catalog.html" data-nav="catalog"><span data-icon="compass"></span>Catalog</a>
 <a href="start.html" data-nav="start"><span data-icon="compass"></span>New to Linux?</a>
 <a href="servers.html" data-nav="servers"><span data-icon="code"></span>Servers and base images</a>
 <a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download><span data-icon="download"></span>Get Escape Hatch</a>
@@ -61,38 +64,11 @@
 <main id="main">
 <section class="wrap pagehead">
 <h1>Try a new desktop on your computer</h1>
-<p>These are complete Linux desktops for your computer. Browse what they look like, pick one you like, and try or install it with Escape Hatch &mdash; a free app that walks you through it. On Windows or Linux, some desktops install alongside the system you have now, with no USB stick. Every desktop here is signed by the people who build it, and we check that signature every night.</p>
-<p class="newhere">Never installed Linux before? <a href="start.html">Start here: what happens to your files, your Windows, and how to go back</a>. Read this before you download: <a href="switch.html#windows">coming from Windows</a>, <a href="switch.html#mac">a Mac</a> or <a href="switch.html#linux">Linux</a>.</p>
+<p>Tell us what is on your computer now, and <a href="#picker">answer a few questions below</a>. We recommend a Linux desktop only when it has been tested for a computer like yours. You try or install it with Escape Hatch &mdash; a free app that walks you through it.</p>
+<p class="newhere">Never installed Linux before? <a href="start.html">Start here: what happens to your files, your Windows, and how to go back</a>. Read this before you download: <a href="switch.html#windows">coming from Windows</a>, <a href="switch.html#mac">a Mac</a> or <a href="switch.html#linux">Linux</a>. <a href="trust.html">Is the Escape Hatch download safe?</a></p>
 </section>
 <section class="wrap picker" id="picker" aria-label="Find your first desktop">
 <noscript><p>The desktop picker needs JavaScript. <a href="start.html">Read what to know before you try Linux</a>.</p></noscript>
-</section>
-<section class="wrap bento" aria-label="Featured">
-<div class="featured has-arrows" id="featured" role="region" aria-roledescription="carousel" aria-label="Featured images"></div>
-<div class="bento-side">
-<a class="ehbanner" href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download>
-<div class="wall" id="ehwall" aria-hidden="true"></div>
-<div class="shade"></div>
-<div class="text">
-<div class="eyebrow">Easiest way to install</div>
-<h2>Get started with Escape Hatch</h2>
-<p>On Windows or Linux, a desktop marked Install on this computer installs alongside your current system, with no USB stick. For other desktops, Escape Hatch can write a USB stick: an installer for TunaOS desktops, and for the rest a stick to try the desktop, which may have no installer. Nothing changes until you confirm in the app.</p>
-<span class="go"><span data-icon="download"></span><span data-eh-label>Download Escape Hatch</span></span>
-</div>
-</a>
-<p class="ehhint"><a href="trust.html">Is this download safe? Read before you run it.</a></p>
-<div class="spots" id="spots"></div>
-</div>
-</section>
-<section class="wrap catalog" id="images" aria-labelledby="images-title">
-<div class="sectionhead"><h2 id="images-title">Desktops to try</h2><span class="count" id="count" aria-live="polite"></span></div>
-<div class="controls">
-<div class="filters" id="chips" role="group" aria-label="Filter images"></div>
-</div>
-<nav class="jump" id="families" aria-label="Jump to a family"></nav>
-<div id="grid"><p class="loading">Loading the catalog...</p></div>
-<p class="morelink">Some good desktops are built another way and install only from a USB stick, such as Vanilla OS and Ubuntu Core Desktop. See <a href="systems.html">more image-based desktops</a>.</p>
-<p class="morelink">Looking for a system with no desktop, for a server or to build on? See <a href="servers.html">servers and base images</a>. That page is for experienced users.</p>
 </section>
 <section class="wrap mission" id="how" aria-labelledby="how-title">
 <div class="panel">
@@ -100,7 +76,7 @@
 <h2 id="how-title">Signed by the people <em>who build them</em></h2>
 <p>Every desktop here is built and hosted by its own team. Each night we check that it still exists and carries a valid signature &mdash; a tamper-proof stamp &mdash; from the team named in its listing. Desktops that fail for 30 days are hidden. We check who signed a desktop, not what is inside it.</p>
 <p>Under the hood these desktops use a technology called bootc: the whole system is delivered and updated as one signed package, like an app, so updates either work completely or not at all. You do not need to know any of that to install one.</p>
-<p>Featured desktops at the top are usual first picks: not experimental, actively maintained, ready to open in Escape Hatch, and with screenshots so you can see what you are getting. Featured does not mean tested on real hardware; each desktop's page says whether it was tested as safe for the system you are on. Experimental desktops are labeled and stay in the catalog below.</p>
+<p>Featured desktops at the top of the <a href="catalog.html">catalog</a> are usual first picks: not experimental, actively maintained, ready to open in Escape Hatch, and with screenshots so you can see what you are getting. Featured does not mean tested on real hardware; each desktop's page says whether it was tested as safe for the system you are on. Experimental desktops are labeled and stay further down the catalog.</p>
 <p>Tools can read the whole catalog from <a href="v1/catalog.json">v1/catalog.json</a>, which is signed on every publish. Listings live in <a href="https://github.com/tuna-os/bootables">tuna-os/bootables</a>; anyone can submit one with a pull request.</p>
 <div class="actions">
 <a class="btn" href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit your image</a>
@@ -118,7 +94,7 @@
 <p>Desktops you can install on your computer, each built and hosted by its own team. We check who signed each one, not what is inside it.</p>
 </div>
 <div><h2>Catalog</h2><ul>
-<li><a href="./">Browse images</a></li>
+<li><a href="catalog.html">Browse images</a></li>
 <li><a href="systems.html">More image-based desktops</a></li>
 <li><a href="servers.html">Servers and base images</a></li>
 <li><a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a></li>

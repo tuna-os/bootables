@@ -23,7 +23,7 @@ catalog only stores listings, so it costs nothing to run.
 | `images/<owner>/<id>/README.md` | Optional longer description. |
 | `systems/<id>.yml` | A desktop that is not a bootc image. Kept apart from the images. |
 | `scripts/systems.py` | Validates those, downloads them for the boot test and adds them to the catalog. |
-| `families.yml` | Groups owners into families for the home page, such as Universal Blue or TunaOS. |
+| `families.yml` | Groups owners into families for the catalog page, such as Universal Blue or TunaOS. |
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
 | `site/` | The website: plain HTML, CSS and JavaScript, no build step. |

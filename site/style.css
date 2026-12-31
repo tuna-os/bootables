@@ -182,6 +182,8 @@ html.dark .theme-moon { display: none !important; }
   background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; outline: none;
   transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
+/* A narrow header cuts the placeholder: end it with an ellipsis, not mid-word. */
+.search input { text-overflow: ellipsis; }
 .search input::placeholder { color: var(--muted); opacity: 0.9; }
 .search input:hover { background: var(--surface-hover); }
 .search input:focus { border-color: var(--line); background: var(--elevated); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
@@ -480,6 +482,8 @@ a.variant:hover { border-color: var(--brand); color: var(--brand); }
 .stat + .stat::before { content: ""; width: 1px; height: 2.5rem; margin: 0 1.5rem; background: var(--line); }
 .stat b { display: block; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .stat span { display: block; margin-top: 0.25rem; font-size: 12px; font-weight: 500; color: var(--muted); }
+/* On a phone the numbers wrap, where a divider would start a line on its own. */
+@media (max-width: 639px) { .stats { column-gap: 2rem; } .stat + .stat::before { display: none; } }
 @media (min-width: 640px) { .mission .panel { padding: 2.5rem 2.25rem; } .mission h2 { font-size: 1.75rem; } .stat b { font-size: 2.25rem; } .stat + .stat::before { margin: 0 2rem; } }
 @media (min-width: 1024px) { .mission .panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3rem; } }
 
@@ -758,6 +762,8 @@ dialog.lightbox .lbprev { left: 0.75rem; } dialog.lightbox .lbnext { right: 0.75
 .picker legend { font-weight: 600; font-size: 15px; }
 .picker label { display: flex; align-items: flex-start; gap: 0.625rem; margin-top: 0.375rem; padding: 0.625rem 0.875rem; border: 1px solid var(--line); border-radius: 0.75rem; cursor: pointer; font-size: 14.5px; }
 .picker label input { margin-top: 0.3rem; accent-color: var(--brand-solid); }
+/* A choice's name, then what it means for files and going back, each on its own line. */
+.picker label span > * { display: block; }
 .picker label:focus-within { border-color: var(--brand); }
 .picker .choices { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
 .picker .btn { margin: 0.75rem 0.5rem 0 0; }

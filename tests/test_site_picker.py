@@ -29,6 +29,8 @@ const doc = { documentElement: node("html"), body: node("body"), createElement: 
   createTextNode: t => String(t), getElementById: i => i === "picker" ? root : null,
   addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
 const win = { document: doc };
+const sent = [];
+if (job.funnel) win.Funnel = { send: (...args) => sent.push(args) };
 const nav = { userAgent: job.userAgent || "", platform: "" };
 const fetch = url => Promise.resolve({ ok: true, json: () => Promise.resolve(
   { entries: job.entries }) });
@@ -46,10 +48,13 @@ function choose(name, value) {
   i.on.change();
 }
 win.Bootables.picker();
+// Answers given before the catalog has loaded.
+for (const [name, value] of job.early || []) choose(name, value);
 setTimeout(() => {
   for (const [name, value] of job.choose) choose(name, value);
   if (job.tickAll) all(root, n => n.attrs.name === "backup").forEach(i => { i.checked = true; i.on.change(); });
   console.log(JSON.stringify({
+    sent,
     text: root.textContent,
     links: all(root, n => n.tag === "a").map(n => n.attrs.href),
     paths: all(root, n => n.attrs.name === "path").map(n => n.attrs.value),
@@ -257,6 +262,45 @@ class Picker(unittest.TestCase):
                     self.assertIn(heading, page["headings"])
                     self.assertEqual("Install" in page["headings"], path == "replace")
                     self.assertEqual("do not run an installer" in page["text"], path == "try")
+
+    def sent(self, choose, **extra):
+        calls = self.run_picker(choose, funnel=True, **extra)["sent"]
+        # The name of the step and nothing else: no answer, desktop or path.
+        self.assertEqual([len(c) for c in calls], [1] * len(calls), calls)
+        return [c[0] for c in calls]
+
+    def test_the_first_answer_counts_a_start_and_no_more(self):
+        self.assertEqual(self.sent([]), [])
+        self.assertEqual(self.sent(answers()[:5] + [["os", "linux"]]), ["picker_start"])
+
+    def test_a_recommendation_and_its_backup_list_are_counted_once(self):
+        chosen = answers() + [["path", "keep"], ["disk", "50"], ["path", "keep"]]
+        self.assertEqual(self.sent(chosen, tickAll=True),
+                         ["picker_start", "picker_complete", "recommendation_shown", "backup_checklist_view"])
+
+    def test_no_safe_option_is_counted_once(self):
+        self.assertEqual(self.sent(answers(os="linux") + [["os", "macos"]]),
+                         ["picker_start", "picker_complete", "recommendation_none"])
+
+    def test_each_result_that_is_rendered_is_counted_once(self):
+        chosen = answers() + [["ram", "4"], ["ram", "8"], ["ram", "4"]]
+        self.assertEqual(self.sent(chosen),
+                         ["picker_start", "picker_complete", "recommendation_shown", "recommendation_none"])
+
+    def test_a_result_that_waits_for_the_catalog_is_counted(self):
+        self.assertEqual(self.sent([], early=answers()),
+                         ["picker_start", "picker_complete", "recommendation_shown"])
+
+    def test_the_picker_works_without_the_counter(self):
+        page = self.run_picker(answers() + [["path", "keep"]], tickAll=True)
+        self.assertIn(MIGRATE, page["links"])
+        self.assertEqual(page["sent"], [])
+
+    def test_the_picker_says_what_is_counted(self):
+        page = self.run_picker([])
+        self.assertNotIn("sent anywhere", page["text"])
+        self.assertIn("your answers stay in this browser", page["text"])
+        self.assertIn("privacy.html", page["links"])
 
     def test_the_front_page_loads_the_picker(self):
         index = (SITE / "index.html").read_text()

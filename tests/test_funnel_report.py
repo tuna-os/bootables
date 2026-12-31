@@ -112,6 +112,16 @@ class FunnelReport(unittest.TestCase):
         self.assertIn("Not enough data", out)
         self.assertNotIn("Largest drop-off:", out)
 
+    def test_the_picker_is_compared_on_its_own(self):
+        _, out, _, _ = saved(page({"funnel/catalog_view": 100, "funnel/desktop_view": 90,
+                                   "funnel/download_click": 45, "funnel/picker_start": 20,
+                                   "funnel/picker_complete": 2}))
+        for name, count in (("picker_start", 20), ("picker_complete", 2)):
+            self.assertIn(row(name, count), out)
+        self.assertIn("Largest drop-off: `picker_start` (20) to `picker_complete` (2): 90% fewer", out)
+        self.assertNotIn("`desktop_view` (90) to `picker_start`", out)
+        self.assertNotIn("`picker_complete` (2) to", out)
+
     def test_saved_file_with_more_pages_is_refused(self):
         code, out, err, _ = saved(page({"funnel/catalog_view": 1}, more=True))
         self.assertNotEqual(code, 0)

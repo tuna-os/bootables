@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent.parent / "site"
-EVENTS = ["catalog_view", "desktop_view", "recommendation_shown", "recommendation_none",
+EVENTS = ["catalog_view", "desktop_view", "picker_start", "picker_complete", "recommendation_shown", "recommendation_none",
           "backup_checklist_view", "download_click", "deeplink_attempt"]
 HARNESS = """
 const [file, o] = [process.argv[1], JSON.parse(process.argv[2])];
@@ -204,6 +204,8 @@ class Pages(unittest.TestCase):
         counted = re.search(r"<h2>What is counted</h2>\s*<p>(.+?)</p>", notice, re.S).group(1)
         words = {"catalog_view": "a list of desktops or server images was opened",
                  "desktop_view": "page of one desktop or server image was opened",
+                 "picker_start": "questions on the front page were started",
+                 "picker_complete": "or all answered",
                  "recommendation_shown": "did, or did not, have one to recommend",
                  "recommendation_none": "did, or did not, have one to recommend",
                  "backup_checklist_view": "backup advice",
@@ -212,6 +214,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(list(words), EVENTS)
         for event, said in words.items():
             self.assertIn(said, counted, event)
+        not_sent = re.search(r"<h2>What is not sent</h2>\s*<p>(.+?)</p>", notice, re.S).group(1)
+        self.assertIn("answers to the questions on the front page", not_sent)
 
 
 if __name__ == "__main__":

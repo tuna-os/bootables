@@ -1418,7 +1418,7 @@ def fetch_linked_shot(url: str, dest: Path, fallback: str | None, cache: dict) -
     """Download a linked screenshot into dest. On failure reuse the copy on the
     published site, if there is one. Returns None, or a reason it is missing."""
     if url in cache:
-        if cache[url] is None:
+        if cache[url] is None and cache["_path:" + url] != dest:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(cache["_path:" + url], dest)
         return cache[url]

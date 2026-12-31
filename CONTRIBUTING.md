@@ -293,8 +293,8 @@ summary says what changes if you pick that one.
 
 **Featuring.** The home page features desktops for first-time visitors. Being
 featured does not mean tested on real hardware: the site says "Not tested"
-unless a [gating record](#newcomer-safe-gating-data) covers the visitor's
-system. A desktop is eligible only when it is not experimental or pre-alpha, is
+unless a newcomer-safe [gating record](#newcomer-safe-gating-data) covers the
+visitor's system. A desktop is eligible only when it is not experimental or pre-alpha, is
 actively maintained, passes its nightly checks, has screenshots, and
 opens in Escape Hatch from a button on its page. Among eligible
 desktops the site prefers the no-USB install. It also ranks a short,

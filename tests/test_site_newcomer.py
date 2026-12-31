@@ -13,6 +13,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from test_site_verify import ENTRY
+
 ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "site" / "app.js").read_text()
 START = (ROOT / "site" / "start.html").read_text()
@@ -39,16 +41,110 @@ class NewcomerBadge(unittest.TestCase):
         self.assertIn("return firstPickEligible(e) &&", APP)
 
 
+# Loads the whole of site/app.js with a stand-in page and reaches its renderers.
+RENDER = r"""
+const [app, ua, expr] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+function node(tag) {
+  const n = { tag, attrs: {}, kids: [], style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute(k, v) { n.attrs[k] = String(v); }, getAttribute(k) { return n.attrs[k]; },
+    removeAttribute() {}, addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; },
+    appendChild(c) { n.kids.push(c); return c; }, insertBefore(c) { n.kids.push(c); return c; },
+    get textContent() { return n.kids.map(c => typeof c === "string" ? c : c.textContent).join(""); },
+    set textContent(v) { n.kids = v ? [String(v)] : []; } };
+  return n;
+}
+const doc = { documentElement: node("html"), body: node("body"), createElement: node,
+  createElementNS: (_, t) => node(t), createTextNode: t => String(t), getElementById: () => null,
+  addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
+const win = { document: doc, addEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {} }) };
+const hook = "window.T = { testedNote, variantHelp, productCard, featuredArea }; window.Bootables = {";
+new Function("window", "document", "navigator", app.replace("window.Bootables = {", hook))(
+  win, doc, { userAgent: ua, platform: "" });
+function words(n) {
+  if (!n) return "";
+  if (typeof n === "string") return n;
+  return n.kids.map(words).join("") + " " + (n.attrs["aria-label"] || "") + " ";
+}
+console.log(JSON.stringify(words(new Function("T", "node", "return " + expr)(win.T, node))));
+"""
+
+UA = {"windows": "Windows NT 10.0", "macos": "Macintosh", "linux": "X11; Linux", "": "Android; Linux"}
+NAMED = {"windows": "to start from Windows", "macos": "to start from macOS",
+         "linux": "to start from Linux", "": "for your computer"}
+RECORD = {"startingOS": "windows", "path": "keep", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+          "newcomerSafe": True, "evidence": {"url": "https://example.org/report"}}
+MAIN = {**ENTRY, "id": "good", "name": "Good", "summary": "It looks like Windows.", "screenshots": [{"url": "s.png"}],
+        "escapeHatch": {"available": True, "link": "tunaos-media-writer://build?target=x"}}
+NVIDIA = {**MAIN, "id": "good-nvidia", "variant": "NVIDIA"}
+RECOMMENDING = ("New here?", "start here", "recommended starting point", "Most people", "safe choice",
+                "Good first desktop")
+
+
+def render(os, expr):
+    out = subprocess.run(["node", "-e", RENDER], input=json.dumps([APP, UA[os], expr]),
+                         capture_output=True, text=True, timeout=30)
+    if out.returncode:
+        raise AssertionError(out.stderr)
+    return json.loads(out.stdout)
+
+
+def surfaces(main, sibling):
+    """Every place app.js words a claim about testing."""
+    pair = json.dumps([main, sibling])
+    return {
+        "detail note": f"T.testedNote({json.dumps(main)})",
+        "variant help": f"T.variantHelp({json.dumps(main)}, {pair})",
+        "sibling variant help": f"T.variantHelp({json.dumps(sibling)}, {pair})",
+        "product card": f"T.productCard({pair})",
+        "featured slide": f"(h => (T.featuredArea(h, [[{json.dumps(main)}]]), h))(node('div'))",
+    }
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Wording(unittest.TestCase):
+    def assert_scoped(self, os, record):
+        for name, expr in surfaces({**MAIN, "gating": [record]}, NVIDIA).items():
+            with self.subTest(os=os, surface=name):
+                text = render(os, expr)
+                self.assertIn("Not tested as safe " + NAMED[os], text)
+                self.assertNotIn("on real hardware yet", text)
+                for words in RECOMMENDING:
+                    self.assertNotIn(words, text)
+
+    def test_record_for_another_or_unknown_system(self):
+        for os in ("macos", "linux", ""):
+            self.assert_scoped(os, RECORD)
+
+    def test_tested_but_not_safe(self):
+        self.assert_scoped("windows", {**RECORD, "newcomerSafe": False, "blockers": ["no Wi-Fi"]})
+
+    def test_tested_setup_is_named_without_claiming_others_were_not_tested(self):
+        for name, expr in surfaces({**MAIN, "gating": [RECORD]}, NVIDIA).items():
+            with self.subTest(surface=name):
+                text = render("windows", expr)
+                self.assertIn("Windows, keeping it, amd64, Intel graphics, Secure Boot on", text)
+                self.assertIn("This says nothing about other setups.", text)
+                self.assertNotIn("not tested", text.lower())
+
+    def test_no_usual_pick_when_no_version_is_eligible(self):
+        main = {**MAIN, "experimental": True, "recommended": True}
+        for os in UA:
+            text = render(os, f"T.variantHelp({json.dumps(main)}, {json.dumps([main, NVIDIA])})")
+            self.assertIn("None of these versions is a recommended first desktop yet.", text)
+            self.assertIn("If no, pick a version without NVIDIA in its name.", text)
+            self.assertNotIn("usual pick", text)
+            self.assertNotIn("recommended version", text)
+
+
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class TestedRecords(unittest.TestCase):
     """Runs the helper from site/app.js itself."""
-    UA = {"windows": "Windows NT 10.0", "macos": "Macintosh", "linux": "X11; Linux", "": "Android; Linux"}
-
     def records(self, os, entry):
         funcs = [re.search(rf"  function {name}\(.*?\n  \}}", APP, re.S) for name in ("visitorOS", "testedRecords")]
         self.assertNotIn(None, funcs, "helper missing")
         script = "(function (navigator) {%s\nconsole.log(JSON.stringify(testedRecords(%s)));})(%s)" % (
-            "\n".join(f.group(0) for f in funcs), json.dumps(entry), json.dumps({"userAgent": self.UA[os]}))
+            "\n".join(f.group(0) for f in funcs), json.dumps(entry), json.dumps({"userAgent": UA[os]}))
         return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
 
     def test_only_fresh_records_for_the_visitors_system(self):

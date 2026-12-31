@@ -415,7 +415,7 @@
   }
   // The real-hardware records that cover this visitor's starting system. The
   // catalog publishes newcomerSafe false for stale, blocked or failing records,
-  // so only a true one may back recommending words; otherwise "Not tested".
+  // so only a true one may back recommending words.
   function testedRecords(e) {
     var os = visitorOS();
     if (!os) return [];
@@ -428,13 +428,19 @@
       "Secure Boot " + (r.secureBoot ? "on" : "off")].join(", ");
   }
   function testedText(records) {
-    return "Tested only on: " + records.map(testedCombo).join("; ") + ". Other setups are not tested.";
+    return "Tested as safe on: " + records.map(testedCombo).join("; ") + ". This says nothing about other setups.";
+  }
+  // No record covers this visitor. One may exist for another system, or be
+  // stale or blocked, so this never says that nobody tested the desktop.
+  function notTestedText() {
+    var a = EH_ASSETS[visitorOS()];
+    return "Not tested as safe " + (a ? "to start from " + a.name : "for your computer");
   }
   // The detail page's line by the install button, with each record's evidence.
   function testedNote(e) {
     var records = testedRecords(e);
-    if (!records.length) return el("p", { class: "note", text: "Not tested on real hardware yet." });
-    return el("div", { class: "note" }, [el("p", { text: "Tested on real hardware for these setups only:" }),
+    if (!records.length) return el("p", { class: "note", text: notTestedText() + "." });
+    return el("div", { class: "note" }, [el("p", { text: "Tested as safe on real hardware for these setups. This says nothing about other setups." }),
       el("ul", {}, records.map(function (r) {
         return el("li", {}, [testedCombo(r) + ". ", el("a", { href: r.evidence.url, text: "Test report" })]);
       }))]);
@@ -453,7 +459,7 @@
       var pick = main.variant || "the standard version";
       if (safe) kids.push(el("p", { class: "starthere", text: tested.length
         ? "New here? Start with " + pick + ". " + testedText(tested)
-        : "Usual first pick: " + pick + ". Not tested on real hardware yet." }));
+        : "Usual first pick: " + pick + ". " + notTestedText() + "." }));
       kids.push(el("div", { class: "variants", role: "group", "aria-label": "Variants of " + main.name }, list.map(function (e) {
         var start = safe && e.id === main.id;
         return el("a", { class: "variant" + (start ? " start" : ""), href: page(e),
@@ -521,7 +527,7 @@
           el("div", { class: "fmeta" }, [
             e.desktopName ? el("span", { text: e.desktopName }) : null,
             e.base ? el("span", { text: e.base }) : null,
-            el("span", { class: "eh", text: (tested.length ? "Good first desktop. " + testedText(tested) : "Not tested on real hardware yet") + " \u00b7 " +
+            el("span", { class: "eh", text: (tested.length ? "Good first desktop. " + testedText(tested) : notTestedText()) + " \u00b7 " +
               (ehInfo(e).mode === "move" || ehInfo(e).installer ? "installs with" : "try it with") + " Escape Hatch" })
           ])
         ]),
@@ -1035,9 +1041,9 @@
       kids.push(el("p", { text: "None of these versions is a recommended first desktop yet. The descriptions below say what each one is for." }));
     } else if (!tested.length) {
       kids.push(el("p", {}, e.id === rec.id
-        ? ["This is the usual first pick. It is not tested on real hardware yet. The other versions below are for specific hardware or needs."]
+        ? ["This is the usual first pick. " + notTestedText() + ". The other versions below are for specific hardware or needs."]
         : ["The usual first pick is ", el("a", { href: page(rec), text: title(rec) }),
-          ". It is not tested on real hardware yet. Pick this version only if its description below matches your computer."]));
+          ". " + notTestedText() + ". Pick this version only if its description below matches your computer."]));
     } else if (e.id === rec.id) {
       kids.push(el("p", { text: "This is the recommended starting point for most people. The other versions below are for specific hardware or needs. " + testedText(tested) }));
     } else {
@@ -1045,8 +1051,9 @@
         ". Pick this version only if its description below matches your computer. " + testedText(tested)]));
     }
     var hasNvidia = siblings.some(function (s) { return /nvidia/i.test(s.variant || ""); });
-    if (hasNvidia) kids.push(el("p", { text: "Do you have an NVIDIA graphics card? If yes, pick a version with NVIDIA in its name. If no, or you are not sure, " +
-      (safe && tested.length ? "the recommended version above is the safe choice on the tested setups named above." : "take the usual pick.") }));
+    var otherwise = !safe ? "If no, pick a version without NVIDIA in its name."
+      : "If no, or you are not sure, " + (tested.length ? "the recommended version above is the safe choice on the tested setups named above." : "take the usual pick.");
+    if (hasNvidia) kids.push(el("p", { text: "Do you have an NVIDIA graphics card? If yes, pick a version with NVIDIA in its name. " + otherwise }));
     var rows = siblings.map(function (s) {
       var gloss = variantGloss(s);
       return el("li", {}, [
@@ -1201,5 +1208,5 @@
 
   window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
     // For picker.js.
-    el: el, load: load, title: title, page: page, newcomerSafe: newcomerSafe, ehInfo: ehInfo, downloadStep: downloadStep };
+    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep };
 })();

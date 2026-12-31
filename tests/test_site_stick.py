@@ -15,10 +15,13 @@ from test_site_verify import APP, ENTRY, PAGE
 # the buttons, links and headings.
 DUMP = PAGE[:PAGE.index("  const codes = [];")] + r"""
   const labels = [];
+  let note = "", context = "";
   (function walk(n) { if (typeof n === "string") return;
     if (["a", "button", "h2"].includes(n.tag) || n.className === "ehtitle") labels.push(n.textContent);
+    if (n.className === "note beforeinstall") note = n.textContent;
+    if (n.className === "context") context = n.textContent;
     n.kids.forEach(walk); })(ids.detail);
-  console.log(JSON.stringify({ labels, text: ids.detail.textContent }));
+  console.log(JSON.stringify({ labels, note, context, text: ids.detail.textContent }));
 }, 20);
 """
 MOVE = {"migrateLink": "tunaos-media-writer://migrate?image=x", "migratePlatforms": ["linux", "windows"]}
@@ -46,6 +49,18 @@ class StickWording(unittest.TestCase):
                 if name == "move":
                     labels = [t for t in labels if t not in ("Install", "Install on this computer", "Install with Escape Hatch")]
                 self.assertEqual(labels, [])
+
+    def test_move_without_link_offers_no_stick(self):
+        page = self.render({"available": False, **MOVE})
+        offer = re.compile(r"(writes?|writing|make) (a )?USB|a USB stick to", re.I)
+        self.assertIsNone(offer.search(page["text"]), page["text"])
+        for part in ("note", "context"):
+            self.assertNotIn("USB", page[part])
+
+    def test_stick_warns_that_its_installer_can_replace_the_system(self):
+        for name, eh in (("bootables", BOOTABLES), ("custom", CUSTOM), ("move", {**BOOTABLES, **MOVE})):
+            with self.subTest(name):
+                self.assertRegex(self.render(eh)["note"], r"(?i)\breplace\b")
 
     def test_target_link_is_still_an_installer(self):
         self.assertRegex(self.render(TARGET)["text"], PROMISE)

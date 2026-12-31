@@ -852,12 +852,14 @@
     }
     row.appendChild(el("a", { class: "textlink", href: "https://github.com/" + e.source }, [icon("code"), "Source"]));
     if (e.homepage) row.appendChild(el("a", { class: "textlink", href: e.homepage }, [icon("arrow-up-right"), "Homepage"]));
+    var stickOffer = x.installer ? "a USB installer from Windows or Linux, or from macOS (USB installer only)"
+      : "a USB stick to try it" + (x.eh.link ? " from Windows or Linux" : "");
     var context = el("div", { class: "context" }, x.mode === "none" ? [
       el("span", {}, [icon("laptop"), (e.architectures || []).join(", ")]),
       el("a", { href: "#verify" }, [icon("shield"), "Check the signature"])
     ] : [
-      el("span", {}, [icon("laptop"), (x.mode === "move" ? "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes" : "") : "Writes") +
-        (x.installer ? " a USB installer from Windows or Linux, or from macOS (USB installer only)" : " a USB stick to try it" + (x.eh.link ? " from Windows or Linux" : ""))]),
+      el("span", {}, [icon("laptop"), x.mode !== "move" ? "Writes " + stickOffer
+        : "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes " + stickOffer : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
     return [row, hint, context];
@@ -913,10 +915,14 @@
         el("div", { class: "actions" }, [el("a", { class: "btn", href: "./?eh=1#images" }, [icon("compass"), "Desktops that work with Escape Hatch"])])
       ]));
     } else {
+      var stick = !!x.eh.link || x.mode === "custom";
       var moving = "Install on this computer keeps your current system on the startup menu, but it is early software. ";
       kids.push(el("p", { class: "note beforeinstall" }, [
         !x.installer
-          ? "Before you start: back up files you care about. Writing a USB stick erases what is on it. " + (x.eh.migrateLink ? moving + "The computer restarts during that install. " : "")
+          // A move-only listing has no stick to warn about.
+          ? (stick ? "Before you start" : "Before you install") + ": back up files you care about. " +
+            (stick ? "Writing a USB stick erases what is on it. If the stick has its own installer and you run it, it can replace the system you have now. " : "") +
+            (x.eh.migrateLink ? moving + "The computer restarts during that install. " : "")
           : x.eh.migrateLink
             ? "Before you install: back up files you care about. " + moving + "A USB install usually replaces the system you have now. The computer restarts during either install. "
             : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",

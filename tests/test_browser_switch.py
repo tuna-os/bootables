@@ -2,8 +2,8 @@
 
 Each section is captured whole, from its heading to the next system's, on a
 desktop, on a phone and as printed, for a person to look at. The test itself
-only checks that the page fits its width, shows the three headings and prints
-without the top bar and footer.
+only checks that the page fits its width, keeps checklist text beside its
+checkboxes, shows the three headings and prints without the top bar and footer.
 
 Skipped and required as in test_browser_retry.py. Screenshots go to
 BROWSER_SCREENSHOTS.
@@ -29,6 +29,15 @@ VIEWS = {"desktop": (1280, 1000, False, "screen"),
          "print": (794, 1123, False, "print")}
 PART = 1600  # CSS px; a taller image is hard to read
 OVERLAP = 40  # CSS px; so a line cut at the end of one part is whole in the next
+# Checklist items with a line of text that starts under the checkbox, not beside it.
+UNDER_BOX = """
+return [...document.querySelectorAll(".checklist label")].filter(label => {
+  const box = label.querySelector("input"), text = document.createRange();
+  text.setStartAfter(box);
+  text.setEndAfter(label.lastChild);
+  return [...text.getClientRects()].some(r => r.left < box.getBoundingClientRect().right);
+}).map(label => label.textContent.trim())
+"""
 
 
 class BeforeYouSwitch(unittest.TestCase):
@@ -76,6 +85,7 @@ class BeforeYouSwitch(unittest.TestCase):
                 driver.get(self.url)
                 # The set width, not innerWidth: a phone widens that to fit what overflows.
                 self.assertLessEqual(driver.execute_script("return document.documentElement.scrollWidth"), width)
+                self.assertEqual(driver.execute_script(UNDER_BOX), [])
                 for system in SYSTEMS:
                     heading = driver.find_element(retry.By.CSS_SELECTOR, "#%s h2" % system)
                     self.assertTrue(heading.is_displayed(), system)

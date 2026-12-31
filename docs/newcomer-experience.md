@@ -274,3 +274,38 @@ catalog format break.
 - #42 — Escape Hatch primary; demote CLI routes; macOS copy (§6)
 - #43 — Minor UX fixes checklist (§9, §10)
 - Related: #26 (Apollo) and #27 (Zirconium) were removed at the owners' request
+
+## 15. Screenshot review of the before-you-switch page (2026-12-31, #149)
+
+Reviewed: the `browser-shots` captures of `site/switch.html` from run
+53052654226 (head f357293). All 18 `switch-*.png` images were opened:
+
+| System | Desktop | Phone | Print |
+| --- | --- | --- | --- |
+| Windows | parts 1-2 | parts 1-3 | parts 1-2 |
+| Mac | part 1 | parts 1-2 | part 1 |
+| Linux | parts 1-2 | parts 1-3 | parts 1-2 |
+
+**Fixed:** in all three backup checklists, on all three views, wrapped lines
+ran back under the checkbox and the items had no space between them, so it was
+hard to see where one ended (worst on a phone). The text now stays beside its
+box. `tests/test_browser_switch.py` checks this. The fix was looked at in
+WebKitGTK, not in a new Chrome capture.
+
+**Seen and left:**
+
+- On desktop and in print, each system's heading and introduction start further
+  left than the lists under them.
+- Links in ordinary paragraphs (not in lists) are marked by colour only, so
+  they are hard to spot on a black-and-white printout. They point to proof; no
+  go-back step needs one to be followed.
+- On a Mac, going back relies on Apple's recovery steps, which the page tells
+  you to look up and print. It gives no address for them.
+
+**Not checked:** the captures are not split into paper pages, so a heading left
+at the bottom of a printed page would not show. The dark theme was not
+captured.
+
+**Still unmet:** the newcomer test (tuna-os/escape-hatch#1135) has not been
+run, so #149's criterion that test participants can say what happens to their
+files and how to go back is not met.

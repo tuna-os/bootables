@@ -1,9 +1,44 @@
 """trust.html: what is signed, checksums and warnings, linked at every download."""
+import json
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
+import test_site_systems
+from test_site_stick import BOOTABLES, CUSTOM, MOVE, TARGET
+from test_site_verify import APP, ENTRY, PAGE
+
 SITE = Path(__file__).resolve().parent.parent / "site"
-APP = (SITE / "app.js").read_text()
+LABEL = "Is this download safe?"
+AGENTS = {"windows": "Windows NT 10.0", "macos": "Macintosh; Intel Mac OS X",
+          "linux": "X11; Linux x86_64", "phone": "iPhone"}
+LISTINGS = {"bootables": BOOTABLES, "custom": CUSTOM, "target": TARGET,
+            "move": {**BOOTABLES, **MOVE}, "move only": {"available": False, **MOVE}}
+
+# image.html's stand-in page for any visitor; prints each hint and install box.
+BOXES = PAGE[:PAGE.index("  const codes = [];")].replace(
+    "const [app, entry]", "const [app, entry, ua]").replace('"X11; Linux x86_64"', "ua") + r"""
+  const boxes = [];
+  (function walk(n) { if (typeof n === "string") return;
+    if (n.className === "ehhint" || n.className === "installbox") {
+      const links = [];
+      (function find(m) { if (typeof m === "string") return;
+        if (m.tag === "a") links.push(m.attrs.href); m.kids.forEach(find); })(n);
+      boxes.push({ name: n.className, links, text: n.textContent });
+    }
+    n.kids.forEach(walk); })(ids.detail);
+  console.log(JSON.stringify(boxes));
+}, 20);
+"""
+
+
+def run(script, data):
+    out = subprocess.run(["node", "-e", script], input=json.dumps(data),
+                         capture_output=True, text=True, timeout=30)
+    if out.returncode:
+        raise AssertionError(out.stderr)
+    return json.loads(out.stdout)
 
 
 class TrustPage(unittest.TestCase):
@@ -23,10 +58,28 @@ class TrustPage(unittest.TestCase):
         index = (SITE / "index.html").read_text()
         self.assertIn('href="trust.html"', index.split('class="ehbanner"')[1].split("</section>")[0])
 
-    def test_download_hints_from_the_script_link_it(self):
-        for name in ("downloadHint", "downloadStep"):
-            body = APP.split(f"function {name}(x) {{")[1].split("\n  }\n")[0]
-            self.assertEqual(body.count("trustLink()"), 2, name)
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class ScriptHints(unittest.TestCase):
+    def assert_linked(self, links, text):
+        self.assertIn("trust.html", links, text)
+        # Set apart from the sentence before it.
+        self.assertRegex(text, r"\s" + LABEL.replace("?", r"\?"))
+
+    def test_every_hint_and_install_box_on_a_listing_links_it(self):
+        for listing, eh in LISTINGS.items():
+            for system, ua in AGENTS.items():
+                with self.subTest(listing=listing, system=system):
+                    boxes = run(BOXES, [APP.read_text(), {**ENTRY, "escapeHatch": eh}, ua])
+                    self.assertEqual({b["name"] for b in boxes}, {"ehhint", "installbox"})
+                    for box in boxes:
+                        self.assert_linked(box["links"], box["text"])
+
+    def test_the_hint_above_other_systems_links_it(self):
+        for system, ua in AGENTS.items():
+            with self.subTest(system=system):
+                page = run(test_site_systems.PAGE, [APP.read_text(), [test_site_systems.WITH], ua])
+                self.assert_linked(page["links"], page["text"])
 
 
 if __name__ == "__main__":

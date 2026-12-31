@@ -80,6 +80,17 @@ class Build(unittest.TestCase):
         self.assertIsNone(out["fixed"]["check"]["failingSince"])
         self.assertEqual({i for i, e in out.items() if e["hidden"]}, {"old", "unchecked"})
 
+    def test_gating_is_published_only_as_far_as_it_holds(self):
+        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i", "date": today}}
+        out = self.build([listing("good", gating=[record]), listing("bad", gating=[record]),
+                          listing("unchecked", gating=[record]), listing("none")],
+                         {"good": status(), "bad": status(False), "none": status()})
+        self.assertEqual({i: [r["status"] for r in e["gating"]] for i, e in out.items()},
+                         {"good": ["Newcomer-safe"], "bad": ["Not tested"], "unchecked": ["Not tested"], "none": []})
+
     def test_stale_only_after_120_days(self):
         out = self.build([listing("aa"), listing("bb")], {"aa": status(ageDays=121), "bb": status(ageDays=120)})
         self.assertEqual((out["aa"]["stale"], out["bb"]["stale"]), (True, False))

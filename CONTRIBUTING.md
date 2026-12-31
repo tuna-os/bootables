@@ -247,15 +247,21 @@ team removes listings that are malicious, misleading or abandoned.
 The `gating` list in `image.yml` records real-hardware tests, one record for each
 starting OS, path and computer tested ([schema](schema/image.schema.json)).
 Anyone may propose a change, but only a catalog maintainer merges it; it never
-merges by itself. To set `newcomerSafe: true` a record needs:
+merges by itself. In a listing with `gating` records, a change to what was tested
+(such as `image`, `tag`, `source`, `signature`, `architectures` or `desktop`)
+waits for a catalog maintainer too, who removes or retests the records it no longer
+covers. There is one record at most for each `startingOS`, `path`, `architecture`,
+`gpu` and `secureBoot`. To set `newcomerSafe: true` a record needs:
 
 - `evidence`: a link to the report, the real-hardware run id, the installer and
   version tested, and the date. A virtual machine boot test does not count.
 - A run in which the whole path worked, including getting back to the starting OS
   where the path keeps it. The reviewer checks this in the linked report.
 - `minRamGiB` and `minDiskGiB`, `minEspMiB` for `keep` and `replace`, and no `blockers`.
+- An `architecture` that is in the listing's `architectures`.
 
-The catalog publishes "Not tested" once the evidence is over 180 days old.
+The catalog publishes "Not tested" once the evidence is over 180 days old, and
+while the image has not passed its latest check.
 
 ```yaml
 gating:

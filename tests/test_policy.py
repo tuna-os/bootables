@@ -518,6 +518,24 @@ class Decide(unittest.TestCase):
         self.assertFalse(d["automerge"], d)
         self.assertIn("gating", d["reasons"][0])
 
+    def test_gating_claim_does_not_carry_over_to_what_was_not_tested(self):
+        gating = [{"startingOS": "linux", "newcomerSafe": True}]
+        self.write("acme", listing(maintainers=["alice"], gating=gating))
+        jobs = {"boot acme/acme-os": "success"}
+        changes = {"image": "ghcr.io/acme/other", "tag": "testing", "source": "acme/other",
+                   "architectures": ["arm64"], "desktop": "kde", "base": "Debian", "backend": "composefs",
+                   "signature": {"keyless": {"identityRegexp": "^https://github\\.com/acme/other/$"}},
+                   "variant": "NVIDIA", "hardware": ["nvidia"]}
+        for field, value in changes.items():
+            with self.subTest(field=field):
+                self.head[("acme", "acme-os")] = listing(gating=gating, **{field: value})
+                d = self.decide("alice", ["images/acme/acme-os/image.yml"], jobs)
+                self.assertFalse(d["automerge"], d)
+                self.assertIn(f"changes {field} of a listing with gating data", "\n".join(d["reasons"]))
+        self.head[("acme", "acme-os")] = listing(gating=gating, summary="A desktop for people who like anvils a lot.")
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], jobs)
+        self.assertTrue(d["automerge"], d)
+
     def test_maintainer_update_that_does_not_boot_waits(self):
         self.head[("acme", "acme-os")] = listing()
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "failure"})

@@ -52,7 +52,9 @@ setTimeout(() => {
   console.log(JSON.stringify({
     text: root.textContent,
     links: all(root, n => n.tag === "a").map(n => n.attrs.href),
-    paths: all(root, n => n.attrs.name === "path").map(n => n.attrs.value)
+    paths: all(root, n => n.attrs.name === "path").map(n => n.attrs.value),
+    buttons: all(root, n => n.tag === "a").map(n => [n.attrs.href, n.textContent]),
+    headings: all(root, n => n.tag === "h2").map(n => n.textContent)
   }));
 }, 20);
 """
@@ -61,6 +63,7 @@ MIGRATE = "tunaos-media-writer://migrate?image=x"
 STICK = "tunaos-media-writer://build?target=x"
 GOOD = {**ENTRY, "id": "good", "name": "Good Desktop", "escapeHatch": {
     "available": True, "link": STICK, "migrateLink": MIGRATE, "migratePlatforms": ["windows", "linux"]}}
+BOTH = {**GOOD, "architectures": ["amd64", "arm64"]}
 GATE = {"id": "good", "os": "windows", "path": "keep", "arch": ["amd64"], "graphics": ["other"],
         "minFreeGB": 50, "why": "It looks like Windows.", "evidence": "https://example.org/test-report"}
 
@@ -84,6 +87,11 @@ class Picker(unittest.TestCase):
         self.assertEqual(page["paths"], [])
         self.assertFalse([h for h in page["links"] if h.startswith(("tunaos-", "image.html"))])
         self.assertIn("https://www.virtualbox.org/", page["links"])
+
+    def assertReason(self, page, reason):
+        reasons = {"untested": "has yet been tested", "hardware": "processor, graphics card and free space",
+                   "unavailable": "cannot recommend it right now"}
+        self.assertEqual([k for k, v in reasons.items() if v in page["text"]], [reason], page["text"])
 
     def test_nothing_is_recommended_before_every_question_is_answered(self):
         self.assertNotIn("Good Desktop", self.run_picker(answers()[:3])["text"])
@@ -110,36 +118,89 @@ class Picker(unittest.TestCase):
     def test_no_safe_option_for_each_starting_system(self):
         for os in ("windows", "macos", "linux"):
             with self.subTest(os):
-                self.assertNoSafeOption(self.run_picker(answers(os=os), gates=()))
+                page = self.run_picker(answers(os=os), gates=())
+                self.assertNoSafeOption(page)
+                self.assertReason(page, "untested")
 
     def test_evidence_for_one_system_says_nothing_about_another(self):
         for os in ("macos", "linux"):
             with self.subTest(os):
-                self.assertNoSafeOption(self.run_picker(answers(os=os)))
+                page = self.run_picker(answers(os=os))
+                self.assertNoSafeOption(page)
+                self.assertReason(page, "untested")
 
     def test_hardware_outside_the_evidence(self):
         for name, choose in (("arm", answers(arch="arm64")), ("unknown processor", answers(arch="unsure")),
                              ("nvidia", answers(graphics="nvidia")), ("unknown graphics", answers(graphics="unsure")),
                              ("small disk", answers(disk="0"))):
             with self.subTest(name):
-                self.assertNoSafeOption(self.run_picker(choose))
+                page = self.run_picker(choose)
+                self.assertNoSafeOption(page)
+                self.assertReason(page, "hardware")
 
     def test_unsafe_desktop_is_never_recommended(self):
         for name, change in (("experimental", {"experimental": True}), ("stale", {"stale": True}),
                              ("hidden", {"hidden": True}), ("failing", {"check": {"ok": False}}),
                              ("pre-alpha", {"summary": "A pre-alpha desktop."})):
             with self.subTest(name):
-                self.assertNoSafeOption(self.run_picker(answers(), entries=({**GOOD, **change},)))
+                page = self.run_picker(answers(), entries=({**GOOD, **change},))
+                self.assertNoSafeOption(page)
+                self.assertReason(page, "unavailable")
+
+    def test_a_tested_desktop_missing_from_the_catalog_is_not_blamed_on_the_hardware(self):
+        page = self.run_picker(answers(), entries=())
+        self.assertNoSafeOption(page)
+        self.assertReason(page, "unavailable")
 
     def test_gate_without_evidence_or_working_button_is_ignored(self):
-        for name, gate, entry in (
-                ("no evidence", {**GATE, "evidence": ""}, GOOD),
-                ("no disk figure", {k: v for k, v in GATE.items() if k != "minFreeGB"}, GOOD),
-                ("no move", GATE, {**GOOD, "escapeHatch": {"available": True, "link": STICK}}),
-                ("replace without installer", {**GATE, "path": "replace"},
+        for name, reason, gate, entry in (
+                ("no evidence", "untested", {**GATE, "evidence": ""}, GOOD),
+                ("no reason", "untested", {**GATE, "why": ""}, GOOD),
+                ("no disk figure", "untested", {k: v for k, v in GATE.items() if k != "minFreeGB"}, GOOD),
+                ("no move", "unavailable", GATE, {**GOOD, "escapeHatch": {"available": True, "link": STICK}}),
+                ("replace without installer", "unavailable", {**GATE, "path": "replace"},
                  {**GOOD, "escapeHatch": {"available": True, "link": "tunaos-media-writer://build?bootables=o%2Fx"}})):
             with self.subTest(name):
-                self.assertNoSafeOption(self.run_picker(answers(), gates=(gate,), entries=(entry,)))
+                page = self.run_picker(answers(), gates=(gate,), entries=(entry,))
+                self.assertNoSafeOption(page)
+                self.assertReason(page, reason)
+
+    def test_windows_move_is_only_for_intel_and_amd(self):
+        page = self.run_picker(answers(arch="arm64"), gates=({**GATE, "arch": ["amd64", "arm64"]},), entries=(BOTH,))
+        self.assertNoSafeOption(page)
+        self.assertReason(page, "unavailable")
+
+    def test_stick_built_for_another_processor_is_not_offered(self):
+        for arch, other in (("arm64", "amd64"), ("amd64", "arm64")):
+            for os, path in (("windows", "try"), ("macos", "replace")):
+                with self.subTest(f"{os} {path} {arch}"):
+                    link = f"tunaos-media-writer://build?target=x%3Agnome%3Alinux%2F{other}"
+                    entry = {**BOTH, "escapeHatch": {"available": True, "link": link}}
+                    gate = {**GATE, "os": os, "path": path, "arch": [arch]}
+                    page = self.run_picker(answers(os=os, arch=arch), gates=(gate,), entries=(entry,))
+                    self.assertNoSafeOption(page)
+                    self.assertReason(page, "unavailable")
+
+    def test_download_matches_the_picked_processor_not_this_computer(self):
+        gate = {**GATE, "os": "linux", "arch": ["amd64", "arm64"]}
+        for arch, file, here in (("amd64", "x86_64", "aarch64"), ("arm64", "aarch64", "x86_64")):
+            with self.subTest(arch):
+                page = self.run_picker(answers(os="linux", arch=arch) + [["path", "keep"]], gates=(gate,),
+                                       entries=(BOTH,), tickAll=True, userAgent=f"X11; Linux {here}")
+                self.assertEqual([h.rsplit("/", 1)[1] for h in page["links"] if h.endswith(".flatpak")],
+                                 [f"TunaOS-Media-Writer-Linux-{file}.flatpak"])
+
+    def test_wording_follows_the_chosen_path_not_the_stick(self):
+        for os in ("windows", "macos", "linux"):
+            for path, label, heading in (("try", "Make a USB stick", "Make the USB stick"),
+                                         ("replace", "Write a USB installer", "Install")):
+                with self.subTest(f"{os} {path}"):
+                    gate = {**GATE, "os": os, "path": path}
+                    page = self.run_picker(answers(os=os) + [["path", path]], gates=(gate,), tickAll=True)
+                    self.assertIn([STICK, label], page["buttons"])
+                    self.assertIn(heading, page["headings"])
+                    self.assertEqual("Install" in page["headings"], path == "replace")
+                    self.assertEqual("do not run an installer" in page["text"], path == "try")
 
     def test_shipped_data_is_well_formed_and_the_front_page_loads_the_picker(self):
         for gate in json.loads((SITE / "newcomer-safe.json").read_text())["gates"]:

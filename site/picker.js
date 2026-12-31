@@ -29,25 +29,35 @@
     "I saved my browser passwords and bookmarks.",
     "I opened some files from the backup to check that they work."];
 
-  // The button for this path on this starting system, or null.
-  function action(e, os, path) {
-    var x = B.ehInfo(e, os);
-    if (path === "keep") return x.moveHere;
-    return path === "replace" && !x.installer ? null : x.buildHere;
+  // The button for this path on this system and processor, or null.
+  function action(e, a, path) {
+    var x = B.ehInfo(e, a.os);
+    // Escape Hatch's Windows move is for Intel and AMD only (windows-x86_64).
+    if (path === "keep") return a.os === "windows" && a.arch !== "amd64" ? null : x.moveHere;
+    if ((path === "replace" && !x.installer) || !x.buildHere) return null;
+    // A build?target= link names the one processor its stick is for.
+    var target = /[?&]target=([^&]*)/.exec(x.buildHere);
+    var built = target && /:linux\/([a-z0-9]+)/.exec(decodeURIComponent(target[1]));
+    return built && built[1] !== a.arch ? null : x.buildHere;
+  }
+  // A gate with everything filled in; any other says nothing was tested.
+  function complete(g) {
+    return !!(PATHS[g.path] && g.why && /^https:\/\//.test(g.evidence || "") && (g.arch || []).length &&
+      (g.graphics || []).length && (g.path === "try" || g.minFreeGB > 0));
   }
   function fits(g, a) {
     var graphics = a.graphics === "unsure" ? ["nvidia", "other"] : [a.graphics];
-    return (g.arch || []).indexOf(a.arch) >= 0 &&
-      graphics.every(function (v) { return (g.graphics || []).indexOf(v) >= 0; }) &&
-      (g.path === "try" || (g.minFreeGB > 0 && Number(a.disk) >= g.minFreeGB));
+    return g.arch.indexOf(a.arch) >= 0 &&
+      graphics.every(function (v) { return g.graphics.indexOf(v) >= 0; }) &&
+      (g.path === "try" || Number(a.disk) >= g.minFreeGB);
   }
   // The first desktop in the data's order with a usable gate, with every path it has.
   function recommend(entries, gates, a) {
     var found = null;
     gates.forEach(function (g) {
-      if (g.os !== a.os || !PATHS[g.path] || !g.why || !/^https:\/\//.test(g.evidence || "") || !fits(g, a)) return;
+      if (g.os !== a.os || !complete(g) || !fits(g, a)) return;
       var e = entries.filter(function (x) { return x.id === g.id; })[0];
-      if (!e || e.hidden || !B.newcomerSafe(e) || (e.architectures || []).indexOf(a.arch) < 0 || !action(e, a.os, g.path)) return;
+      if (!e || e.hidden || !B.newcomerSafe(e) || (e.architectures || []).indexOf(a.arch) < 0 || !action(e, a, g.path)) return;
       if (!found) found = { entry: e, paths: {} };
       if (found.entry === e) found.paths[g.path] = g;
     });
@@ -66,10 +76,18 @@
   }
 
   function noSafeOption(a, gates) {
-    var why = !gates.some(function (g) { return g.os === a.os; })
-      ? "No desktop here has yet been tested well enough for someone starting from " + (a.os === "macos" ? "a Mac" : OS[a.os]) + "."
-      : "No desktop here has been tested well enough for a computer with your answers about its processor, graphics card and free space." +
+    var tested = gates.filter(function (g) { return g.os === a.os && complete(g); });
+    var why;
+    if (!tested.length) {
+      why = "No desktop here has yet been tested well enough for someone starting from " + (a.os === "macos" ? "a Mac" : OS[a.os]) + ".";
+    } else if (!tested.some(function (g) { return fits(g, a); })) {
+      why = "No desktop here has been tested well enough for a computer with your answers about its processor, graphics card and free space." +
         (a.arch === "unsure" || a.graphics === "unsure" ? " Finding out what you answered \"not sure\" to may change this: your computer's system information lists both." : "");
+    } else {
+      // recommend() rejected the desktop itself: its listing or its button.
+      why = "We tested a desktop for a computer like yours, but we cannot recommend it right now. " +
+        "It may not be passing our checks, or Escape Hatch may not be able to set it up from your computer.";
+    }
     return [el("h2", { text: "We cannot recommend a desktop for your computer yet" }),
       el("p", { text: why }),
       el("p", {}, ["The safest choice: do not change this computer yet. To look at Linux without risking your files, use a virtual machine (a pretend computer inside your current system) such as ",
@@ -93,15 +111,13 @@
       function step() {
         box.textContent = "";
         if (!BACKUP.every(function (t, i) { return ticked[i]; })) return;
-        // Picked ARM Linux on another computer: the download is not guessed from this one.
-        var download = a.os === "linux" && a.arch === "arm64"
-          ? ["Download the Linux on ARM version of Escape Hatch from ", el("a", { href: x.download, text: "its release page" }), "."]
-          : B.downloadStep(x);
-        box.appendChild(el("h2", { text: "Install" }));
-        box.appendChild(el("p", {}, ["Do this on the " + OS[a.os] + " computer you want to use. "].concat(download)));
+        box.appendChild(el("h2", { text: path === "try" ? "Make the USB stick" : "Install" }));
+        // The download follows the answers, not the computer this page is open on.
+        box.appendChild(el("p", {}, ["Do this on the " + OS[a.os] + " computer you want to use. "].concat(B.downloadStep(x, a.arch))));
         box.appendChild(el("p", { text: "Then press the button and let your browser open Escape Hatch. It asks before it changes anything." }));
-        box.appendChild(el("a", { class: "btn", href: action(e, a.os, path),
-          text: path === "keep" ? "Install on this computer" : x.installer ? "Write a USB installer" : "Make a USB stick" }));
+        if (path === "try") box.appendChild(el("p", { text: "If you only want to look, do not run an installer from the stick: installing can erase your disk." }));
+        box.appendChild(el("a", { class: "btn", href: action(e, a, path),
+          text: { try: "Make a USB stick", keep: "Install on this computer", replace: "Write a USB installer" }[path] }));
       }
       next.appendChild(el("h2", { text: "Back up first" }));
       BACKUP.forEach(function (t, i) {

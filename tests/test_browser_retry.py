@@ -60,7 +60,10 @@ def firefox(profile):
     return driver
 
 
-class MissingApp(unittest.TestCase):
+class Browser(unittest.TestCase):
+    """A copy of the site, served with `entries` as its catalog, for a real browser."""
+    entries = [ENTRY]
+
     @classmethod
     def setUpClass(cls):
         if webdriver is None:
@@ -75,7 +78,7 @@ class MissingApp(unittest.TestCase):
         site = Path(tmp.name) / "site"
         shutil.copytree(APP.parent, site)
         (site / "v1").mkdir()
-        (site / "v1" / "catalog.json").write_text(json.dumps({"entries": [ENTRY], "systems": []}))
+        (site / "v1" / "catalog.json").write_text(json.dumps({"entries": cls.entries, "systems": []}))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.addClassCleanup(server.server_close)
@@ -105,6 +108,8 @@ class MissingApp(unittest.TestCase):
         element.click()
         return element
 
+
+class MissingApp(Browser):
     def check(self, driver, link, name):
         url = driver.current_url
         href = link.get_attribute("href")

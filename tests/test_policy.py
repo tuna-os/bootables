@@ -371,6 +371,16 @@ class Logos(unittest.TestCase):
                      b'<svg><rect><animate attributeName="x" values="0;9" dur="1s"/></rect></svg>'):
             self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
 
+    def test_prefixed_script_and_html_elements_are_found(self):
+        doc = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg">%s</svg>'
+        for element, want in (("script", "is an SVG with script in it"),
+                              ("foreignObject", "is an SVG with HTML in it")):
+            for name in (element, "s:" + element):
+                body = (doc % f"<{name}>alert(1)</{name}>").encode()
+                self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [want], body)
+        shapes = (doc % '<s:g><s:rect width="9" height="9"/><s:path d="M0 0h9"/></s:g>').encode()
+        self.assertEqual(bootables.logo_problems(shapes, "https://x.example/logo.svg"), [])
+
     def test_hostile_files_are_checked_quickly(self):
         pad = b" " * 200_000
         for body in (b"<svg>url(" + pad + b"x</svg>",

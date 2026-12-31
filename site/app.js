@@ -1003,7 +1003,10 @@
             ? "Before you install: back up files you care about. " + moving + "A USB install usually replaces the system you have now. The computer restarts during either install. "
             : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",
         el("a", { href: "start.html", text: "Trying Linux for the first time? Read this first" }), ". ",
-        el("a", { href: "switch.html#windows", text: "Coming from Windows? Files, backup and going back" }), "."]));
+        "Files, backup and going back, coming from ",
+        el("a", { href: "switch.html#windows", text: "Windows" }), ", ",
+        el("a", { href: "switch.html#mac", text: "a Mac" }), " or ",
+        el("a", { href: "switch.html#linux", text: "Linux" }), "."]));
     }
     kids.push(el("details", { class: "advanced" }, [
       el("summary", { text: "Already running Linux? Commands for experienced users" }),

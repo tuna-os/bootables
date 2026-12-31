@@ -91,7 +91,7 @@
       .concat(entries.filter(function (e) { return !e.recommended; }));
     for (var i = 0; i < ordered.length; i++) {
       var e = ordered[i];
-      if (e.hidden || !B.newcomerSafe(e) || (e.architectures || []).indexOf(a.arch) < 0) continue;
+      if (e.hidden || !B.firstPickEligible(e) || (e.architectures || []).indexOf(a.arch) < 0) continue;
       var paths = pathsFor(e, a);
       Object.keys(paths).forEach(function (p) { if (!action(e, a, p)) delete paths[p]; });
       if (Object.keys(paths).length) return { entry: e, paths: paths };

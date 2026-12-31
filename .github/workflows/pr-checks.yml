@@ -50,6 +50,25 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
 
+      # A click on an app link with no Escape Hatch, in the runner's own Chrome
+      # and Firefox. Required here: a missing browser fails instead of skipping.
+      - name: Browser tests
+        env:
+          BROWSER_TESTS: required
+          BROWSER_SCREENSHOTS: browser-shots
+        run: |
+          pip install -r tests/requirements-browser.txt
+          python3 -m unittest discover -s tests -p 'test_browser_*.py' -v
+
+      - name: Keep the browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-shots
+          path: browser-shots
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Find changed listings
         id: changed
         env:

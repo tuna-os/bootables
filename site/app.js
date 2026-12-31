@@ -425,13 +425,45 @@
 
   // ------------------------------------------------------------ browse
   // A listing we may point a first-time visitor at: stable, maintained,
-  // passing its checks, and not pitched at experienced users. The
-  // "New here? Start with…" badge and "start here" variant label are
-  // newcomer recommendations, so they only appear for these listings —
-  // never on experimental, pre-alpha, stale or experienced-user desktops.
-  function newcomerSafe(e) {
+  // passing its checks, and not pitched at experienced users. It decides what
+  // is featured and which variant is pointed to — never an experimental,
+  // pre-alpha, stale or experienced-user desktop. It says nothing about
+  // real-hardware tests; testedRecords does.
+  function firstPickEligible(e) {
     return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
       !/pre-alpha|experimental|experienced users/i.test(e.summary || "");
+  }
+  // The real-hardware records that cover this visitor's starting system. The
+  // catalog publishes newcomerSafe false for stale, blocked or failing records,
+  // so only a true one may back recommending words.
+  function testedRecords(e) {
+    var os = visitorOS();
+    if (!os) return [];
+    return (e.gating || []).filter(function (r) { return r.newcomerSafe === true && r.startingOS === os; });
+  }
+  var TESTED_PATH = { "try": "trying it", keep: "keeping it", replace: "replacing it", usb: "from a USB stick" };
+  var GPU_NAME = { intel: "Intel", amd: "AMD", nvidia: "NVIDIA", apple: "Apple" };
+  function testedCombo(r) {
+    return [EH_ASSETS[r.startingOS].name, TESTED_PATH[r.path], r.architecture, GPU_NAME[r.gpu] + " graphics",
+      "Secure Boot " + (r.secureBoot ? "on" : "off")].join(", ");
+  }
+  function testedText(records) {
+    return "Tested as safe on: " + records.map(testedCombo).join("; ") + ". This says nothing about other setups.";
+  }
+  // No record covers this visitor. One may exist for another system, or be
+  // stale or blocked, so this never says that nobody tested the desktop.
+  function notTestedText() {
+    var a = EH_ASSETS[visitorOS()];
+    return "Not tested as safe " + (a ? "to start from " + a.name : "for your computer");
+  }
+  // The detail page's line by the install button, with each record's evidence.
+  function testedNote(e) {
+    var records = testedRecords(e);
+    if (!records.length) return el("p", { class: "note", text: notTestedText() + "." });
+    return el("div", { class: "note" }, [el("p", { text: "Tested as safe on real hardware for these setups. This says nothing about other setups." }),
+      el("ul", {}, records.map(function (r) {
+        return el("li", {}, [testedCombo(r) + ". ", el("a", { href: r.evidence.url, text: "Test report" })]);
+      }))]);
   }
   function productCard(list, familySummaries) {
     var main = recommended(list);
@@ -443,13 +475,16 @@
       flags(main)
     ];
     if (list.length > 1) {
-      var safe = newcomerSafe(main);
-      if (safe) kids.push(el("p", { class: "starthere", text: "New here? Start with " + (main.variant || "the standard version") + "." }));
+      var safe = firstPickEligible(main), tested = testedRecords(main);
+      var pick = main.variant || "the standard version";
+      if (safe) kids.push(el("p", { class: "starthere", text: tested.length
+        ? "New here? Start with " + pick + ". " + testedText(tested)
+        : "Usual first pick: " + pick + ". " + notTestedText() + "." }));
       kids.push(el("div", { class: "variants", role: "group", "aria-label": "Variants of " + main.name }, list.map(function (e) {
         var start = safe && e.id === main.id;
         return el("a", { class: "variant" + (start ? " start" : ""), href: page(e),
-          text: (e.variant || "Standard") + (start ? " \u00b7 start here" : ""),
-          "aria-label": title(e) + (start ? " (recommended starting point)" : "") });
+          text: (e.variant || "Standard") + (start ? (tested.length ? " \u00b7 start here" : " \u00b7 usual pick") : ""),
+          "aria-label": title(e) + (start ? (tested.length ? " (recommended starting point. " + testedText(tested) + ")" : " (usual pick)") : "") });
       })));
     }
     return el("div", { class: "card" }, [thumb(firstShot([main].concat(list)), main.name), el("div", { class: "body" }, kids)]);
@@ -477,7 +512,7 @@
   var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
   function featuredEligible(e) {
     var mode = ehInfo(e).mode;
-    return newcomerSafe(e) && (mode === "move" || mode === "link");
+    return firstPickEligible(e) && (mode === "move" || mode === "link");
   }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
@@ -501,7 +536,7 @@
       return [];
     }
     var slides = picked.map(function (c, i) {
-      var e = c.main, shot = firstShot([e].concat(c.list));
+      var e = c.main, shot = firstShot([e].concat(c.list)), tested = testedRecords(e);
       return el("div", { class: "slide", role: "group", "aria-roledescription": "slide", "aria-label": (i + 1) + " of " + picked.length,
         style: "--glow:" + (GLOW[e.desktop] || "#4a7cf0") }, [
         el("a", { class: "cover", href: page(e), "aria-label": title(e) }),
@@ -512,7 +547,7 @@
           el("div", { class: "fmeta" }, [
             e.desktopName ? el("span", { text: e.desktopName }) : null,
             e.base ? el("span", { text: e.base }) : null,
-            el("span", { class: "eh", text: "Good first desktop \u00b7 " +
+            el("span", { class: "eh", text: (tested.length ? "Good first desktop. " + testedText(tested) : notTestedText()) + " \u00b7 " +
               (ehInfo(e).mode === "move" || ehInfo(e).installer ? "installs with" : "try it with") + " Escape Hatch" })
           ])
         ]),
@@ -1022,24 +1057,31 @@
   function variantHelp(e, siblings) {
     if (siblings.length < 2) return null;
     var rec = recommended(siblings);
-    var safe = newcomerSafe(rec);
+    var safe = firstPickEligible(rec), tested = testedRecords(rec);
     tally(safe ? "recommendation_shown" : "recommendation_none");
     var kids = [el("h2", { text: "Which version should I pick?" })];
     if (!safe) {
       kids.push(el("p", { text: "None of these versions is a recommended first desktop yet. The descriptions below say what each one is for." }));
+    } else if (!tested.length) {
+      kids.push(el("p", {}, e.id === rec.id
+        ? ["This is the usual first pick. " + notTestedText() + ". The other versions below are for specific hardware or needs."]
+        : ["The usual first pick is ", el("a", { href: page(rec), text: title(rec) }),
+          ". " + notTestedText() + ". Pick this version only if its description below matches your computer."]));
     } else if (e.id === rec.id) {
-      kids.push(el("p", { text: "This is the recommended starting point for most people. The other versions below are for specific hardware or needs." }));
+      kids.push(el("p", { text: "This is the recommended starting point for most people. The other versions below are for specific hardware or needs. " + testedText(tested) }));
     } else {
       kids.push(el("p", {}, ["Most people should start with ", el("a", { href: page(rec), text: title(rec) }),
-        ". Pick this version only if its description below matches your computer."]));
+        ". Pick this version only if its description below matches your computer. " + testedText(tested)]));
     }
     var hasNvidia = siblings.some(function (s) { return /nvidia/i.test(s.variant || ""); });
-    if (hasNvidia) kids.push(el("p", { text: "Do you have an NVIDIA graphics card? If yes, pick a version with NVIDIA in its name. If no, or you are not sure, the recommended version above is the safe choice." }));
+    var otherwise = !safe ? "If no, pick a version without NVIDIA in its name."
+      : "If no, or you are not sure, " + (tested.length ? "the recommended version above is the safe choice on the tested setups named above." : "take the usual pick.");
+    if (hasNvidia) kids.push(el("p", { text: "Do you have an NVIDIA graphics card? If yes, pick a version with NVIDIA in its name. " + otherwise }));
     var rows = siblings.map(function (s) {
       var gloss = variantGloss(s);
       return el("li", {}, [
         s.id === e.id ? el("strong", { text: title(s) }) : el("a", { href: page(s), text: title(s) }),
-        safe && s.id === rec.id ? " \u2014 start here. " : " \u2014 ",
+        safe && s.id === rec.id ? (tested.length ? " \u2014 start here. " : " \u2014 usual pick. ") : " \u2014 ",
         gloss || s.summary || ""
       ]);
     });
@@ -1095,15 +1137,16 @@
         // a newcomer should know what this is before being asked to install it.
         e.summary ? el("p", { class: "lead", text: e.summary }) : null,
         siblings.length > 1 ? el("div", { class: "variants", role: "group", "aria-label": "Variants" }, siblings.map(function (s) {
-          var start = newcomerSafe(s) && s.id === recommended(siblings).id;
-          var label = (s.variant || "Standard") + (start ? " \u00b7 start here" : "");
+          var start = firstPickEligible(s) && s.id === recommended(siblings).id, tested = testedRecords(s);
+          var label = (s.variant || "Standard") + (start ? (tested.length ? " \u00b7 start here" : " \u00b7 usual pick") : "");
           return s.id === e.id ? el("span", { class: "variant current", "aria-current": "page", text: label })
             : el("a", { class: "variant" + (start ? " start" : ""), href: page(s), text: label,
-                "aria-label": title(s) + (start ? " (recommended starting point)" : "") });
+                "aria-label": title(s) + (start ? (tested.length ? " (recommended starting point. " + testedText(tested) + ")" : " (usual pick)") : "") });
         })) : null,
         el("div", { class: "statstrip" }, stats.filter(function (s) { return s[1]; }).map(function (s) {
           return el("div", {}, [el("div", { title: s[1] }, [el("b", { text: s[1] }), el("span", { text: s[0] })])]);
-        }))
+        })),
+        testedNote(e)
       ].concat(installHero(e, x)));
       main.appendChild(el("section", { class: "hero", "aria-label": "Overview" }, [left, el("div", { class: "bigicon" }, [tile("")])]));
 
@@ -1190,5 +1233,5 @@
 
   window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
     // For picker.js.
-    el: el, load: load, title: title, page: page, newcomerSafe: newcomerSafe, ehInfo: ehInfo, downloadStep: downloadStep };
+    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep };
 })();

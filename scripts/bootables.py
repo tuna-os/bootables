@@ -667,10 +667,13 @@ def logo_problems(body: bytes, url: str) -> list[str]:
     if not (head.startswith(b"<svg") or head.startswith(b"<?xml") or head.startswith(b"<!--")) or b"<svg" not in body[:65536].lower():
         return ["is not an SVG file"]
     text = body.decode("utf-8", "replace").lower()
+    # A tag may carry a namespace prefix (<s:script>). Like the unprefixed
+    # names, look for it in the raw text, so no markup before it can hide it.
+    prefixed = set(re.findall(r"""<[^\s/>"'=<]+:(script|foreignobject)(?=[\s/>])""", text))
     problems = []
-    if "<script" in text or re.search(r"\son[a-z]+\s*=", text):
+    if "<script" in text or "script" in prefixed or re.search(r"\son[a-z]+\s*=", text):
         problems.append("is an SVG with script in it")
-    if "<foreignobject" in text:
+    if "<foreignobject" in text or "foreignobject" in prefixed:
         problems.append("is an SVG with HTML in it")
     # CSS is read in the whole file, and again in each place a parser reads it
     # as CSS on its own: <style> text and attribute values. A quote in the

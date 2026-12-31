@@ -1,5 +1,6 @@
 """The weekly funnel report (issue #151), on fixture data; no network."""
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -24,8 +25,11 @@ def page(counts, more=False, first_id=1):
             "more": more}
 
 
-def run(args, pages=None, env=ENV):
-    """Runs main(); with pages, the API is a stand-in that serves them in turn."""
+def run(args, pages=None, env=ENV, dates=DATES, real_opener=False):
+    """Runs main(); with pages, the API is a stand-in that serves them in turn.
+
+    real_opener keeps urllib and its header checks, and only stops it connecting.
+    """
     asked, out, err = [], io.StringIO(), io.StringIO()
     served = iter(pages or [])
 
@@ -36,20 +40,32 @@ def run(args, pages=None, env=ENV):
             raise reply
         return io.BytesIO(json.dumps(reply).encode())
 
-    with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(funnel_report.OPENER, "open", fetch), \
+    stand_in = mock.patch.object(http.client.HTTPSConnection, "connect", side_effect=OSError("offline")) \
+        if real_opener else mock.patch.object(funnel_report.OPENER, "open", fetch)
+    with mock.patch.dict(os.environ, env, clear=True), stand_in, \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = funnel_report.main(DATES + args)
+            code = funnel_report.main(dates + args)
         except SystemExit as exc:
             code = exc.code
     return code, out.getvalue(), f"{err.getvalue()}{code}", asked
 
 
-def saved(data):
+def saved(data, **kwargs):
+    """Runs main() on a saved file: data as JSON, or the file's text as it is."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "hits.json"
-        path.write_text(json.dumps(data))
-        return run(["--file", str(path)], env={})
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+        return run(["--file", str(path)], env={}, **kwargs)
+
+
+# Valid JSON that is not a statistics response.
+NOT_STATS = [{"error": "x"}, [], None, {"hits": []}, {"more": False}, {"hits": {}, "more": False},
+             {"hits": [], "more": "no"}, {"hits": ["x"], "more": False},
+             {"hits": [{"path_id": 1, "path": "funnel/catalog_view"}], "more": False},
+             {"hits": [{"path_id": 1, "path": None, "count": 1}], "more": False},
+             {"hits": [{"path_id": 1, "path": "funnel/catalog_view", "count": "1"}], "more": False},
+             {"hits": [{"path": "funnel/catalog_view", "count": 1}], "more": True}]
 
 
 def row(name, count):
@@ -72,7 +88,10 @@ class FunnelReport(unittest.TestCase):
         self.assertIn("Largest drop-off: `desktop_view` (80) to leaving for the app (8): 90% fewer", out)
         self.assertIn("opt-in sample", out)
         self.assertIn("not linked visits", out)
-        self.assertIn("counted more than once", out)
+        self.assertIn("visitors who triggered that event, counted once per GoatCounter session", out)
+        self.assertIn("one person can be counted more than once", out)
+        self.assertIn("can count one visitor twice", out)
+        self.assertIn("| Event | Visitors |", out)
 
     def test_missing_events_are_zero_and_a_rise_is_not_a_drop(self):
         _, out, _, _ = saved(page({"funnel/catalog_view": 10, "funnel/desktop_view": 25}))
@@ -123,6 +142,51 @@ class FunnelReport(unittest.TestCase):
             self.assertNotEqual(code, 0)
             self.assertEqual(asked, [])
             self.assertNotIn("s3cret", err)
+
+    def test_a_token_with_stray_whitespace_is_not_printed(self):
+        for token in ("s3cret-token\r", "s3cret-token\n", "s3cret-token\r\n"):
+            env = {**ENV, "GOATCOUNTER_TOKEN": token}
+            _, out, err, _ = run([], env=env, real_opener=True)
+            self.assertNotIn("s3cret", out + err)
+            self.assertIn("offline", err)  # stripped, so urllib accepted the header
+        for token in ("s3cret\ntoken", "s3cret\r\ntoken", "s3cret token", "s3cret\x07token", "s3cret\u2019token"):
+            code, out, err, _ = run([], env={**ENV, "GOATCOUNTER_TOKEN": token}, real_opener=True)
+            self.assertNotEqual(code, 0)
+            self.assertNotIn("s3cret", out + err)
+            self.assertNotIn("\u2019", out + err)
+            self.assertIn("GOATCOUNTER_TOKEN", err)
+
+    def test_a_bad_site_or_reply_ends_in_a_message(self):
+        _, _, err, _ = run([], env={**ENV, "GOATCOUNTER_SITE": "https://example.goatcounter.com:port"},
+                           real_opener=True)
+        self.assertIn("Could not read the statistics", err)
+        code, _, err, _ = run([], [http.client.IncompleteRead(b"")])
+        self.assertIn("Could not read the statistics", err)
+        for reply in NOT_STATS:
+            with self.subTest(reply=reply):
+                for code, out, err, _ in (saved(reply), run([], [reply])):
+                    self.assertNotEqual(code, 0)
+                    self.assertEqual(out, "")
+                    self.assertIn("not a GoatCounter statistics response", err)
+
+    def test_unreadable_saved_file_ends_in_a_message(self):
+        for code, out, err, _ in (saved("<html>"), run(["--file", "/nonexistent/hits.json"], env={})):
+            self.assertNotEqual(code, 0)
+            self.assertEqual(out, "")
+            self.assertIn("Could not read", err)
+
+    def test_a_week_without_hits_may_be_null(self):
+        # GoatCounter encodes an empty Go slice as null.
+        code, out, _, _ = saved({"hits": None, "more": False})
+        self.assertEqual(code, 0)
+        self.assertIn(row("catalog_view", 0), out)
+
+    def test_dates_that_match_no_hours_are_refused(self):
+        for start, end in (("2026-12-27", "2026-12-21"), ("2999-01-01", "2999-01-07")):
+            code, out, err, _ = saved({"hits": [], "more": False}, dates=["--start", start, "--end", end])
+            self.assertNotEqual(code, 0)
+            self.assertEqual(out, "")
+            self.assertIn("--start", err)
 
     def test_event_list_matches_the_site(self):
         source = (ROOT / "site" / "funnel.js").read_text()

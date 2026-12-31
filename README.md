@@ -118,8 +118,8 @@ python3 tests/fuzz_listing.py -runs=10000
 
 ## Weekly funnel report
 
-`scripts/funnel_report.py` prints the opt-in step counts for a range of UTC days
-as Markdown. Create a GoatCounter API key with permission to read statistics
+`scripts/funnel_report.py` prints, as Markdown, how many opted-in visitors
+triggered each step in a range of UTC days. Create a GoatCounter API key with permission to read statistics
 only, and keep it out of the repository and of issues.
 
 ```sh

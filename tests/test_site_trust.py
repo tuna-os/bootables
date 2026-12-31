@@ -49,6 +49,25 @@ class TrustPage(unittest.TestCase):
                      "Smart App Control", "Open Anyway", "Flatpak", "not in the Microsoft Store"):
             self.assertIn(text, page)
 
+    def test_signature_claims_leave_out_the_other_systems(self):
+        page = (SITE / "trust.html").read_text()
+        signed = page.split("What is signed, and by whom?")[1].split("<h2>")[0]
+        desktops, other = signed.split("More image-based desktops", 1)
+        self.assertIn("main list", desktops.split("each one is signed")[0])
+        self.assertNotIn("the desktop's signature", desktops.split("The catalog")[0])
+        self.assertIn('href="systems.html"', desktops)
+        self.assertIn("don't check who signed them", other)
+        self.assertIn("arrived intact", other)
+        self.assertIn("For a desktop on the main list, Escape Hatch also checks", signed)
+
+    def test_checksum_steps_work_as_written(self):
+        page = (SITE / "trust.html").read_text()
+        steps = page.split("Check your download</h2>")[1].split("<h2>")[0]
+        # Get-FileHash prints capitals; SHA256SUMS has small letters.
+        self.assertIn("Capital and small letters count as the same", steps)
+        # A new terminal does not start in the Downloads folder.
+        self.assertIn("<code>cd Downloads</code>", steps)
+
     def test_every_page_and_download_section_links_it(self):
         for page in SITE.glob("*.html"):
             html = page.read_text()

@@ -61,18 +61,19 @@
 <main id="main">
 <section class="wrap pagehead">
 <h1>Is this download safe?</h1>
-<p>What is signed, how to check your copy of Escape Hatch, which warnings to expect and when to stop. Escape Hatch is the free app that installs desktops from this site.</p>
+<p>What is signed, how to check your copy of Escape Hatch, which warnings to expect and when to stop. Escape Hatch is the free app that installs desktops from this site or writes them to a USB stick.</p>
 </section>
 <section class="wrap faq" aria-label="Signing and download checks">
 <h2>What is signed, and by whom?</h2>
-<p><strong>Desktops:</strong> each one is signed by the team that builds it, and Bootables checks that signature every night.</p>
-<p><strong>The catalog</strong> (the list Escape Hatch reads) is signed each time this site publishes it, by the Bootables publishing job on GitHub. Escape Hatch checks that signature and the desktop's signature before it changes anything.</p>
+<p><strong>Desktops on the main list and the <a href="servers.html">server images</a>:</strong> each one is signed by the team that builds it, and Bootables checks that signature every night.</p>
+<p><strong>The catalog</strong> (the list Escape Hatch reads) is signed each time this site publishes it, by the Bootables publishing job on GitHub. Escape Hatch checks that signature before it changes anything. For a desktop on the main list, Escape Hatch also checks the desktop's own signature.</p>
+<p>The desktops under <a href="systems.html">More image-based desktops</a> are different: we don't check who signed them. For the ones Escape Hatch can write to a USB stick, it checks the catalog's signature and that the project's own installer arrived intact.</p>
 <p><strong>The Escape Hatch app</strong> has no publisher signature yet on Windows or Linux. The Mac app has only an "ad hoc" signature, which does not say who made it. The release lists this in <a href="https://github.com/tuna-os/escape-hatch/releases/latest/download/signing.json">signing.json</a>.</p>
 <h2>Where to get it</h2>
 <p>It is not in the Microsoft Store or the Mac App Store yet. For now, download it from Bootables or the <a href="https://github.com/tuna-os/escape-hatch/releases/latest">Escape Hatch releases page</a>, and nowhere else.</p>
 <p><a class="btn" href="start.html#download">Download Escape Hatch</a></p>
 <h2>Check your download</h2>
-<p>Open <a href="https://github.com/tuna-os/escape-hatch/releases/latest/download/SHA256SUMS">SHA256SUMS</a>, then run the line for your computer in your Downloads folder. The long code it prints must match the one beside the file's name.</p>
+<p>Open <a href="https://github.com/tuna-os/escape-hatch/releases/latest/download/SHA256SUMS">SHA256SUMS</a>, then open PowerShell (Windows) or Terminal (Mac and Linux). Type <code>cd Downloads</code>, press Enter, and run the line for your computer. The long code it prints must match the one beside the file's name. Capital and small letters count as the same: Windows prints capitals, and the list has small letters.</p>
 <p>Windows (PowerShell): <code>Get-FileHash .\TunaOS-Media-Writer-Windows-x64.msi</code><br>
 Mac (Terminal): <code>shasum -a 256 TunaOS-Media-Writer-macOS.dmg</code><br>
 Linux: <code>sha256sum TunaOS-Media-Writer-Linux-*.flatpak</code></p>
@@ -119,9 +120,11 @@ Linux: <code>sha256sum TunaOS-Media-Writer-Linux-*.flatpak</code></p>
 <div><h2>Project</h2><ul>
 <li><a href="https://github.com/tuna-os/bootables">GitHub</a></li>
 <li><a href="https://github.com/tuna-os/bootables/issues">Report a problem</a></li>
+<li><a href="privacy.html">Privacy</a></li>
 </ul></div>
 </div>
 </footer>
+<script src="funnel.js"></script>
 <script src="app.js"></script>
 <script>Bootables.chrome()</script>
 </body>

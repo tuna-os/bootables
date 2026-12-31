@@ -67,5 +67,29 @@ class StartLinks(unittest.TestCase):
             self.assertIn(f'href="{href}"', START)
 
 
+class FromWindowsPage(unittest.TestCase):
+    PAGE = ROOT / "site" / "switch.html"
+
+    def test_linked_from_picker_start_and_desktop_pages(self):
+        for name in ("index.html", "start.html"):
+            self.assertIn('href="switch.html#windows"', (ROOT / "site" / name).read_text(), name)
+        self.assertIn('href: "switch.html#windows"', APP)
+
+    def test_every_carried_or_go_back_claim_has_proof_or_says_unproven(self):
+        page = self.PAGE.read_text()
+        claims = re.findall(r"<li data-claim>(.+?)</li>", page, re.S)
+        self.assertGreaterEqual(len(claims), 10)
+        proof = re.compile(r'<a href="https://github.com/tuna-os/escape-hatch/blob/[0-9a-f]{40}/')
+        for claim in claims:
+            self.assertTrue("<strong>Unproven" in claim or proof.search(claim), claim)
+
+    def test_covers_state_backup_and_go_back_and_prints(self):
+        page = self.PAGE.read_text()
+        for word in ("Files", "Password", "Wi-Fi", "Wallpaper", "Browser", "Apps", "Dotfiles",
+                     "Back up before", "Go back", "Remove the new desktop", "Print this page"):
+            self.assertIn(word, page)
+        self.assertIn("@media print", (ROOT / "site" / "style.css").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

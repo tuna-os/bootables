@@ -236,9 +236,10 @@
   // option) or "none". The stick is an installer only for a build?target= link
   // (a TunaOS image). From a listing or a custom image it starts the system to
   // try it, and may have no installer (escape-hatch helper/PROTOCOL.md).
-  function ehInfo(e) {
+  // `forOS` is the system the visitor named in the picker; else it is guessed.
+  function ehInfo(e, forOS) {
     var eh = e.escapeHatch || {};
-    var os = visitorOS();
+    var os = forOS || visitorOS();
     // The button that works on this visitor's computer: a move where the
     // migrate catalog offers this system, and a USB stick everywhere,
     // except that Escape Hatch for Mac opens no Bootables listing yet.
@@ -1149,5 +1150,7 @@
   }
   var SYSTEM_DESKTOPS = { gnome: "GNOME", kde: "KDE Plasma", xfce: "XFCE", cosmic: "COSMIC", lxqt: "LXQt", mate: "MATE" };
 
-  window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome };
+  window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
+    // For picker.js.
+    el: el, load: load, title: title, page: page, newcomerSafe: newcomerSafe, ehInfo: ehInfo, downloadStep: downloadStep };
 })();

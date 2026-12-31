@@ -203,30 +203,44 @@ class Footers(unittest.TestCase):
                     self.assertEqual(sorted(set(links)), sorted(links))
 
 
-class FromWindowsPage(unittest.TestCase):
-    PAGE = ROOT / "site" / "switch.html"
+SWITCH = (ROOT / "site" / "switch.html").read_text()
+PROOF = re.compile(r'<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/')
 
+
+def os_section(os_id):
+    """The part of switch.html for one starting system: its heading to the next one."""
+    order = ["windows", "mac", "linux"]
+    start = SWITCH.index(f'id="{os_id}"')
+    later = order[order.index(os_id) + 1:]
+    end = SWITCH.index(f'id="{later[0]}"') if later else SWITCH.index("</main>")
+    return SWITCH[start:end]
+
+
+def claims_in(text):
+    return re.findall(r"<li data-claim>(.+?)</li>", text, re.S)
+
+
+class FromWindowsPage(unittest.TestCase):
     def test_linked_from_picker_start_and_desktop_pages(self):
         for name in ("index.html", "start.html"):
             self.assertIn('href="switch.html#windows"', (ROOT / "site" / name).read_text(), name)
         self.assertIn('href: "switch.html#windows"', APP)
 
     def test_every_carried_or_go_back_claim_has_proof_or_says_unproven(self):
-        page = self.PAGE.read_text()
-        claims = re.findall(r"<li data-claim>(.+?)</li>", page, re.S)
+        claims = claims_in(os_section("windows"))
         self.assertGreaterEqual(len(claims), 10)
         proof = re.compile(r'<a href="https://github.com/tuna-os/escape-hatch/blob/[0-9a-f]{40}/')
         for claim in claims:
             self.assertTrue("<strong>Unproven" in claim or proof.search(claim), claim)
 
     def claim(self, start):
-        claims = re.findall(r"<li data-claim>(.+?)</li>", self.PAGE.read_text(), re.S)
+        claims = claims_in(os_section("windows"))
         found = [c for c in claims if c.startswith(start)]
         self.assertEqual(len(found), 1, start)
         return found[0]
 
     def steps(self, heading):
-        section = self.PAGE.read_text().split(f"<h2>{heading}</h2>")[1]
+        section = os_section("windows").split(f"<h2>{heading}</h2>")[1]
         return re.findall(r"<li[^>]*>(.+?)</li>", section.split("</ol>")[0], re.S)
 
     def test_passing_run_is_named_and_linked_where_it_is_the_proof(self):
@@ -234,7 +248,7 @@ class FromWindowsPage(unittest.TestCase):
             claim = self.claim(start)
             self.assertIn("Proven in a virtual machine", claim, start)
             self.assertIn("windows/docs/e2e-coverage.md", claim, start)
-        page = self.PAGE.read_text()
+        page = os_section("windows")
         self.assertIn("https://github.com/tuna-os/wootc/actions/runs/44911373316", page)
         # status.md marks its older matrix as unverified: it proves nothing.
         self.assertNotIn(">test matrix</a>", page)
@@ -249,7 +263,7 @@ class FromWindowsPage(unittest.TestCase):
         self.assertIn("Export", browser)
 
     def test_recovery_drive_cannot_wipe_the_backup(self):
-        item = next(i for i in re.findall(r"<label>(.+?)</label>", self.PAGE.read_text(), re.S)
+        item = next(i for i in re.findall(r"<label>(.+?)</label>", os_section("windows"), re.S)
                     if "recovery drive" in i)
         for needle in ("empty USB stick", "erased", "not your backup drive"):
             self.assertIn(needle, item)
@@ -270,11 +284,131 @@ class FromWindowsPage(unittest.TestCase):
             self.assertIn(needle, steps)
 
     def test_covers_state_backup_and_go_back_and_prints(self):
-        page = self.PAGE.read_text()
+        page = os_section("windows")
         for word in ("Files", "Password", "Wi-Fi", "Wallpaper", "Browser", "Apps", "Dotfiles",
                      "Back up before", "Go back", "Remove the new desktop", "Print this page"):
             self.assertIn(word, page)
         self.assertIn("@media print", (ROOT / "site" / "style.css").read_text())
+
+
+class SwitchPageCase(unittest.TestCase):
+    """Rules shared by the Mac and Linux sections."""
+
+    def assert_linked(self, os_id):
+        for name in ("index.html", "start.html"):
+            self.assertIn(f'href="switch.html#{os_id}"', (ROOT / "site" / name).read_text(), name)
+        self.assertIn(f'href: "switch.html#{os_id}"', APP)
+        self.assertIn(f'href="#{os_id}"', SWITCH)
+
+    def assert_proof_or_unproven(self, os_id):
+        claims = claims_in(os_section(os_id))
+        self.assertGreaterEqual(len(claims), 10)
+        for claim in claims:
+            self.assertTrue("<strong>Unproven" in claim or PROOF.search(claim), claim)
+
+    def assert_covers(self, os_id):
+        section = os_section(os_id)
+        for word in ("Files", "Password", "Wi-Fi", "Wallpaper", "Browser", "Apps", "Dotfiles",
+                     "Back up before", "Go back", "Remove", "Print this page", 'class="checklist"'):
+            self.assertIn(word, section)
+
+    def claim(self, os_id, needle):
+        found = [c for c in claims_in(os_section(os_id)) if needle in c]
+        self.assertTrue(found, needle)
+        return " ".join(found)
+
+
+class FromMacPage(SwitchPageCase):
+    def test_linked(self):
+        self.assert_linked("mac")
+
+    def test_claims_have_proof_or_say_unproven(self):
+        self.assert_proof_or_unproven("mac")
+
+    def test_covers_state_backup_go_back_and_prints(self):
+        self.assert_covers("mac")
+        self.assertIn("Time Machine", os_section("mac"))
+
+    def test_usb_stick_does_not_start_apple_silicon(self):
+        self.assertIn("do not start on a Mac with Apple silicon", os_section("mac"))
+        self.assertIn("<strong>Unproven", self.claim("mac", "Intel Mac"))
+        start = (ROOT / "site" / "start.html").read_text()
+        self.assertNotIn("every desktop on a Mac, need a USB stick you can erase: Escape Hatch writes it, "
+                         "and you start the computer", start)
+        self.assertIn("does not start on a Mac with Apple silicon", start)
+
+    def test_beside_macos_is_unproven_and_nothing_carries_over(self):
+        self.assertIn("<strong>Unproven", self.claim("mac", "M1"))
+        self.assertIn("Nothing is carried across", os_section("mac"))
+        self.assertIn("https://github.com/tuna-os/escape-hatch/issues/141", os_section("mac"))
+        self.assertNotIn("Proven in a virtual machine (", os_section("mac"))
+
+    def test_go_back_and_remove_warn_to_copy_linux_files_first(self):
+        for needle in ("Restoring or reinstalling macOS", "Removing the Linux partitions"):
+            self.assertIn("Copy anything you made in Linux first", self.claim("mac", needle))
+
+
+class FromLinuxPage(SwitchPageCase):
+    def test_linked(self):
+        self.assert_linked("linux")
+
+    def test_claims_have_proof_or_say_unproven(self):
+        self.assert_proof_or_unproven("linux")
+
+    def test_covers_state_backup_go_back_and_prints(self):
+        self.assert_covers("linux")
+
+    def test_proven_moves_are_named_with_their_runs(self):
+        section = os_section("linux")
+        for needle in ("52837887212", "52837909269", "52837930881", "bonito:gnome",
+                       "bluefin:stable", "dakota:stable", "Fedora Workstation"):
+            self.assertIn(needle, section)
+
+    def test_composefs_route_has_no_proven_way_back_without_the_new_system(self):
+        claim = self.claim("linux", "does not start")
+        self.assertIn("no proven way back", claim)
+        self.assertIn("<strong>Unproven", claim)
+        self.assertIn("<strong>not</strong> in the new boot menu", os_section("linux"))
+
+    def test_go_back_warns_that_later_files_are_missing(self):
+        for start in ("From a package-based system:", "From ostree to composefs:",
+                      "From ostree to composefs, if", "Other moves:", "After a USB installer"):
+            claim = self.claim("linux", f"<b>{start}")
+            self.assertRegex(claim, r"[Cc]opy [^.]*(first|before)", start)
+        for start in ("From ostree to composefs:", "From ostree to composefs, if"):
+            claim = self.claim("linux", f"<b>{start}")
+            self.assertIn("are not in the old system", claim, start)
+            self.assertIn("bootc-migrate/README.md", claim, start)
+        start_page = (ROOT / "site" / "start.html").read_text()
+        self.assertIn("files you make after the move may not be in the old system", start_page)
+
+    def test_files_left_behind_are_named_and_backed_up(self):
+        files = self.claim("linux", "<b>Files:</b>")
+        for needle in ("separate copy", "<code>/srv</code>", "database",
+                       "bootc-migrate/README.md#coming-from-a-regular-non-bootc-install"):
+            self.assertIn(needle, files)
+        backup = os_section("linux").split("<h2>Back up before")[1].split("</ul>")[0]
+        for needle in ("<code>/srv</code>", "database"):
+            self.assertIn(needle, backup)
+        self.assertIn("also missing if you go back", self.claim("linux", "<b>Wallpaper"))
+
+    def test_printed_firmware_step_says_what_to_pick(self):
+        claim = self.claim("linux", "does not start")
+        for needle in ("F12", "F8", "Esc", "<strong>Fedora</strong>", "original entry", "______",
+                       "bootc-migrate/README.md#manual-firmware-recovery"):
+            self.assertIn(needle, claim)
+
+    def test_remove_says_what_is_lost_and_where_there_is_no_button(self):
+        claim = self.claim("linux", "Remove the Previous System")
+        for needle in ("no Remove button", "linux/README.md", "<code>/srv</code>", "database"):
+            self.assertIn(needle, claim)
+        self.assertNotIn("After other moves", claim)
+
+    def test_start_page_promises_are_route_specific(self):
+        start = (ROOT / "site" / "start.html").read_text()
+        self.assertNotIn("your home folder carries over", start)
+        self.assertNotIn('On Linux, pick "Previous system" on the menu when the computer starts.', start)
+        self.assertEqual(start.count('href="switch.html#linux"'), 2)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@
     windows: { name: "Windows", file: "TunaOS-Media-Writer-Windows-x64.msi",
       firstRun: "If Windows says it protected your PC, choose More info, then Run anyway." },
     macos: { name: "macOS", file: "TunaOS-Media-Writer-macOS.dmg",
-      firstRun: "The first time, right-click Escape Hatch in Applications and choose Open." },
+      firstRun: "If macOS blocks it, open System Settings, Privacy & Security, and choose Open Anyway." },
     linux: { name: "Linux", file: "TunaOS-Media-Writer-Linux-x86_64.flatpak",
       firstRun: "Open the file to install it with your software center." }
   };
@@ -251,20 +251,21 @@
   }
   // "Get Escape Hatch" for this visitor's computer: the file itself, and what to
   // do the first time it opens. The release page when the system is unknown.
+  function trustLink() { return el("a", { href: "trust.html", text: "Is this download safe?" }); }
   function downloadHint(x) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
       x.installer ? " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again."
-        : " for Windows or Linux" + (x.eh.migrateLink ? " to install on this computer" : "") + ", then press the button again."];
+        : " for Windows or Linux" + (x.eh.migrateLink ? " to install on this computer" : "") + ", then press the button again. ", trustLink()];
     return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download it for " + a.name }),
       ", open it once, then press the button again. " + a.firstRun + " ",
-      el("a", { href: x.download, text: "Other systems" })];
+      el("a", { href: x.download, text: "Other systems" }), " \u00b7 ", trustLink()];
   }
   function downloadStep(x) {
     var a = EH_ASSETS[x.os];
-    if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), "."];
+    if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), ". ", trustLink()];
     return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download Escape Hatch for " + a.name }),
-      " and open it once. " + a.firstRun];
+      " and open it once. " + a.firstRun + " ", trustLink()];
   }
   function stickLabel(x) { return x.installer ? "Write a USB installer" : "Make a USB stick"; }
   function platformNames(list) {

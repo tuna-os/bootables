@@ -1117,6 +1117,7 @@
   }
   function systems() {
     chrome();
+    tally("catalog_view");
     var grid = document.getElementById("grid"), count = document.getElementById("count");
     load().then(function (cat) {
       var list = (cat.systems || []).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });

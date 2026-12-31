@@ -193,6 +193,16 @@ class StartLinks(unittest.TestCase):
             self.assertIn(f'href="{href}"', START)
 
 
+class Footers(unittest.TestCase):
+    def test_no_page_links_the_same_thing_twice_in_its_footer(self):
+        for page in sorted((ROOT / "site").glob("*.html")):
+            footer = re.search(r"<footer.*?</footer>", page.read_text(), re.S)
+            if footer:
+                links = re.findall(r'<a href="([^"]+)"[^>]*>([^<]*)</a>', footer.group(0))
+                with self.subTest(page=page.name):
+                    self.assertEqual(sorted(set(links)), sorted(links))
+
+
 class FromWindowsPage(unittest.TestCase):
     PAGE = ROOT / "site" / "switch.html"
 

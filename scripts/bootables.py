@@ -46,6 +46,7 @@ MAX_SCREENSHOT = 500 * 1024
 CATALOG_VERSION = 1
 HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
+EVIDENCE_MAX_AGE_DAYS = 180
 ISSUER = "https://token.actions.githubusercontent.com"
 
 
@@ -163,6 +164,7 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
         errs.append(f"{rel(path)}: listing is under images/{folder_owner}/ but its source repository belongs to {src_owner}")
 
     errs.extend(f"{rel(path)}: {e}" for e in signature_problems(data))
+    errs.extend(f"{rel(path)}: {e}" for e in gating_problems(data, dt.datetime.now(dt.timezone.utc).date()))
 
     for shot in data.get("screenshots", []):
         if "url" in shot:
@@ -243,6 +245,52 @@ def signature_problems(data: dict) -> list[str]:
         if ref[:1] == ["HEAD"] or ref[:3] == ["refs", "heads", "HEAD"]:
             errs.append("signature.key must name a branch such as main, not HEAD")
     return errs
+
+
+# One gating record at most for each of these; two could contradict each other.
+GATING_COMBINATION = ("startingOS", "path", "architecture", "gpu", "secureBoot")
+
+
+def gating_record_problems(data: dict, today: dt.date) -> list[list[str]]:
+    """What the schema can't say, as one list of problems for each gating record."""
+    records = data.get("gating", [])
+    combos = [tuple(r[k] for k in GATING_COMBINATION) for r in records]
+    out = []
+    for i, r in enumerate(records):
+        errs = [f"same {', '.join(GATING_COMBINATION)} as gating/{j}"
+                for j, other in enumerate(combos) if j != i and other == combos[i]]
+        out.append(errs)
+        if "evidence" in r:
+            try:
+                if dt.date.fromisoformat(r["evidence"]["date"]) > today:
+                    errs.append("evidence.date is in the future")
+            except ValueError:
+                errs.append("evidence.date is not a real date")
+        if not r.get("newcomerSafe"):
+            continue
+        need = ["evidence", "minRamGiB", "minDiskGiB"] + (["minEspMiB"] if r["path"] in ("keep", "replace") else [])
+        errs.extend(f"newcomerSafe needs {k}" for k in need if k not in r)
+        if r["architecture"] not in data.get("architectures", []):
+            errs.append(f"newcomerSafe is claimed for {r['architecture']}, which is not in the listing's architectures")
+        if r.get("blockers"):
+            errs.append("newcomerSafe can't be claimed while there are blockers")
+    return out
+
+
+def gating_problems(data: dict, today: dt.date) -> list[str]:
+    return [f"gating/{i}: {e}" for i, errs in enumerate(gating_record_problems(data, today)) for e in errs]
+
+
+def gating_for(data: dict, today: dt.date, check_ok: bool) -> list[dict]:
+    """The published gating records. newcomerSafe is true only for a claim that
+    passes the rules, whose evidence is not stale, on an image that passed its
+    latest check."""
+    out = []
+    for r, errs in zip(data.get("gating", []), gating_record_problems(data, today), strict=True):
+        safe = bool(check_ok and r.get("newcomerSafe") and not errs
+                    and (today - dt.date.fromisoformat(r["evidence"]["date"])).days <= EVIDENCE_MAX_AGE_DAYS)
+        out.append({**r, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
+    return out
 
 
 SHOT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
@@ -1026,6 +1074,13 @@ def look_only(base: dict | None, head: dict | None, files: list[str]) -> bool:
     return strip(base) == strip(head) and any(base.get(k) != head.get(k) for k in LOOK_FIELDS)
 
 
+# What a listing with gating records may change without a catalog maintainer. Any
+# other field may change what was tested, so a new field is held until listed here.
+GATING_FREE_FIELDS = ("summary", "description", "screenshots", "icon", "logo", "logoDark", "color", "homepage",
+                      "documentation", "license", "keywords", "maintainers", "experimental", "recommended",
+                      "variantNote", "otherTags", "escapeHatch")
+
+
 def files_by_listing(changed: list[str]) -> dict[tuple[str, str], list[str]]:
     out: dict[tuple[str, str], list[str]] = {}
     for f in changed:
@@ -1114,6 +1169,14 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
                         advice.append(tip)
         if head is None:
             continue
+        if head.get("gating") != (base or {}).get("gating"):
+            reasons.append(f"{where}: changes gating data, which a catalog maintainer reviews")
+        elif base is not None and head.get("gating"):
+            tested = sorted(shown(str(k)) for k in {*base, *head}
+                            if k not in GATING_FREE_FIELDS and base.get(k) != head.get(k))
+            if tested:
+                reasons.append(f"{where}: changes {', '.join(tested)} of a listing with gating data, "
+                               "which a catalog maintainer reviews")
         renamed = base is not None and (head.get("name"), head.get("variant")) != (base.get("name"), base.get("variant"))
         if base is None or renamed or not is_maint:
             protected = protected_names(owner, base_listings, families)
@@ -1728,6 +1791,7 @@ def cmd_build(args) -> int:
             e["check"] = old["check"]
         else:
             e["check"] = None
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), bool(e["check"] and e["check"]["ok"]))
         failing = e["check"] and e["check"].get("failingSince")
         days_failing = 0
         if failing:

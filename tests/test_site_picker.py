@@ -31,7 +31,7 @@ const doc = { documentElement: node("html"), body: node("body"), createElement: 
 const win = { document: doc };
 const nav = { userAgent: job.userAgent || "", platform: "" };
 const fetch = url => Promise.resolve({ ok: true, json: () => Promise.resolve(
-  url.indexOf("catalog") >= 0 ? { entries: job.entries } : { gates: job.gates }) });
+  { entries: job.entries }) });
 for (const src of [app, picker]) new Function("window", "document", "navigator", "fetch", src)(win, doc, nav, fetch);
 function all(n, test, out = []) {
   if (typeof n === "string") return out;
@@ -61,21 +61,29 @@ setTimeout(() => {
 
 MIGRATE = "tunaos-media-writer://migrate?image=x"
 STICK = "tunaos-media-writer://build?target=x"
-GOOD = {**ENTRY, "id": "good", "name": "Good Desktop", "escapeHatch": {
+EVIDENCE = "https://example.org/test-report"
+RECORD = {"startingOS": "windows", "path": "keep", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+          "minRamGiB": 8, "minDiskGiB": 40, "minEspMiB": 260, "newcomerSafe": True,
+          "evidence": {"url": EVIDENCE, "runId": "1", "installer": "Escape Hatch 1.0", "date": "2026-12-01"}}
+PLAIN = {**ENTRY, "id": "good", "name": "Good Desktop", "summary": "It looks like Windows.", "escapeHatch": {
     "available": True, "link": STICK, "migrateLink": MIGRATE, "migratePlatforms": ["windows", "linux"]}}
-BOTH = {**GOOD, "architectures": ["amd64", "arm64"]}
-GATE = {"id": "good", "os": "windows", "path": "keep", "arch": ["amd64"], "graphics": ["other"],
-        "minFreeGB": 50, "why": "It looks like Windows.", "evidence": "https://example.org/test-report"}
 
 
-def answers(os="windows", arch="amd64", graphics="other", disk="100"):
-    return [["os", os], ["arch", arch], ["graphics", graphics], ["disk", disk]]
+def gated(*records, **changes):
+    return {**PLAIN, "gating": list(records), **changes}
+
+
+GOOD = gated(RECORD)
+
+
+def answers(os="windows", arch="amd64", graphics="intel", ram="8", disk="100", secure="on"):
+    return [["os", os], ["arch", arch], ["graphics", graphics], ["ram", ram], ["disk", disk], ["secureBoot", secure]]
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
 class Picker(unittest.TestCase):
-    def run_picker(self, choose, gates=(GATE,), entries=(GOOD,), **extra):
-        job = {"choose": choose, "gates": list(gates), "entries": list(entries), **extra}
+    def run_picker(self, choose, entries=(GOOD,), **extra):
+        job = {"choose": choose, "entries": list(entries), **extra}
         out = subprocess.run(["node", "-e", RUN], capture_output=True, text=True, timeout=30,
                              input=json.dumps([APP.read_text(), (SITE / "picker.js").read_text(), job]))
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -89,18 +97,20 @@ class Picker(unittest.TestCase):
         self.assertIn("https://www.virtualbox.org/", page["links"])
 
     def assertReason(self, page, reason):
-        reasons = {"untested": "has yet been tested", "hardware": "processor, graphics card and free space",
+        reasons = {"untested": "has yet been tested", "hardware": "processor, graphics, memory, free space and Secure Boot",
                    "unavailable": "cannot recommend it right now"}
         self.assertEqual([k for k, v in reasons.items() if v in page["text"]], [reason], page["text"])
 
     def test_nothing_is_recommended_before_every_question_is_answered(self):
-        self.assertNotIn("Good Desktop", self.run_picker(answers()[:3])["text"])
+        self.assertNotIn("Good Desktop", self.run_picker(answers()[:5])["text"])
 
-    def test_safe_result_says_why_and_offers_only_gated_paths(self):
+    def test_safe_result_says_why_and_offers_only_tested_paths(self):
         page = self.run_picker(answers())
         self.assertIn("Good Desktop", page["text"])
         self.assertIn("It looks like Windows.", page["text"])
-        self.assertIn(GATE["evidence"], page["links"])
+        self.assertIn("with Intel graphics", page["text"])
+        self.assertIn("at least 260 MiB", page["text"])
+        self.assertIn(EVIDENCE, page["links"])
         self.assertEqual(page["paths"], ["keep"])
 
     def test_install_step_waits_for_the_backup_checklist(self):
@@ -109,6 +119,7 @@ class Picker(unittest.TestCase):
         page = self.run_picker(chosen, tickAll=True)
         self.assertIn(MIGRATE, page["links"])
         self.assertNotIn(STICK, page["links"])
+        self.assertIn("trust.html", page["links"])
         self.assertTrue([h for h in page["links"] if h.endswith(".msi")], page["links"])
 
     def test_changing_an_answer_forgets_the_chosen_path(self):
@@ -118,7 +129,7 @@ class Picker(unittest.TestCase):
     def test_no_safe_option_for_each_starting_system(self):
         for os in ("windows", "macos", "linux"):
             with self.subTest(os):
-                page = self.run_picker(answers(os=os), gates=())
+                page = self.run_picker(answers(os=os), entries=(PLAIN,))
                 self.assertNoSafeOption(page)
                 self.assertReason(page, "untested")
 
@@ -129,14 +140,51 @@ class Picker(unittest.TestCase):
                 self.assertNoSafeOption(page)
                 self.assertReason(page, "untested")
 
+    def test_a_record_that_is_not_a_complete_safe_claim_is_ignored(self):
+        for name, change in (("not claimed", {"newcomerSafe": False}), ("no evidence", {"evidence": None}),
+                             ("no memory figure", {"minRamGiB": None}), ("no disk figure", {"minDiskGiB": None}),
+                             ("no partition figure", {"minEspMiB": None})):
+            with self.subTest(name):
+                page = self.run_picker(answers(), entries=(gated({**RECORD, **change}),))
+                self.assertNoSafeOption(page)
+                self.assertReason(page, "untested")
+
     def test_hardware_outside_the_evidence(self):
         for name, choose in (("arm", answers(arch="arm64")), ("unknown processor", answers(arch="unsure")),
-                             ("nvidia", answers(graphics="nvidia")), ("unknown graphics", answers(graphics="unsure")),
-                             ("small disk", answers(disk="0"))):
+                             ("nvidia", answers(graphics="nvidia")), ("amd", answers(graphics="amd")),
+                             ("unknown graphics", answers(graphics="unsure")), ("little memory", answers(ram="4")),
+                             ("small disk", answers(disk="0")), ("secure boot off", answers(secure="off")),
+                             ("unknown secure boot", answers(secure="unsure"))):
             with self.subTest(name):
                 page = self.run_picker(choose)
                 self.assertNoSafeOption(page)
                 self.assertReason(page, "hardware")
+
+    def test_disk_sizes_are_compared_in_the_same_unit(self):
+        # 50 GB is less than 50 GiB.
+        page = self.run_picker(answers(disk="50"), entries=(gated({**RECORD, "minDiskGiB": 50}),))
+        self.assertNoSafeOption(page)
+        self.assertReason(page, "hardware")
+
+    def test_not_sure_is_answered_when_every_possibility_was_tested(self):
+        records = [{**RECORD, "gpu": gpu, "secureBoot": boot}
+                   for gpu in ("intel", "amd", "nvidia") for boot in (True, False)]
+        choose = answers(graphics="unsure", secure="unsure")
+        self.assertEqual(self.run_picker(choose, entries=(gated(*records),))["paths"], ["keep"])
+        for missing in range(len(records)):
+            with self.subTest(missing=records[missing]):
+                page = self.run_picker(choose, entries=(gated(*records[:missing], *records[missing + 1:]),))
+                self.assertNoSafeOption(page)
+
+    def test_a_usb_record_is_the_try_path(self):
+        entry = gated({**RECORD, "path": "usb"})
+        self.assertEqual(self.run_picker(answers(disk="0"), entries=(entry,))["paths"], ["try"])
+
+    def test_the_recommended_listing_comes_first(self):
+        other = gated(RECORD, id="other", name="Other Desktop")
+        page = self.run_picker(answers(), entries=(other, {**GOOD, "recommended": True}))
+        self.assertIn("We recommend Good Desktop", page["text"])
+        self.assertNotIn("Other Desktop", page["text"])
 
     def test_unsafe_desktop_is_never_recommended(self):
         for name, change in (("experimental", {"experimental": True}), ("stale", {"stale": True}),
@@ -147,46 +195,54 @@ class Picker(unittest.TestCase):
                 self.assertNoSafeOption(page)
                 self.assertReason(page, "unavailable")
 
-    def test_a_tested_desktop_missing_from_the_catalog_is_not_blamed_on_the_hardware(self):
-        page = self.run_picker(answers(), entries=())
-        self.assertNoSafeOption(page)
-        self.assertReason(page, "unavailable")
-
-    def test_gate_without_evidence_or_working_button_is_ignored(self):
-        for name, reason, gate, entry in (
-                ("no evidence", "untested", {**GATE, "evidence": ""}, GOOD),
-                ("no reason", "untested", {**GATE, "why": ""}, GOOD),
-                ("no disk figure", "untested", {k: v for k, v in GATE.items() if k != "minFreeGB"}, GOOD),
-                ("no move", "unavailable", GATE, {**GOOD, "escapeHatch": {"available": True, "link": STICK}}),
-                ("replace without installer", "unavailable", {**GATE, "path": "replace"},
-                 {**GOOD, "escapeHatch": {"available": True, "link": "tunaos-media-writer://build?bootables=o%2Fx"}})):
+    def test_a_tested_path_without_a_working_button_is_not_offered(self):
+        for name, path, eh in (
+                ("no move", "keep", {"available": True, "link": STICK}),
+                ("replace without installer", "replace",
+                 {"available": True, "link": "tunaos-media-writer://build?bootables=o%2Fx"})):
             with self.subTest(name):
-                page = self.run_picker(answers(), gates=(gate,), entries=(entry,))
+                page = self.run_picker(answers(), entries=(gated({**RECORD, "path": path}, escapeHatch=eh),))
                 self.assertNoSafeOption(page)
-                self.assertReason(page, reason)
+                self.assertReason(page, "unavailable")
 
     def test_windows_move_is_only_for_intel_and_amd(self):
-        page = self.run_picker(answers(arch="arm64"), gates=({**GATE, "arch": ["amd64", "arm64"]},), entries=(BOTH,))
+        entry = gated({**RECORD, "architecture": "arm64"}, architectures=["amd64", "arm64"])
+        page = self.run_picker(answers(arch="arm64"), entries=(entry,))
         self.assertNoSafeOption(page)
         self.assertReason(page, "unavailable")
+
+    def test_windows_on_arm_gets_no_bootables_stick_but_linux_on_arm_does(self):
+        link = "tunaos-media-writer://build?bootables=o%2Fx"
+        for os in ("windows", "linux"):
+            with self.subTest(os):
+                entry = gated({**RECORD, "startingOS": os, "path": "try", "architecture": "arm64"},
+                              architectures=["amd64", "arm64"], escapeHatch={"available": True, "link": link})
+                chosen = answers(os=os, arch="arm64") + ([["path", "try"]] if os == "linux" else [])
+                page = self.run_picker(chosen, entries=(entry,), tickAll=True)
+                if os == "linux":
+                    self.assertIn([link, "Make a USB stick"], page["buttons"])
+                else:
+                    self.assertNoSafeOption(page)
+                    self.assertReason(page, "unavailable")
 
     def test_stick_built_for_another_processor_is_not_offered(self):
         for arch, other in (("arm64", "amd64"), ("amd64", "arm64")):
             for os, path in (("windows", "try"), ("macos", "replace")):
                 with self.subTest(f"{os} {path} {arch}"):
                     link = f"tunaos-media-writer://build?target=x%3Agnome%3Alinux%2F{other}"
-                    entry = {**BOTH, "escapeHatch": {"available": True, "link": link}}
-                    gate = {**GATE, "os": os, "path": path, "arch": [arch]}
-                    page = self.run_picker(answers(os=os, arch=arch), gates=(gate,), entries=(entry,))
+                    entry = gated({**RECORD, "startingOS": os, "path": path, "architecture": arch},
+                                  architectures=["amd64", "arm64"], escapeHatch={"available": True, "link": link})
+                    page = self.run_picker(answers(os=os, arch=arch), entries=(entry,))
                     self.assertNoSafeOption(page)
                     self.assertReason(page, "unavailable")
 
     def test_download_matches_the_picked_processor_not_this_computer(self):
-        gate = {**GATE, "os": "linux", "arch": ["amd64", "arm64"]}
+        records = [{**RECORD, "startingOS": "linux", "architecture": arch} for arch in ("amd64", "arm64")]
+        entry = gated(*records, architectures=["amd64", "arm64"])
         for arch, file, here in (("amd64", "x86_64", "aarch64"), ("arm64", "aarch64", "x86_64")):
             with self.subTest(arch):
-                page = self.run_picker(answers(os="linux", arch=arch) + [["path", "keep"]], gates=(gate,),
-                                       entries=(BOTH,), tickAll=True, userAgent=f"X11; Linux {here}")
+                page = self.run_picker(answers(os="linux", arch=arch) + [["path", "keep"]], entries=(entry,),
+                                       tickAll=True, userAgent=f"X11; Linux {here}")
                 self.assertEqual([h.rsplit("/", 1)[1] for h in page["links"] if h.endswith(".flatpak")],
                                  [f"TunaOS-Media-Writer-Linux-{file}.flatpak"])
 
@@ -195,18 +251,14 @@ class Picker(unittest.TestCase):
             for path, label, heading in (("try", "Make a USB stick", "Make the USB stick"),
                                          ("replace", "Write a USB installer", "Install")):
                 with self.subTest(f"{os} {path}"):
-                    gate = {**GATE, "os": os, "path": path}
-                    page = self.run_picker(answers(os=os) + [["path", path]], gates=(gate,), tickAll=True)
+                    entry = gated({**RECORD, "startingOS": os, "path": path})
+                    page = self.run_picker(answers(os=os) + [["path", path]], entries=(entry,), tickAll=True)
                     self.assertIn([STICK, label], page["buttons"])
                     self.assertIn(heading, page["headings"])
                     self.assertEqual("Install" in page["headings"], path == "replace")
                     self.assertEqual("do not run an installer" in page["text"], path == "try")
 
-    def test_shipped_data_is_well_formed_and_the_front_page_loads_the_picker(self):
-        for gate in json.loads((SITE / "newcomer-safe.json").read_text())["gates"]:
-            self.assertIn(gate["os"], ("windows", "macos", "linux"))
-            self.assertIn(gate["path"], ("try", "keep", "replace"))
-            self.assertTrue(gate["evidence"].startswith("https://"))
+    def test_the_front_page_loads_the_picker(self):
         index = (SITE / "index.html").read_text()
         for needle in ('id="picker"', 'src="picker.js"', "Bootables.picker()"):
             self.assertIn(needle, index)

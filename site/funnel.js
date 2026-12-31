@@ -5,7 +5,8 @@
   var ENDPOINT = "";
   // Names shared with Escape Hatch. picker_start, picker_complete,
   // deeplink_success and deeplink_failure are reserved: a web page can't
-  // tell whether the app opened, and the site has no picker yet.
+  // tell whether the app opened, and the front-page picker does not send the
+  // picker events yet.
   var EVENTS = ["catalog_view", "desktop_view", "recommendation_shown", "recommendation_none",
     "backup_checklist_view", "download_click", "deeplink_attempt"];
 
@@ -29,7 +30,9 @@
     var a = ev.target.closest && ev.target.closest("a[href]");
     if (!a) return;
     if (/^tunaos-media-writer:/.test(a.href)) send("deeplink_attempt");
-    else if (/github\.com\/tuna-os\/escape-hatch\/releases(?=[\/?#]|$)/.test(a.href)) send("download_click");
+    // The checksum and signing lists on the trust page are not downloads of the app.
+    else if (/github\.com\/tuna-os\/escape-hatch\/releases(?=[\/?#]|$)/.test(a.href) &&
+      !/\/(SHA256SUMS|signing\.json)$/.test(a.href)) send("download_click");
   });
 
   var backup = document.querySelector("[data-funnel-backup]");

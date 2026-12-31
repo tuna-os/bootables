@@ -122,6 +122,8 @@ class Funnel(unittest.TestCase):
                 (releases, ["download_click"]),
                 (releases + "/latest", ["download_click"]),
                 (releases + "/latest/download/x.dmg", ["download_click"]),
+                (releases + "/latest/download/SHA256SUMS", []),
+                (releases + "/latest/download/signing.json", []),
                 (releases + "-notes", []),
                 ("https://github.com/tuna-os/escape-hatch", [])):
             with self.subTest(link):

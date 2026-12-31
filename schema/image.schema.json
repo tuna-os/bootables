@@ -134,6 +134,35 @@
     "experimental": {"description": "True for images that are not ready for daily use.", "type": "boolean"},
     "recommended": {"description": "True for the one variant of this product a newcomer should start with. At most one listing per name should set it; when none does, the site recommends the plain (no-variant) listing.", "type": "boolean"},
     "variantNote": {"description": "Optional one-sentence, plain-language note on who this variant is for, shown in the variant picker. Describe the person or hardware, not the stack.", "type": "string", "maxLength": 160},
+    "gating": {
+      "description": "Real-hardware test results for newcomers, one record per starting OS, path and computer tested. A combination with no record is not tested. Only a catalog maintainer merges a change here.",
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["startingOS", "path", "architecture", "gpu", "secureBoot"],
+        "properties": {
+          "startingOS": {"type": "string", "enum": ["windows", "macos", "linux"]},
+          "path": {"description": "try or usb (start from a USB stick), keep (install beside the starting OS) or replace it.", "type": "string", "enum": ["try", "keep", "replace", "usb"]},
+          "architecture": {"type": "string", "enum": ["amd64", "arm64"]},
+          "gpu": {"description": "Graphics of the computer tested.", "type": "string", "enum": ["intel", "amd", "nvidia", "apple"]},
+          "secureBoot": {"description": "Whether Secure Boot was on in the test.", "type": "boolean"},
+          "minRamGiB": {"type": "integer", "minimum": 1},
+          "minDiskGiB": {"type": "integer", "minimum": 1},
+          "minEspMiB": {"description": "Smallest EFI system partition that works.", "type": "integer", "minimum": 1},
+          "newcomerSafe": {"description": "A catalog maintainer's claim; needs evidence and no blockers.", "type": "boolean"},
+          "evidence": {
+            "type": "object", "additionalProperties": false, "required": ["url", "runId", "installer", "date"],
+            "properties": {
+              "url": {"type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 500},
+              "runId": {"description": "Id of the real-hardware test run.", "type": "string", "minLength": 1, "maxLength": 100},
+              "installer": {"description": "Installer and version tested.", "type": "string", "minLength": 1, "maxLength": 100},
+              "date": {"description": "Day of the test, quoted: \"YYYY-MM-DD\".", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+            }
+          },
+          "blockers": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 200}}
+        }
+      }
+    },
     "escapeHatch": {
       "description": "Set to false to ask installer tools such as Escape Hatch not to offer this image. It stays listed on the site.",
       "type": "boolean"

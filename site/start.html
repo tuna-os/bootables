@@ -82,7 +82,7 @@
 <p><strong>Install on this computer</strong> (some desktops, on Windows or Linux): your current system stays. On Windows, Escape Hatch puts the new desktop in a file on your Windows drive, and Windows stays on the menu you see when the computer starts, so you can switch back at any time. It brings across your files, Wi-Fi networks and wallpaper, and you sign in with the password you choose in Escape Hatch. On Linux, your old system stays on the startup menu as "Previous system", and your home folder carries over.</p>
 <p><strong>Write a USB installer</strong> (TunaOS desktops): this usually erases the disk you install to, and the new desktop replaces the system you have now. Some desktops can install alongside Windows from a USB stick (called dual-boot), but that depends on the desktop &mdash; check its own website, linked from its page here, before you count on it.</p>
 <p><strong>Make a USB stick</strong> (other desktops): the stick starts the desktop so that you can try it. It has an installer only if the desktop has its own; if you run one, it can replace the system you have now.</p>
-<h2>Will I lose my files?</h2>
+<h2 data-funnel-backup>Will I lose my files?</h2>
 <p>The USB install usually erases the computer, and Install on this computer is still early (alpha) software, so treat any install as if it could erase the computer. Back up anything you care about &mdash; photos, documents, browser passwords &mdash; to an external drive or cloud storage first, and check the backup opens. Escape Hatch shows you what will happen and asks before it changes anything, but a backup is the only real safety net.</p>
 <h2>Can I try it without committing?</h2>
 <p>The safest ways to look around first are a spare computer, or a virtual machine (a pretend computer inside your current system, using a free app such as <a href="https://www.virtualbox.org/">VirtualBox</a> or <a href="https://apps.gnome.org/Boxes/">GNOME Boxes</a>). A USB stick made with <strong>Make a USB stick</strong> also lets you try a desktop; some USB installers do too. If none of that is available, installing on your main computer is still fine &mdash; just back up first, as above.</p>
@@ -127,9 +127,11 @@
 <div><h2>Project</h2><ul>
 <li><a href="https://github.com/tuna-os/bootables">GitHub</a></li>
 <li><a href="https://github.com/tuna-os/bootables/issues">Report a problem</a></li>
+<li><a href="privacy.html">Privacy</a></li>
 </ul></div>
 </div>
 </footer>
+<script src="funnel.js"></script>
 <script src="app.js"></script>
 <script>Bootables.chrome()</script>
 </body>

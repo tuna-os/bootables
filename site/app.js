@@ -158,6 +158,9 @@
     return el("div", { class: "cmd" }, [el("code", { text: text, tabindex: "0" }), copyButton(text, label)]);
   }
 
+  // Anonymous, opt-in step counts; see funnel.js.
+  function tally(name) { if (window.Funnel) window.Funnel.send(name); }
+
   function load() {
     return fetch("v1/catalog.json", { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("catalog " + r.status);
@@ -501,6 +504,7 @@
   function browse(opts) {
     var servers = !!(opts && opts.view === "servers");
     chrome();
+    tally("catalog_view");
     var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips"),
         jump = document.getElementById("families"), count = document.getElementById("count");
     var form = document.querySelector("[data-search-form]");
@@ -989,6 +993,7 @@
     if (siblings.length < 2) return null;
     var rec = recommended(siblings);
     var safe = newcomerSafe(rec);
+    tally(safe ? "recommendation_shown" : "recommendation_none");
     var kids = [el("h2", { text: "Which version should I pick?" })];
     if (!safe) {
       kids.push(el("p", { text: "None of these versions is a recommended first desktop yet. The descriptions below say what each one is for." }));
@@ -1026,6 +1031,7 @@
         return;
       }
       document.title = title(e) + " - Bootables";
+      tally("desktop_view");
       var x = ehInfo(e);
       var siblings = cat.entries.filter(function (s) { return (!s.hidden || s.id === e.id) && productKey(s) === productKey(e); });
       var related = groupProducts(cat.entries.filter(function (s) {

@@ -74,8 +74,8 @@ class TrustPage(unittest.TestCase):
             self.assertIn('href="trust.html"', html.split('<footer class="sitefoot">')[1], page.name)
         start = (SITE / "start.html").read_text()
         self.assertIn('href="trust.html"', start.split('id="download"')[1].split("</section>")[0])
-        index = (SITE / "index.html").read_text()
-        self.assertIn('href="trust.html"', index.split('class="ehbanner"')[1].split("</section>")[0])
+        catalog = (SITE / "catalog.html").read_text()
+        self.assertIn('href="trust.html"', catalog.split('class="ehbanner"')[1].split("</section>")[0])
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")

@@ -291,7 +291,7 @@ would have to search for (bootc, Atomic, ostree, image, switch, digest).
 Sibling listings must differentiate: if two listings share a name, each
 summary says what changes if you pick that one.
 
-**Featuring.** The home page features desktops for first-time visitors. Being
+**Featuring.** The catalog page features desktops for first-time visitors. Being
 featured does not mean tested on real hardware: the site says "Not tested"
 unless a newcomer-safe [gating record](#newcomer-safe-gating-data) covers the
 visitor's system. A desktop is eligible only when it is not experimental or pre-alpha, is

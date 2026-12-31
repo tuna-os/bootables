@@ -512,6 +512,12 @@ class Decide(unittest.TestCase):
             "acme/acme-os: passed the boot test",
         ])
 
+    def test_maintainer_change_to_gating_data_waits(self):
+        self.head[("acme", "acme-os")] = listing(gating=[{"startingOS": "linux", "newcomerSafe": True}])
+        d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "success"})
+        self.assertFalse(d["automerge"], d)
+        self.assertIn("gating", d["reasons"][0])
+
     def test_maintainer_update_that_does_not_boot_waits(self):
         self.head[("acme", "acme-os")] = listing()
         d = self.decide("alice", ["images/acme/acme-os/image.yml"], {"boot acme/acme-os": "failure"})

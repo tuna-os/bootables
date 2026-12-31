@@ -242,6 +242,39 @@ Owners can remove their own listing with a pull request at any time. The catalog
 team removes listings that are malicious, misleading or abandoned.
 
 
+## Newcomer-safe gating data
+
+The `gating` list in `image.yml` records real-hardware tests, one record for each
+starting OS, path and computer tested ([schema](schema/image.schema.json)).
+Anyone may propose a change, but only a catalog maintainer merges it; it never
+merges by itself. To set `newcomerSafe: true` a record needs:
+
+- `evidence`: a link to the report, the real-hardware run id, the installer and
+  version tested, and the date. A virtual machine boot test does not count.
+- A run in which the whole path worked, including getting back to the starting OS
+  where the path keeps it. The reviewer checks this in the linked report.
+- `minRamGiB` and `minDiskGiB`, `minEspMiB` for `keep` and `replace`, and no `blockers`.
+
+The catalog publishes "Not tested" once the evidence is over 180 days old.
+
+```yaml
+gating:
+  - startingOS: windows
+    path: keep
+    architecture: amd64
+    gpu: intel
+    secureBoot: true
+    minRamGiB: 8          # example values, not test results
+    minDiskGiB: 64
+    minEspMiB: 260
+    newcomerSafe: true
+    evidence:
+      url: https://example.org/test-report
+      runId: "example-1"
+      installer: Escape Hatch 0.0.0
+      date: "2026-01-31"
+```
+
 ## Writing for newcomers, featuring, and variants
 
 Bootables' audience is people trying Linux for the first time, not

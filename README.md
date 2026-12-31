@@ -53,6 +53,13 @@ the result of the latest check (digest, signer, architectures, build date). Desk
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 
+Each entry has a `gating` list: what was tested on real hardware, per `startingOS`,
+`path`, `architecture`, `gpu` and `secureBoot`, with `minRamGiB`, `minDiskGiB`,
+`minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
+when its record has `newcomerSafe: true`. Otherwise, and when there is no record,
+show "Not tested". A result counts only for the way in, computer type and installer
+it names.
+
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:
 

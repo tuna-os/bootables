@@ -46,6 +46,7 @@ MAX_SCREENSHOT = 500 * 1024
 CATALOG_VERSION = 1
 HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
+EVIDENCE_MAX_AGE_DAYS = 180
 ISSUER = "https://token.actions.githubusercontent.com"
 
 
@@ -163,6 +164,7 @@ def validate_listing(path: Path, seen_ids: dict[str, Path]) -> list[str]:
         errs.append(f"{rel(path)}: listing is under images/{folder_owner}/ but its source repository belongs to {src_owner}")
 
     errs.extend(f"{rel(path)}: {e}" for e in signature_problems(data))
+    errs.extend(f"{rel(path)}: {e}" for e in gating_problems(data, dt.datetime.now(dt.timezone.utc).date()))
 
     for shot in data.get("screenshots", []):
         if "url" in shot:
@@ -243,6 +245,37 @@ def signature_problems(data: dict) -> list[str]:
         if ref[:1] == ["HEAD"] or ref[:3] == ["refs", "heads", "HEAD"]:
             errs.append("signature.key must name a branch such as main, not HEAD")
     return errs
+
+
+def gating_problems(data: dict, today: dt.date) -> list[str]:
+    """What the schema can't say about gating records."""
+    errs = []
+    for i, r in enumerate(data.get("gating", [])):
+        where = f"gating/{i}"
+        if "evidence" in r:
+            try:
+                if dt.date.fromisoformat(r["evidence"]["date"]) > today:
+                    errs.append(f"{where}: evidence.date is in the future")
+            except ValueError:
+                errs.append(f"{where}: evidence.date is not a real date")
+        if not r.get("newcomerSafe"):
+            continue
+        need = ["evidence", "minRamGiB", "minDiskGiB"] + (["minEspMiB"] if r["path"] in ("keep", "replace") else [])
+        errs.extend(f"{where}: newcomerSafe needs {k}" for k in need if k not in r)
+        if r.get("blockers"):
+            errs.append(f"{where}: newcomerSafe can't be claimed while there are blockers")
+    return errs
+
+
+def gating_for(data: dict, today: dt.date) -> list[dict]:
+    """The published gating records. newcomerSafe is true only for a claim
+    that passes the rules and whose evidence is not stale."""
+    out = []
+    for r in data.get("gating", []):
+        safe = bool(r.get("newcomerSafe") and not gating_problems({"gating": [r]}, today)
+                    and (today - dt.date.fromisoformat(r["evidence"]["date"])).days <= EVIDENCE_MAX_AGE_DAYS)
+        out.append({**r, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
+    return out
 
 
 SHOT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
@@ -1114,6 +1147,8 @@ def decide(author: str, changed: list[str], base_root: Path, read_head, read_hea
                         advice.append(tip)
         if head is None:
             continue
+        if head.get("gating") != (base or {}).get("gating"):
+            reasons.append(f"{where}: changes gating data, which a catalog maintainer reviews")
         renamed = base is not None and (head.get("name"), head.get("variant")) != (base.get("name"), base.get("variant"))
         if base is None or renamed or not is_maint:
             protected = protected_names(owner, base_listings, families)
@@ -1689,6 +1724,7 @@ def cmd_build(args) -> int:
         e["desktopName"] = data.get("desktopName") or DESKTOP_NAMES.get(data["desktop"], data["desktop"])
         e["ref"] = f"{data['image']}:{data['tag']}"
         e["hardware"] = hardware_for(data)
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]))
         e["claimed"] = bool(data.get("maintainers"))
         readme = p.parent / "README.md"
         e["description"] = data.get("description") or (readme.read_text()[:4000] if readme.is_file() else "")

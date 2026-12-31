@@ -371,6 +371,25 @@ class Logos(unittest.TestCase):
                      b'<svg><rect><animate attributeName="x" values="0;9" dur="1s"/></rect></svg>'):
             self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [], body)
 
+    def test_prefixed_script_and_html_elements_are_found(self):
+        doc = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg">%s</svg>'
+        for element, want in (("script", "is an SVG with script in it"),
+                              ("foreignObject", "is an SVG with HTML in it")):
+            for name in (element, "s:" + element):
+                body = (doc % f"<{name}>alert(1)</{name}>").encode()
+                self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [want], body)
+            # A prefixed tag is found wherever the unprefixed one is: a DTD must
+            # not hide it, neither around the root nor in an entity value.
+            tag = f"<s:{element}>alert(1)</s:{element}>"
+            for body in (*(f'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "{value}">]>{doc % tag}'
+                           for value in ("><!--", "><x y='")),
+                         f'<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "{tag}">]>{doc % "&a;"}',
+                         doc % f"<a\u00b7:{element}/>"):
+                body = body.encode()
+                self.assertEqual(bootables.logo_problems(body, "https://x.example/logo.svg"), [want], body)
+        shapes = (doc % '<s:g><s:rect width="9" height="9"/><s:path d="M0 0h9"/></s:g>').encode()
+        self.assertEqual(bootables.logo_problems(shapes, "https://x.example/logo.svg"), [])
+
     def test_hostile_files_are_checked_quickly(self):
         pad = b" " * 200_000
         for body in (b"<svg>url(" + pad + b"x</svg>",
@@ -385,7 +404,8 @@ class Logos(unittest.TestCase):
                      b"<svg><a" + b" a" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
                      b"<svg><a" + b' a="' * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
                      b"<svg><a" + b" a=" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>',
-                     b"<svg><a a" + b" " * 200_000 + b'b style="fill:url(http://evil/x)"/></svg>'):
+                     b"<svg><a a" + b" " * 200_000 + b'b style="fill:url(http://evil/x)"/></svg>',
+                     b"<svg><" + b"a:" * 100_000 + b' style="fill:url(http://evil/x)"/></svg>'):
             start = time.monotonic()
             found = bootables.logo_problems(body, "https://x.example/logo.svg")
             self.assertLess(time.monotonic() - start, 5, body[:20])

@@ -277,8 +277,9 @@
   // tell whether it opened, so every click shows what to do next. `slot` is an
   // empty status region after the link's row: filling it is announced without
   // moving focus. The click is left alone, so an installed app still opens.
+  // `arch` is the processor the visitor named in the picker; else it is guessed.
   function retrySlot() { return el("div", { class: "ehretry", role: "status" }); }
-  function appLink(slot, x, attrs, kids) {
+  function appLink(slot, x, attrs, kids, arch) {
     var a = el("a", attrs, kids);
     a.addEventListener("click", function () {
       if (slot.shownFor === attrs.href) return;
@@ -286,7 +287,7 @@
       slot.textContent = "";
       slot.appendChild(el("p", {}, [el("strong", { text: "Nothing happened?" }), " Escape Hatch may not be on this computer yet."]));
       slot.appendChild(el("ol", {}, [
-        el("li", {}, downloadStep(x)),
+        el("li", {}, downloadStep(x, arch)),
         EH_ASSETS[x.os] ? null : el("li", { text: "Open it once." }),
         el("li", {}, [el("a", { href: attrs.href, text: "Then try again" })])
       ]));
@@ -559,13 +560,14 @@
     return picked.map(function (c) { return c.list; });
   }
 
-  // The main page lists desktop images; servers.html lists the images with no desktop.
+  // catalog.html lists desktop images; servers.html lists the images with no
+  // desktop. The front page has no list, only the catalog's numbers.
   function browse(opts) {
     var servers = !!(opts && opts.view === "servers");
     chrome();
-    tally("catalog_view");
     var grid = document.getElementById("grid"), q = document.getElementById("q"), chips = document.getElementById("chips"),
         jump = document.getElementById("families"), count = document.getElementById("count");
+    if (grid) tally("catalog_view");
     var form = document.querySelector("[data-search-form]");
     var start = new URLSearchParams(location.search).get("q");
     if (start) q.value = start;
@@ -600,6 +602,9 @@
         [ehCount, "work with Escape Hatch"]].forEach(function (s) {
         stats.appendChild(el("div", { class: "stat" }, [el("div", {}, [el("b", { text: String(s[0]) }), el("span", { text: s[1] })])]));
       });
+
+      // With no list, the header search goes to catalog.html.
+      if (!grid) { scrollToHash(); return; }
 
       var HW = { nvidia: "NVIDIA graphics", handheld: "Handhelds", apple: "Apple Macs", arm: "ARM (arm64)", server: "Servers and headless" };
       function baseFamily(e) {
@@ -749,6 +754,7 @@
       else scrollToHash();
     }).catch(function (err) {
       if (window.console) console.error(err);
+      if (!grid) return;
       grid.textContent = "";
       grid.appendChild(el("div", { class: "empty" }, [el("strong", { text: "The catalog could not be loaded." }), "Try again in a minute."]));
     });
@@ -910,7 +916,7 @@
       row.appendChild(b);
       hint = el("p", { class: "ehhint" }, ["This desktop does not work with Escape Hatch yet, so there is no guided install for it. ",
         x.eh.reason ? cap(x.eh.reason) + ". " : "",
-        "New to Linux? ", el("a", { href: "./?eh=1#images", text: "Pick a desktop that works with Escape Hatch" }),
+        "New to Linux? ", el("a", { href: "catalog.html?eh=1#images", text: "Pick a desktop that works with Escape Hatch" }),
         " instead. The command below is for computers that already run a system like this. ",
         el("a", { href: "#switch", text: "See the command" })]);
     }
@@ -982,7 +988,7 @@
         el("div", { class: "ehtitle" }, [mark, "No Escape Hatch support yet"]),
         el("p", { text: "This desktop does not work with Escape Hatch, so installing it means typing commands on a computer that already runs a system like this. If this is your first Linux desktop, pick one that works with Escape Hatch instead." }),
         similar ? el("p", {}, ["A similar desktop that works with Escape Hatch: ", el("a", { href: page(similar), text: title(similar) }), "."]) : null,
-        el("div", { class: "actions" }, [el("a", { class: "btn", href: "./?eh=1#images" }, [icon("compass"), "Desktops that work with Escape Hatch"])])
+        el("div", { class: "actions" }, [el("a", { class: "btn", href: "catalog.html?eh=1#images" }, [icon("compass"), "Desktops that work with Escape Hatch"])])
       ]));
     } else {
       var stick = !!x.eh.link || x.mode === "custom";
@@ -1099,10 +1105,10 @@
     load().then(function (cat) {
       var e = cat.entries.filter(function (x) { return x.id === id; })[0];
       main.textContent = "";
-      main.appendChild(el("a", { class: "back", href: e && e.family ? "./#" + familyId(e.family) : "./" },
+      main.appendChild(el("a", { class: "back", href: e && e.family ? "catalog.html#" + familyId(e.family) : "catalog.html" },
         [icon("arrow-left"), e && e.family ? "Back to " + e.family.name : "Back to all images"]));
       if (!e) {
-        main.appendChild(el("div", { class: "empty" }, [el("strong", { text: "This image is not in the catalog." }), el("a", { href: "./", text: "Browse all images" })]));
+        main.appendChild(el("div", { class: "empty" }, [el("strong", { text: "This image is not in the catalog." }), el("a", { href: "catalog.html", text: "Browse all images" })]));
         return;
       }
       document.title = title(e) + " - Bootables";
@@ -1117,7 +1123,7 @@
 
       var ok = e.check && e.check.ok;
       var by = el("div", { class: "by" }, [
-        e.family ? el("a", { href: "./#" + familyId(e.family), text: e.family.name }) : el("span", { text: e.owner }),
+        e.family ? el("a", { href: "catalog.html#" + familyId(e.family), text: e.family.name }) : el("span", { text: e.owner }),
         ok ? el("span", { class: "badge", title: "The nightly check found a valid signature" }, [icon("shield"), "Signature checked"])
           : el("span", { class: "badge warn" }, [icon("alert"), e.check ? "Failing checks" : "Not checked yet"])
       ]);
@@ -1236,5 +1242,6 @@
 
   window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
     // For picker.js.
-    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep };
+    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep,
+    appLink: appLink, retrySlot: retrySlot };
 })();

@@ -163,8 +163,10 @@
         box.appendChild(el("p", {}, ["Do this on the " + OS[a.os] + " computer you want to use. "].concat(B.downloadStep(x, a.arch))));
         box.appendChild(el("p", { text: "Then press the button and let your browser open Escape Hatch. It asks before it changes anything." }));
         if (path === "try") box.appendChild(el("p", { text: "If you only want to look, do not run an installer from the stick: installing can erase your disk." }));
-        box.appendChild(el("a", { class: "btn", href: action(e, a, path),
-          text: { try: "Make a USB stick", keep: "Install on this computer", replace: "Write a USB installer" }[path] }));
+        var retry = B.retrySlot();
+        box.appendChild(B.appLink(retry, x, { class: "btn", href: action(e, a, path),
+          text: { try: "Make a USB stick", keep: "Install on this computer", replace: "Write a USB installer" }[path] }, [], a.arch));
+        box.appendChild(retry);
       }
       next.appendChild(el("h2", { text: "Back up first" }));
       BACKUP.forEach(function (t, i) {

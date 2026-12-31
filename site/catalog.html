@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalog: Bootables</title>
+<meta name="description" content="Browse Linux desktops, see what they look like, and try one with Escape Hatch. Made for people trying Linux for the first time.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.classList.add(t)}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" data-topbar>
+<div class="wrap bar">
+<button type="button" class="iconbtn menubtn mobile-only hide-on-search" data-menu-toggle aria-label="Menu" aria-expanded="false" aria-controls="drawer"><span data-icon="menu" class="when-closed"></span><span data-icon="x" class="when-open"></span></button>
+<div class="brandslot hide-on-search">
+<a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt=""><span>Bootables</span></a>
+<nav class="topnav" aria-label="Main">
+<a href="catalog.html" data-nav="catalog" aria-current="page">Catalog</a>
+<a href="start.html" data-nav="start">New to Linux?</a>
+<a href="servers.html" data-nav="servers">Servers and base images</a>
+<a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a>
+<a href="./#how" data-nav="how">How signing works</a>
+</nav>
+</div>
+<button type="button" class="iconbtn searchbtn mobile-only hide-on-search" data-search-open aria-label="Search images"><span data-icon="search"></span></button>
+<div class="searchwrap">
+<form class="search" role="search" action="catalog.html" method="get" data-search-form>
+<span data-icon="search"></span>
+<label for="q" class="visually-hidden">Search images</label>
+<input id="q" name="q" type="search" placeholder="Search images, desktops, bases" autocomplete="off" data-search>
+<kbd aria-hidden="true">/</kbd>
+</form>
+<button type="button" class="iconbtn mobile-only" data-search-close aria-label="Close search"><span data-icon="x"></span></button>
+</div>
+<div class="top-actions">
+<a class="pill" href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download title="Get Escape Hatch"><span data-icon="download"></span><span class="pill-text">Get Escape Hatch</span></a>
+<div class="tools">
+<button type="button" class="iconbtn" data-theme-toggle aria-label="Switch between light and dark" title="Switch between light and dark"><span data-icon="moon" class="theme-moon"></span><span data-icon="sun" class="theme-sun"></span></button>
+<a class="iconbtn" href="https://github.com/tuna-os/bootables" aria-label="Bootables on GitHub" title="Bootables on GitHub"><span data-icon="github"></span></a>
+</div>
+</div>
+</div>
+<div class="drawer mobile-only" id="drawer"><div><div class="wrap">
+<nav aria-label="Menu">
+<a href="catalog.html" data-nav="catalog" aria-current="page"><span data-icon="compass"></span>Catalog</a>
+<a href="start.html" data-nav="start"><span data-icon="compass"></span>New to Linux?</a>
+<a href="servers.html" data-nav="servers"><span data-icon="code"></span>Servers and base images</a>
+<a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download><span data-icon="download"></span>Get Escape Hatch</a>
+<a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md"><span data-icon="plus"></span>Submit an image</a>
+<a href="./#how" data-nav="how"><span data-icon="shield"></span>How signing works</a>
+</nav>
+<div class="drawer-foot">
+<button type="button" class="iconbtn" data-theme-toggle aria-label="Switch between light and dark"><span data-icon="moon" class="theme-moon"></span><span data-icon="sun" class="theme-sun"></span></button>
+<a class="iconbtn" href="https://github.com/tuna-os/bootables" aria-label="Bootables on GitHub"><span data-icon="github"></span></a>
+</div>
+</div></div></div>
+</header>
+<main id="main">
+<section class="wrap pagehead">
+<h1>Catalog</h1>
+<p>Complete Linux desktops, with screenshots of what they look like. Not sure where to start? <a href="./#picker">Answer a few questions about your computer</a>.</p>
+</section>
+<section class="wrap bento" aria-label="Featured">
+<div class="featured has-arrows" id="featured" role="region" aria-roledescription="carousel" aria-label="Featured images"></div>
+<div class="bento-side">
+<a class="ehbanner" href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download>
+<div class="wall" id="ehwall" aria-hidden="true"></div>
+<div class="shade"></div>
+<div class="text">
+<div class="eyebrow">Easiest way to install</div>
+<h2>Get started with Escape Hatch</h2>
+<p>On Windows or Linux, a desktop marked Install on this computer installs alongside your current system, with no USB stick. For other desktops, Escape Hatch can write a USB stick: an installer for TunaOS desktops, and for the rest a stick to try the desktop, which may have no installer. Nothing changes until you confirm in the app.</p>
+<span class="go"><span data-icon="download"></span><span data-eh-label>Download Escape Hatch</span></span>
+</div>
+</a>
+<p class="ehhint"><a href="trust.html">Is this download safe? Read before you run it.</a></p>
+<div class="spots" id="spots"></div>
+</div>
+</section>
+<section class="wrap catalog" id="images" aria-labelledby="images-title">
+<div class="sectionhead"><h2 id="images-title">Desktops to try</h2><span class="count" id="count" aria-live="polite"></span></div>
+<div class="controls">
+<div class="filters" id="chips" role="group" aria-label="Filter images"></div>
+</div>
+<nav class="jump" id="families" aria-label="Jump to a family"></nav>
+<div id="grid"><p class="loading">Loading the catalog...</p></div>
+<p class="morelink">Some good desktops are built another way and install only from a USB stick, such as Vanilla OS and Ubuntu Core Desktop. See <a href="systems.html">more image-based desktops</a>.</p>
+<p class="morelink">Looking for a system with no desktop, for a server or to build on? See <a href="servers.html">servers and base images</a>. That page is for experienced users.</p>
+</section>
+</main>
+<footer class="sitefoot">
+<div class="wrap">
+<div class="about">
+<a class="brand" href="./"><img src="logo.svg" width="24" height="24" alt=""><span>Bootables</span></a>
+<p>Desktops you can install on your computer, each built and hosted by its own team. We check who signed each one, not what is inside it.</p>
+</div>
+<div><h2>Catalog</h2><ul>
+<li><a href="catalog.html">Browse images</a></li>
+<li><a href="systems.html">More image-based desktops</a></li>
+<li><a href="servers.html">Servers and base images</a></li>
+<li><a href="https://github.com/tuna-os/bootables/blob/main/CONTRIBUTING.md">Submit an image</a></li>
+<li><a href="v1/catalog.json">catalog.json</a></li>
+</ul></div>
+<div><h2>Install</h2><ul>
+<li><a href="start.html">Trying Linux for the first time?</a></li>
+<li><a href="https://github.com/tuna-os/escape-hatch/releases/latest" data-eh-download>Download Escape Hatch</a></li>
+<li><a href="https://github.com/tuna-os/escape-hatch">Escape Hatch source</a></li>
+<li><a href="./#how">How signing works</a></li>
+<li><a href="trust.html">Is this download safe?</a></li>
+</ul></div>
+<div><h2>Project</h2><ul>
+<li><a href="https://github.com/tuna-os/bootables">GitHub</a></li>
+<li><a href="https://github.com/tuna-os/bootables/issues">Report a problem</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul></div>
+</div>
+</footer>
+<script src="funnel.js"></script>
+<script src="app.js"></script>
+<script>Bootables.browse()</script>
+</body>
+</html>

@@ -53,8 +53,24 @@ for (const [name, value] of job.early || []) choose(name, value);
 setTimeout(() => {
   for (const [name, value] of job.choose) choose(name, value);
   if (job.tickAll) all(root, n => n.attrs.name === "backup").forEach(i => { i.checked = true; i.on.change(); });
+  const slots = () => all(root, n => n.className === "ehretry");
+  let click = null;
+  if (job.click) {
+    const a = all(root, n => n.tag === "a" && n.className === "btn")[0];
+    let prevented = false;
+    const ev = { preventDefault() { prevented = true; } };
+    a.on.click(ev);
+    a.on.click(ev);
+    // The status region must sit right after the button.
+    const next = all(root, p => p.kids.includes(a)).map(p => p.kids[p.kids.indexOf(a) + 1])[0];
+    click = { href: a.attrs.href, prevented, next: next && next.attrs.role, slots: slots().length,
+      text: next && next.textContent, links: next && all(next, n => n.tag === "a").map(n => n.attrs.href),
+      titles: next && all(next, n => n.tag === "strong" && n.textContent === "Nothing happened?").length };
+    for (const [name, value] of job.then || []) choose(name, value);
+  }
   console.log(JSON.stringify({
     sent,
+    click, filled: slots().filter(s => s.kids.length).length,
     text: root.textContent,
     links: all(root, n => n.tag === "a").map(n => n.attrs.href),
     paths: all(root, n => n.attrs.name === "path").map(n => n.attrs.value),
@@ -250,6 +266,34 @@ class Picker(unittest.TestCase):
                                        tickAll=True, userAgent=f"X11; Linux {here}")
                 self.assertEqual([h.rsplit("/", 1)[1] for h in page["links"] if h.endswith(".flatpak")],
                                  [f"TunaOS-Media-Writer-Linux-{file}.flatpak"])
+
+    def test_a_click_on_the_button_shows_how_to_get_the_app_for_the_answers(self):
+        # The computer this page is open on differs from the one in the answers.
+        for os, arch, file, here in (
+                ("windows", "amd64", "Windows-x64.msi", "X11; Linux aarch64"),
+                ("macos", "arm64", "macOS.dmg", "Windows NT 10.0"),
+                ("linux", "amd64", "Linux-x86_64.flatpak", "X11; Linux aarch64"),
+                ("linux", "arm64", "Linux-aarch64.flatpak", "Macintosh; Intel Mac OS X")):
+            with self.subTest(f"{os} {arch}"):
+                entry = gated({**RECORD, "startingOS": os, "path": "try", "architecture": arch},
+                              architectures=["amd64", "arm64"], escapeHatch={"available": True, "link": "tunaos-media-writer://build?target=x"})
+                click = self.run_picker(answers(os=os, arch=arch) + [["path", "try"]], entries=(entry,),
+                                        tickAll=True, click=True, userAgent=here)["click"]
+                self.assertFalse(click["prevented"], "the app must still open")
+                self.assertEqual((click["next"], click["slots"], click["titles"]), ("status", 1, 1))
+                self.assertEqual(click["links"], [
+                    "https://github.com/tuna-os/escape-hatch/releases/latest/download/TunaOS-Media-Writer-" + file,
+                    "trust.html", click["href"]])
+                self.assertIn("open it once", click["text"])
+
+    def test_the_retry_steps_do_not_outlive_the_choice_they_were_for(self):
+        entry = gated(RECORD, {**RECORD, "path": "try"})
+        chosen = answers() + [["path", "keep"]]
+        for name, change in (("another path", [["path", "try"]]), ("another answer", [["ram", "16"]])):
+            with self.subTest(name):
+                page = self.run_picker(chosen, entries=(entry,), tickAll=True, click=True, then=change)
+                self.assertEqual(page["click"]["titles"], 1)
+                self.assertEqual(page["filled"], 0)
 
     def test_wording_follows_the_chosen_path_not_the_stick(self):
         for os in ("windows", "macos", "linux"):

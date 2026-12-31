@@ -277,8 +277,9 @@
   // tell whether it opened, so every click shows what to do next. `slot` is an
   // empty status region after the link's row: filling it is announced without
   // moving focus. The click is left alone, so an installed app still opens.
+  // `arch` is the processor the visitor named in the picker; else it is guessed.
   function retrySlot() { return el("div", { class: "ehretry", role: "status" }); }
-  function appLink(slot, x, attrs, kids) {
+  function appLink(slot, x, attrs, kids, arch) {
     var a = el("a", attrs, kids);
     a.addEventListener("click", function () {
       if (slot.shownFor === attrs.href) return;
@@ -286,7 +287,7 @@
       slot.textContent = "";
       slot.appendChild(el("p", {}, [el("strong", { text: "Nothing happened?" }), " Escape Hatch may not be on this computer yet."]));
       slot.appendChild(el("ol", {}, [
-        el("li", {}, downloadStep(x)),
+        el("li", {}, downloadStep(x, arch)),
         EH_ASSETS[x.os] ? null : el("li", { text: "Open it once." }),
         el("li", {}, [el("a", { href: attrs.href, text: "Then try again" })])
       ]));
@@ -1233,5 +1234,6 @@
 
   window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
     // For picker.js.
-    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep };
+    el: el, load: load, title: title, page: page, firstPickEligible: firstPickEligible, ehInfo: ehInfo, downloadStep: downloadStep,
+    appLink: appLink, retrySlot: retrySlot };
 })();

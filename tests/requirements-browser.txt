@@ -1,0 +1,3 @@
+# For tests/test_browser_retry.py only; it skips when this is not installed.
+# Pinned, so a new release cannot fail an unrelated pull request.
+selenium==4.55.0

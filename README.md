@@ -116,6 +116,20 @@ pip install -r tests/requirements-fuzz.txt   # Atheris needs a Python version it
 python3 tests/fuzz_listing.py -runs=10000
 ```
 
+## Weekly funnel report
+
+`scripts/funnel_report.py` prints the opt-in step counts for a range of UTC days
+as Markdown. Create a GoatCounter API key with permission to read statistics
+only, and keep it out of the repository and of issues.
+
+```sh
+export GOATCOUNTER_SITE=https://YOURCODE.goatcounter.com
+export GOATCOUNTER_TOKEN=...   # the API key
+python3 scripts/funnel_report.py --start 2026-12-21 --end 2026-12-27
+```
+
+`--file hits.json` reads a saved `/api/v0/stats/hits` response instead.
+
 ## Listing your image
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

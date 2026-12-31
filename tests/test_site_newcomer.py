@@ -67,5 +67,79 @@ class StartLinks(unittest.TestCase):
             self.assertIn(f'href="{href}"', START)
 
 
+class FromWindowsPage(unittest.TestCase):
+    PAGE = ROOT / "site" / "switch.html"
+
+    def test_linked_from_picker_start_and_desktop_pages(self):
+        for name in ("index.html", "start.html"):
+            self.assertIn('href="switch.html#windows"', (ROOT / "site" / name).read_text(), name)
+        self.assertIn('href: "switch.html#windows"', APP)
+
+    def test_every_carried_or_go_back_claim_has_proof_or_says_unproven(self):
+        page = self.PAGE.read_text()
+        claims = re.findall(r"<li data-claim>(.+?)</li>", page, re.S)
+        self.assertGreaterEqual(len(claims), 10)
+        proof = re.compile(r'<a href="https://github.com/tuna-os/escape-hatch/blob/[0-9a-f]{40}/')
+        for claim in claims:
+            self.assertTrue("<strong>Unproven" in claim or proof.search(claim), claim)
+
+    def claim(self, start):
+        claims = re.findall(r"<li data-claim>(.+?)</li>", self.PAGE.read_text(), re.S)
+        found = [c for c in claims if c.startswith(start)]
+        self.assertEqual(len(found), 1, start)
+        return found[0]
+
+    def steps(self, heading):
+        section = self.PAGE.read_text().split(f"<h2>{heading}</h2>")[1]
+        return re.findall(r"<li[^>]*>(.+?)</li>", section.split("</ol>")[0], re.S)
+
+    def test_passing_run_is_named_and_linked_where_it_is_the_proof(self):
+        for start in ("<b>Files</b>", "<b>Password", "<b>Wi-Fi", "<b>Wallpaper", "<b>Browser", "<b>Apps"):
+            claim = self.claim(start)
+            self.assertIn("Proven in a virtual machine", claim, start)
+            self.assertIn("windows/docs/e2e-coverage.md", claim, start)
+        page = self.PAGE.read_text()
+        self.assertIn("https://github.com/tuna-os/wootc/actions/runs/44911373316", page)
+        # status.md marks its older matrix as unverified: it proves nothing.
+        self.assertNotIn(">test matrix</a>", page)
+
+    def test_limits_of_the_passing_run_are_stated(self):
+        self.assertIn("connecting was not tested", self.claim("<b>Wi-Fi"))
+        self.assertIn("<strong>Unproven", self.claim("<b>Dotfiles"))
+        browser = self.claim("<b>Browser")
+        self.assertIn("windows/docs/user-guide.md#4-bring-your-stuff-over", browser)
+        self.assertRegex(browser, r"Chrome and Edge[^.]*passwords")
+        self.assertIn("<strong>Unproven", browser)
+        self.assertIn("Export", browser)
+
+    def test_recovery_drive_cannot_wipe_the_backup(self):
+        item = next(i for i in re.findall(r"<label>(.+?)</label>", self.PAGE.read_text(), re.S)
+                    if "recovery drive" in i)
+        for needle in ("empty USB stick", "erased", "not your backup drive"):
+            self.assertIn(needle, item)
+
+    def test_go_back_starts_with_a_plain_restart_and_ends_with_recovery(self):
+        steps = self.steps("Go back to Windows")
+        self.assertIn("Windows should start by itself", steps[0])
+        self.assertIn("recovery drive", steps[-1])
+        self.assertIn("<strong>Unproven", steps[-1])
+        start = (ROOT / "site" / "start.html").read_text()
+        self.assertNotIn("on the menu you see when the computer starts", start)
+        self.assertNotIn("pick Windows (or", start)
+
+    def test_uninstall_goes_through_the_manage_screen(self):
+        steps = " ".join(self.steps("Remove the new desktop"))
+        for needle in ("name of the app you installed", "Manage", "Also delete my Linux data",
+                       "own partitions"):
+            self.assertIn(needle, steps)
+
+    def test_covers_state_backup_and_go_back_and_prints(self):
+        page = self.PAGE.read_text()
+        for word in ("Files", "Password", "Wi-Fi", "Wallpaper", "Browser", "Apps", "Dotfiles",
+                     "Back up before", "Go back", "Remove the new desktop", "Print this page"):
+            self.assertIn(word, page)
+        self.assertIn("@media print", (ROOT / "site" / "style.css").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

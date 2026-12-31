@@ -232,17 +232,20 @@
   }
   // How Escape Hatch can install a listing: "move" (a deep link opens the app on
   // "Move this computer" with it marked: no USB stick), "link" (a deep link opens
-  // the app ready to write a USB installer), "custom" (the app's custom image
-  // option) or "none".
+  // the app ready to write a USB stick), "custom" (the app's custom image
+  // option) or "none". The stick is an installer only for a build?target= link
+  // (a TunaOS image). From a listing or a custom image it starts the system to
+  // try it, and may have no installer (escape-hatch helper/PROTOCOL.md).
   function ehInfo(e) {
     var eh = e.escapeHatch || {};
     var os = visitorOS();
     // The button that works on this visitor's computer: a move where the
-    // migrate catalog offers this system, and a USB installer everywhere,
+    // migrate catalog offers this system, and a USB stick everywhere,
     // except that Escape Hatch for Mac opens no Bootables listing yet.
     var moveHere = !!eh.migrateLink && (!os || (eh.migratePlatforms || []).indexOf(os) >= 0) ? eh.migrateLink : null;
     var buildHere = eh.link && !(os === "macos" && eh.link.indexOf("bootables=") >= 0) ? eh.link : null;
     return { eh: eh, os: os, moveHere: moveHere, buildHere: buildHere,
+      installer: !!eh.link && eh.link.indexOf("bootables=") < 0,
       mode: eh.migrateLink ? "move" : eh.link ? "link" : eh.available ? "custom" : "none",
       download: eh.download || EH_DOWNLOAD };
   }
@@ -251,7 +254,8 @@
   function downloadHint(x) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
-      " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again."];
+      x.installer ? " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again."
+        : " for Windows or Linux" + (x.eh.migrateLink ? " to install on this computer" : "") + ", then press the button again."];
     return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download it for " + a.name }),
       ", open it once, then press the button again. " + a.firstRun + " ",
       el("a", { href: x.download, text: "Other systems" })];
@@ -262,6 +266,7 @@
     return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download Escape Hatch for " + a.name }),
       " and open it once. " + a.firstRun];
   }
+  function stickLabel(x) { return x.installer ? "Write a USB installer" : "Make a USB stick"; }
   function platformNames(list) {
     return (list || []).map(function (p) { return (EH_ASSETS[p] || { name: p }).name; }).join(" and ");
   }
@@ -435,7 +440,7 @@
 
   // Featured curation, for first-time visitors: a desktop is eligible only if
   // it is not experimental/pre-alpha, not stale, passing its checks, has a
-  // screenshot, and installs with Escape Hatch from a button on its page (a
+  // screenshot, and opens in Escape Hatch from a button on its page (a
   // desktop that needs a pasted custom image reference is not a first pick).
   // Among eligible desktops we prefer the no-USB install. FEATURED_BOOST is
   // the one hand-picked input: it ranks a few well-known, broadly compatible
@@ -480,7 +485,8 @@
           el("div", { class: "fmeta" }, [
             e.desktopName ? el("span", { text: e.desktopName }) : null,
             e.base ? el("span", { text: e.base }) : null,
-            el("span", { class: "eh", text: "Good first desktop \u00b7 installs with Escape Hatch" })
+            el("span", { class: "eh", text: "Good first desktop \u00b7 " +
+              (ehInfo(e).mode === "move" || ehInfo(e).installer ? "installs with" : "try it with") + " Escape Hatch" })
           ])
         ]),
         el("div", { class: "frame" }, [el("img", { src: shot.url, alt: "", loading: i ? "lazy" : "eager", decoding: "async" })])
@@ -528,7 +534,7 @@
       var ehCount = entries.filter(function (e) { return ehInfo(e).mode !== "none"; }).length;
       [[entries.length, servers ? "server and base images" : "desktop images"],
         [families.length, families.length === 1 ? "family" : "families"],
-        [ehCount, "install with Escape Hatch"]].forEach(function (s) {
+        [ehCount, "work with Escape Hatch"]].forEach(function (s) {
         stats.appendChild(el("div", { class: "stat" }, [el("div", {}, [el("b", { text: String(s[0]) }), el("span", { text: s[1] })])]));
       });
 
@@ -637,8 +643,8 @@
       var ehBtn = null;
       if (!servers && ehCount && ehCount < entries.length) {
         ehBtn = el("button", { class: "seg toggle", type: "button", "aria-pressed": ehOnly ? "true" : "false",
-          title: "Filter the list to desktops that Escape Hatch can install" },
-          [icon("download"), "Only images that install with Escape Hatch"]);
+          title: "Filter the list to desktops that work with Escape Hatch" },
+          [icon("download"), "Only images that work with Escape Hatch"]);
         ehBtn.addEventListener("click", function () { ehOnly = !ehOnly; update(); });
         chips.appendChild(ehBtn);
       }
@@ -809,7 +815,7 @@
     return n.length ? el("div", { class: "notices" }, n) : null;
   }
 
-  // The header's install button, FlatPark-style: Escape Hatch first, with the
+  // The header's main button, FlatPark-style: Escape Hatch first, with the
   // download link always beside it because a custom-scheme link does nothing
   // when the app is not installed.
   function installHero(e, x) {
@@ -818,39 +824,43 @@
     var hint;
     if (x.moveHere) {
       row.appendChild(el("a", { class: "install", href: x.moveHere }, [icon("laptop"), "Install on this computer"]));
-      if (x.buildHere) row.appendChild(el("a", { class: "textlink", href: x.buildHere }, [icon("usb"), "Write a USB installer"]));
+      if (x.buildHere) row.appendChild(el("a", { class: "textlink", href: x.buildHere }, [icon("usb"), stickLabel(x)]));
       hint = el("p", { class: "ehhint" }, ["Escape Hatch installs " + title(e) + " on this computer: no USB stick, no BIOS settings. You check every step before anything changes. "]
         .concat(downloadHint(x)));
     } else if (x.buildHere) {
-      row.appendChild(el("a", { class: "install", href: x.buildHere }, [icon("usb"), "Install with Escape Hatch"]));
-      hint = el("p", { class: "ehhint" }, ["Escape Hatch writes a USB installer for " + title(e) + ". "].concat(downloadHint(x)));
+      row.appendChild(el("a", { class: "install", href: x.buildHere }, [icon("usb"), x.installer ? "Install with Escape Hatch" : stickLabel(x)]));
+      hint = el("p", { class: "ehhint" }, [(x.installer ? "Escape Hatch writes a USB installer for " + title(e) + ". "
+        : "Escape Hatch writes a USB stick that starts " + title(e) + " so you can try it. It may have no installer. ")].concat(downloadHint(x)));
     } else if (x.mode === "move" || x.mode === "link") {
       row.appendChild(el("a", { class: "install", href: x.download }, [icon("download"), "Get Escape Hatch"]));
       hint = el("p", { class: "ehhint" }, [x.eh.migrateLink
         ? "Escape Hatch installs " + title(e) + " from " + platformNames(x.eh.migratePlatforms) + ". Open this page there."
         : "Escape Hatch for Mac can't open this image yet. Open this page on Windows or Linux."]);
     } else if (x.mode === "custom") {
-      row.appendChild(el("a", { class: "install", href: x.download }, [icon("usb"), "Install with Escape Hatch"]));
-      hint = el("p", { class: "ehhint" }, ["Download Escape Hatch, then add this desktop as a custom image. On Windows or Linux it can install on this computer; on a Mac it writes a USB installer. ",
+      row.appendChild(el("a", { class: "install", href: x.download }, [icon("usb"), "Get Escape Hatch"]));
+      hint = el("p", { class: "ehhint" }, ["Download Escape Hatch, then add this desktop as a custom image. On Windows or Linux it can install on this computer. A USB stick made from it starts the desktop so you can try it, and may have no installer. ",
         el("a", { href: "#install", text: "See how" })]);
     } else {
       var b = el("button", { type: "button", class: "install" }, [icon("copy"), el("span", { "data-label": true, text: "Copy install command" })]);
       b.addEventListener("click", function () { copyText(cmd, b); });
       row.appendChild(b);
-      hint = el("p", { class: "ehhint" }, ["This desktop does not install with Escape Hatch yet, so there is no guided install for it. ",
+      hint = el("p", { class: "ehhint" }, ["This desktop does not work with Escape Hatch yet, so there is no guided install for it. ",
         x.eh.reason ? cap(x.eh.reason) + ". " : "",
-        "New to Linux? ", el("a", { href: "./?eh=1#images", text: "Pick a desktop that installs with Escape Hatch" }),
+        "New to Linux? ", el("a", { href: "./?eh=1#images", text: "Pick a desktop that works with Escape Hatch" }),
         " instead. The command below is for computers that already run a system like this. ",
         el("a", { href: "#switch", text: "See the command" })]);
     }
     row.appendChild(el("a", { class: "textlink", href: "https://github.com/" + e.source }, [icon("code"), "Source"]));
     if (e.homepage) row.appendChild(el("a", { class: "textlink", href: e.homepage }, [icon("arrow-up-right"), "Homepage"]));
+    var stickOffer = x.installer ? "a USB installer from Windows or Linux, or from macOS (USB installer only)"
+      : "a USB stick to try it" + (x.eh.link ? " from Windows or Linux" : "");
     var context = el("div", { class: "context" }, x.mode === "none" ? [
       el("span", {}, [icon("laptop"), (e.architectures || []).join(", ")]),
       el("a", { href: "#verify" }, [icon("shield"), "Check the signature"])
     ] : [
-      el("span", {}, [icon("laptop"), (x.mode === "move" ? "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes" : "") : "Writes") +
-        (x.eh.link ? " a USB installer from " + (x.eh.link.indexOf("bootables=") >= 0 ? "Windows or Linux" : "Windows or Linux, or from macOS (USB installer only)") : "")]),
+      el("span", {}, [icon("laptop"), x.mode === "custom" ? "Installs from Windows or Linux, or writes " + stickOffer
+        : x.mode === "link" ? "Writes " + stickOffer
+        : "Installs from " + platformNames(x.eh.migratePlatforms) + (x.eh.link ? ", or writes " + stickOffer : "")]),
       el("a", { href: "#switch" }, [icon("terminal"), "Already running Linux like this?"])
     ]);
     return [row, hint, context];
@@ -858,7 +868,9 @@
 
   function installSection(e, x, similar) {
     var cmd = "sudo bootc switch " + e.ref;
-    var kids = [el("h2", { id: "install", text: "Install" })];
+    // A custom image has no button for it, but installs on this computer too.
+    var installs = !!x.eh.migrateLink || x.installer || x.mode === "custom" || x.mode === "none";
+    var kids = [el("h2", { id: "install", text: installs ? "Install" : "Try it" })];
     function refs() {
       return el("div", { class: "refs" }, [
         el("div", {}, [el("div", { class: "reflabel", text: "Image reference" }), cmdBlock(x.eh.imageRef, "image reference")]),
@@ -870,11 +882,12 @@
       var steps = [];
       if (x.eh.migrateLink) steps.push(el("p", { text: "On " + platformNames(x.eh.migratePlatforms) + ", Escape Hatch installs " + title(e) +
         " on the computer itself: no USB stick and no BIOS settings. It shows what will happen and asks before it changes anything." }));
-      if (x.eh.link) steps.push(el("p", { text: (x.eh.migrateLink ? "It can also write a USB installer for " : "Escape Hatch writes a USB installer for ") +
-        title(e) + (x.eh.link.indexOf("bootables=") >= 0 ? " from Windows or Linux." : " from Windows or Linux, or from macOS, where a USB installer is the only option.") }));
+      if (x.eh.link) steps.push(el("p", { text: (x.eh.migrateLink ? "It can also write " : "Escape Hatch writes ") + (x.installer
+        ? "a USB installer for " + title(e) + " from Windows or Linux, or from macOS, where a USB installer is the only option."
+        : "a USB stick from Windows or Linux that starts " + title(e) + " so you can try it. The stick may have no installer.") }));
       var usable = x.moveHere || x.buildHere;
       kids.push(el("div", { class: "installbox" }, [
-        el("div", { class: "ehtitle" }, [mark, "Install with Escape Hatch"])].concat(steps, [
+        el("div", { class: "ehtitle" }, [mark, installs ? "Install with Escape Hatch" : "Try it with Escape Hatch"])].concat(steps, [
         usable ? el("ol", {}, [
           el("li", {}, downloadStep(x)),
           el("li", { text: "Press a button below. Your browser asks to open Escape Hatch; allow it." }),
@@ -882,10 +895,10 @@
         ]) : null,
         el("div", { class: "actions" }, [
           x.moveHere ? el("a", { class: "btn", href: x.moveHere }, [icon("laptop"), "Install on this computer"]) : null,
-          x.buildHere ? el("a", { class: x.moveHere ? "btn ghost" : "btn", href: x.buildHere }, [icon("usb"), "Write a USB installer"]) : null,
+          x.buildHere ? el("a", { class: x.moveHere ? "btn ghost" : "btn", href: x.buildHere }, [icon("usb"), stickLabel(x)]) : null,
           el("a", { class: usable ? "btn ghost" : "btn", href: x.download }, [icon("download"), "All downloads"])
         ]),
-        el("p", { class: "note", text: "Escape Hatch checks this catalog's signature and the image's signature before it installs anything." })
+        el("p", { class: "note", text: "Escape Hatch checks this catalog's signature and the image's signature before it " + (installs ? "installs" : "writes") + " anything." })
       ])));
     } else if (x.mode === "custom") {
       kids.push(el("div", { class: "installbox" }, [
@@ -893,21 +906,29 @@
         el("p", { text: "Open Escape Hatch and choose a custom image. Paste this image reference, and enter " + x.eh.signedBy + " as the signer." }),
         refs(),
         el("div", { class: "actions" }, [el("a", { class: "btn", href: x.download }, [icon("download"), "Download Escape Hatch"])]),
-        el("p", { class: "note", text: "On Windows or Linux, Escape Hatch can install on this computer with no USB stick. On a Mac, it writes a USB installer; it cannot open Bootables listings yet." })
+        el("p", { class: "note", text: "On Windows or Linux, Escape Hatch can install on this computer with no USB stick. A USB stick made from a custom image starts the desktop so you can try it, and may have no installer." })
       ]));
     }
     if (x.mode === "none") {
       kids.push(el("div", { class: "installbox" }, [
-        el("div", { class: "ehtitle" }, [mark, "No guided install yet"]),
-        el("p", { text: "This desktop does not install with Escape Hatch, so installing it means typing commands on a computer that already runs a system like this. If this is your first Linux desktop, pick one with the guided install instead." }),
-        similar ? el("p", {}, ["A similar desktop with a guided install: ", el("a", { href: page(similar), text: title(similar) }), "."]) : null,
-        el("div", { class: "actions" }, [el("a", { class: "btn", href: "./?eh=1#images" }, [icon("compass"), "Desktops that install with Escape Hatch"])])
+        el("div", { class: "ehtitle" }, [mark, "No Escape Hatch support yet"]),
+        el("p", { text: "This desktop does not work with Escape Hatch, so installing it means typing commands on a computer that already runs a system like this. If this is your first Linux desktop, pick one that works with Escape Hatch instead." }),
+        similar ? el("p", {}, ["A similar desktop that works with Escape Hatch: ", el("a", { href: page(similar), text: title(similar) }), "."]) : null,
+        el("div", { class: "actions" }, [el("a", { class: "btn", href: "./?eh=1#images" }, [icon("compass"), "Desktops that work with Escape Hatch"])])
       ]));
     } else {
+      var stick = !!x.eh.link || x.mode === "custom";
+      var moving = "Install on this computer keeps your current system on the startup menu, but it is early software. ";
       kids.push(el("p", { class: "note beforeinstall" }, [
-        x.eh.migrateLink
-          ? "Before you install: back up files you care about. Install on this computer keeps your current system on the startup menu, but it is early software. A USB install usually replaces the system you have now. The computer restarts during either install. "
-          : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",
+        !x.installer
+          // A move-only listing has no stick to warn about.
+          ? (stick ? "Before you start" : "Before you install") + ": back up files you care about. " +
+            (stick ? "Writing a USB stick erases what is on it. If the stick has its own installer and you run it, it can replace the system you have now. " : "") +
+            (x.eh.migrateLink ? moving + "The computer restarts during that install. "
+              : x.mode === "custom" ? "Installing on this computer instead changes the system you have now. It is early software, and the computer restarts during that install. " : "")
+          : x.eh.migrateLink
+            ? "Before you install: back up files you care about. " + moving + "A USB install usually replaces the system you have now. The computer restarts during either install. "
+            : "Before you install: back up files you care about. A USB install usually replaces the system you have now, and the computer restarts during the install. ",
         el("a", { href: "start.html", text: "Trying Linux for the first time? Read this first" }), "."]));
     }
     kids.push(el("details", { class: "advanced" }, [

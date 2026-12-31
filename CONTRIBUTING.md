@@ -17,7 +17,7 @@ update it without waiting for anyone.
     (`cosign sign --yes "$IMAGE@$DIGEST"` with `id-token: write`), or
   - **a key pair**, with `cosign.pub` committed to your repository.
     If you sign without uploading to the public transparency log, add `transparencyLog: false` under `signature`.
-- Any architecture bootc supports. Tools that make installers (Escape Hatch among
+- Any architecture bootc supports. Tools that make USB sticks (Escape Hatch among
   them) may need amd64.
 
 ## Desktops that are not bootc images
@@ -255,7 +255,7 @@ summary says what changes if you pick that one.
 **Featuring.** The home page features desktops for first-time visitors. A
 desktop is eligible only when it is not experimental or pre-alpha, is
 actively maintained, passes its nightly checks, has screenshots, and
-installs with Escape Hatch from a button on its page. Among eligible
+opens in Escape Hatch from a button on its page. Among eligible
 desktops the site prefers the no-USB install. It also ranks a short,
 hand-picked list of broadly compatible, well-known projects higher
 (`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin Classic and Aurora).

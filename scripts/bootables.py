@@ -474,7 +474,7 @@ def check_listing(path: Path) -> dict:
     if missing:
         res["problems"].append(f"listed architectures not in the image: {', '.join(missing)}")
     if "amd64" not in res["architectures"]:
-        res["warnings"].append("no amd64 build: Escape Hatch can't make an installer for it")
+        res["warnings"].append("no amd64 build: Escape Hatch can't make a USB stick for it")
 
     digest_ref = f"{data['image']}@{res['digest']}"
     ok, signer, detail = cosign_verify(digest_ref, data["signature"])
@@ -1757,7 +1757,8 @@ def cmd_build(args) -> int:
                             # How the helper checks this image (escape-hatch#236).
                             "signer": eh_signer,
                             "download": ESCAPE_HATCH_DOWNLOAD,
-                            # Opens Escape Hatch on this image, ready to write a USB installer.
+                            # Opens Escape Hatch on this image, ready to write a USB stick
+                            # (an installer only for a target= link).
                             "link": link,
                             # Opens Escape Hatch on "Move this computer" with this image
                             # marked: no USB stick. Only for images Escape Hatch's own

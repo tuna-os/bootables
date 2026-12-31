@@ -17,7 +17,7 @@ class EmptySearch(unittest.TestCase):
 
 class EscapeHatchFilter(unittest.TestCase):
     def test_labelled_as_filter(self):
-        self.assertIn("Only images that install with Escape Hatch", APP)
+        self.assertIn('icon("download"), "Only images that', APP)
         self.assertNotIn('"Only Escape Hatch installs"', APP)
 
     def test_not_offered_on_servers_page(self):

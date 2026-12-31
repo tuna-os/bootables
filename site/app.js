@@ -26,11 +26,13 @@
     return "";
   }
   // The Escape Hatch file for this visitor's computer, or null when the system
-  // is unknown (a phone, say). ARM Linux gets the aarch64 Flatpak.
-  function ehFile(os) {
+  // is unknown (a phone, say). ARM Linux gets the aarch64 Flatpak. `arch` is
+  // the processor the visitor named in the picker; else it is guessed.
+  function ehFile(os, arch) {
     var a = EH_ASSETS[os];
     if (!a) return null;
-    if (os === "linux" && /aarch64|arm64/i.test((navigator.userAgent || "") + " " + (navigator.platform || "")))
+    var guess = (navigator.userAgent || "") + " " + (navigator.platform || "");
+    if (os === "linux" && (arch ? arch === "arm64" : /aarch64|arm64/i.test(guess)))
       return "TunaOS-Media-Writer-Linux-aarch64.flatpak";
     return a.file;
   }
@@ -239,9 +241,10 @@
   // option) or "none". The stick is an installer only for a build?target= link
   // (a TunaOS image). From a listing or a custom image it starts the system to
   // try it, and may have no installer (escape-hatch helper/PROTOCOL.md).
-  function ehInfo(e) {
+  // `forOS` is the system the visitor named in the picker; else it is guessed.
+  function ehInfo(e, forOS) {
     var eh = e.escapeHatch || {};
-    var os = visitorOS();
+    var os = forOS || visitorOS();
     // The button that works on this visitor's computer: a move where the
     // migrate catalog offers this system, and a USB stick everywhere,
     // except that Escape Hatch for Mac opens no Bootables listing yet.
@@ -264,10 +267,10 @@
       ", open it once, then press the button again. " + a.firstRun + " ",
       el("a", { href: x.download, text: "Other systems" }), " \u00b7 ", trustLink()];
   }
-  function downloadStep(x) {
+  function downloadStep(x, arch) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), ". ", trustLink()];
-    return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download Escape Hatch for " + a.name }),
+    return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os, arch), text: "Download Escape Hatch for " + a.name }),
       " and open it once. " + a.firstRun + " ", trustLink()];
   }
   function stickLabel(x) { return x.installer ? "Write a USB installer" : "Make a USB stick"; }
@@ -1196,5 +1199,7 @@
   }
   var SYSTEM_DESKTOPS = { gnome: "GNOME", kde: "KDE Plasma", xfce: "XFCE", cosmic: "COSMIC", lxqt: "LXQt", mate: "MATE" };
 
-  window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome };
+  window.Bootables = { browse: browse, detail: detail, systems: systems, chrome: chrome,
+    // For picker.js.
+    el: el, load: load, title: title, page: page, newcomerSafe: newcomerSafe, ehInfo: ehInfo, downloadStep: downloadStep };
 })();

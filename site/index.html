@@ -64,6 +64,9 @@
 <p>These are complete Linux desktops for your computer. Browse what they look like, pick one you like, and try or install it with Escape Hatch &mdash; a free app that walks you through it. On Windows or Linux, some desktops install alongside the system you have now, with no USB stick. Every desktop here is signed by the people who build it, and we check that signature every night.</p>
 <p class="newhere">Never installed Linux before? <a href="start.html">Start here: what happens to your files, your Windows, and how to go back</a>. On Windows? <a href="switch.html#windows">Read this before you download</a>.</p>
 </section>
+<section class="wrap picker" id="picker" aria-label="Find your first desktop">
+<noscript><p>The desktop picker needs JavaScript. <a href="start.html">Read what to know before you try Linux</a>.</p></noscript>
+</section>
 <section class="wrap bento" aria-label="Featured">
 <div class="featured has-arrows" id="featured" role="region" aria-roledescription="carousel" aria-label="Featured images"></div>
 <div class="bento-side">
@@ -137,6 +140,7 @@
 </footer>
 <script src="funnel.js"></script>
 <script src="app.js"></script>
-<script>Bootables.browse()</script>
+<script src="picker.js"></script>
+<script>Bootables.browse(); Bootables.picker()</script>
 </body>
 </html>

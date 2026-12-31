@@ -3,11 +3,9 @@
   "use strict";
   // A GoatCounter-style count URL. Empty: counting is off for everyone.
   var ENDPOINT = "";
-  // Names shared with Escape Hatch. picker_start, picker_complete,
-  // deeplink_success and deeplink_failure are reserved: a web page can't
-  // tell whether the app opened, and the front-page picker does not send the
-  // picker events yet.
-  var EVENTS = ["catalog_view", "desktop_view", "recommendation_shown", "recommendation_none",
+  // Names shared with Escape Hatch. deeplink_success and deeplink_failure are
+  // reserved: a web page can't tell whether the app opened.
+  var EVENTS = ["catalog_view", "desktop_view", "picker_start", "picker_complete", "recommendation_shown", "recommendation_none",
     "backup_checklist_view", "download_click", "deeplink_attempt"];
 
   function refused() { return !!navigator.globalPrivacyControl || navigator.doNotTrack === "1"; }

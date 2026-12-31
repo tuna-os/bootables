@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 # The same list as EVENTS in site/funnel.js; a test compares them.
-EVENTS = ["catalog_view", "desktop_view", "recommendation_shown", "recommendation_none",
+EVENTS = ["catalog_view", "desktop_view", "picker_start", "picker_complete", "recommendation_shown", "recommendation_none",
           "backup_checklist_view", "download_click", "deeplink_attempt"]
 SIDE = ["recommendation_shown", "recommendation_none", "backup_checklist_view"]
 
@@ -97,8 +97,10 @@ def drop_off(counts):
     """The lines naming the largest drop between comparable steps."""
     steps = [("`catalog_view`", counts["catalog_view"]), ("`desktop_view`", counts["desktop_view"]),
              ("leaving for the app", counts["download_click"] + counts["deeplink_attempt"])]
+    # The front-page questions are not a step between those above.
+    picker = tuple((f"`{name}`", counts[name]) for name in ("picker_start", "picker_complete"))
     lines, drops = [], []
-    for (before, earlier), (after, later) in zip(steps, steps[1:], strict=False):
+    for (before, earlier), (after, later) in [*zip(steps, steps[1:], strict=False), picker]:
         pair = f"{before} ({earlier}) to {after} ({later})"
         if not earlier:
             lines.append(f"Not enough data: {pair}.")

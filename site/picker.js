@@ -130,11 +130,23 @@
       el("p", {}, [el("a", { href: "start.html", text: "What to know before you try Linux" })])];
   }
 
+  // Counts a step once per page load: its name only, never an answer. funnel.js
+  // sends nothing unless the visitor turned counting on.
+  var counted = {};
+  function count(name) {
+    if (counted[name] || !window.Funnel) return;
+    counted[name] = true;
+    window.Funnel.send(name);
+  }
+
   function picker() {
     var root = document.getElementById("picker");
     var a = {}, path = "", ticked = {}, data = null;
     var questions = el("form", {}, QUESTIONS.map(function (q) {
-      return radios(q[0], q[1], q[2], "", function (v) { a[q[0]] = v; path = ""; ticked = {}; result(); });
+      return radios(q[0], q[1], q[2], "", function (v) {
+        count("picker_start");
+        a[q[0]] = v; path = ""; ticked = {}; result();
+      });
     }));
     var out = el("div", { "aria-live": "polite" });
     var next = el("div", {});
@@ -163,6 +175,7 @@
         next.appendChild(el("label", {}, [input, el("span", { text: t })]));
       });
       next.appendChild(box);
+      count("backup_checklist_view");
       step();
     }
     function result() {
@@ -170,6 +183,8 @@
       next.textContent = "";
       if (!data || !QUESTIONS.every(function (q) { return a[q[0]]; })) return;
       var found = data.found = recommend(data.entries, a);
+      count("picker_complete");
+      count(found ? "recommendation_shown" : "recommendation_none");
       if (!found) {
         noSafeOption(a, data.entries).forEach(function (n) { out.appendChild(n); });
         return;
@@ -193,7 +208,9 @@
         path, function (v) { path = v; ticked = {}; install(); }));
     }
     root.appendChild(el("h2", { text: "Find your first desktop" }));
-    root.appendChild(el("p", { text: "Answer six questions. Nothing is changed or sent anywhere." }));
+    root.appendChild(el("p", {}, ["Answer six questions. Nothing on your computer is changed, and your answers stay in this browser. " +
+      "Only if you turned on counting, the names of the steps you reach are counted, without saying who you are, as described on the ",
+      el("a", { href: "privacy.html", text: "privacy page" }), "."]));
     root.appendChild(questions);
     root.appendChild(out);
     root.appendChild(next);

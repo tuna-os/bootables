@@ -741,3 +741,16 @@ dialog.lightbox .lbprev { left: 0.75rem; } dialog.lightbox .lbnext { right: 0.75
 .rules { margin: 0; padding-left: 1.1rem; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .rules li + li { margin-top: 0.3rem; }
 .rules strong { color: var(--ink); }
+
+/* Front-door picker (picker.js) */
+.picker { padding-bottom: 2rem; }
+.picker > * { max-width: 46rem; }
+.picker h2 { margin-top: 1.25rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.picker p, .picker ul { margin-top: 0.5rem; color: var(--ink-soft); font-size: 15px; line-height: 1.6; }
+.picker fieldset { margin: 0.875rem 0 0; padding: 0; border: 0; }
+.picker legend { font-weight: 600; font-size: 15px; }
+.picker label { display: flex; align-items: flex-start; gap: 0.625rem; margin-top: 0.375rem; padding: 0.625rem 0.875rem; border: 1px solid var(--line); border-radius: 0.75rem; cursor: pointer; font-size: 14.5px; }
+.picker label input { margin-top: 0.3rem; accent-color: var(--brand-solid); }
+.picker label:focus-within { border-color: var(--brand); }
+.picker .choices { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.picker .btn { margin: 0.75rem 0.5rem 0 0; }

@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import bootables  # noqa: E402
@@ -41,7 +43,7 @@ def temp_dir(test: unittest.TestCase) -> Path:
 
 
 class Build(unittest.TestCase):
-    def build(self, listings: list[dict], statuses: dict, previous: tuple = ()) -> dict:
+    def build(self, listings: list[dict], statuses: dict, previous: tuple = (), no_download: bool = True) -> dict:
         root = temp_dir(self)
         (root / "site").mkdir()
         (root / "schema").mkdir()
@@ -52,12 +54,13 @@ class Build(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / "image.yml").write_text(json.dumps(data))  # JSON is valid YAML
             for shot in data.get("screenshots", []):
-                (folder / shot["file"]).write_bytes(b"png")
+                if "file" in shot:
+                    (folder / shot["file"]).write_bytes(b"png")
         (root / "status.json").write_text(json.dumps(statuses))
         (root / "v1").mkdir()
         (root / "v1" / "catalog.json").write_text(json.dumps({"entries": list(previous)}))
         args = argparse.Namespace(status=str(root / "status.json"), previous=(root / "v1" / "catalog.json").as_uri(),
-                                  out=str(root / "out"), no_download=True, vm_shots=None)
+                                  out=str(root / "out"), no_download=no_download, vm_shots=None)
         with mock.patch.multiple(bootables, ROOT=root, IMAGES=root / "images",
                                  escape_hatch_targets=lambda: {}, escape_hatch_moves=lambda: {}), \
                 mock.patch.object(bootables.systems, "catalog", return_value=[]), \
@@ -107,6 +110,15 @@ class Build(unittest.TestCase):
             self.assertEqual((out[id_]["screenshotsFrom"], out[id_]["screenshotsFromName"]), (donor, name))
         self.assertEqual(out["kde"]["screenshots"], [])
         self.assertNotIn("screenshotsFrom", out["kde"])
+
+    def test_the_same_linked_screenshot_url_twice_builds(self):
+        url = "https://example.org/shot.png"
+        shots = [{"url": url, "caption": c, "credit": "o"} for c in ("one", "two")]
+        png = io.BytesIO()
+        Image.new("RGB", (800, 600)).save(png, "PNG")
+        with mock.patch.object(bootables, "download_image", return_value=png.getvalue()):
+            out = self.build([listing("aa", screenshots=shots)], {"aa": status()}, no_download=False)
+        self.assertEqual([s["caption"] for s in out["aa"]["screenshots"]], ["one", "two"])
 
 
 class Helpers(unittest.TestCase):

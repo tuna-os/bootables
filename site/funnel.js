@@ -29,7 +29,9 @@
     var a = ev.target.closest && ev.target.closest("a[href]");
     if (!a) return;
     if (/^tunaos-media-writer:/.test(a.href)) send("deeplink_attempt");
-    else if (/github\.com\/tuna-os\/escape-hatch\/releases(?=[\/?#]|$)/.test(a.href)) send("download_click");
+    // The checksum and signing lists on the trust page are not downloads of the app.
+    else if (/github\.com\/tuna-os\/escape-hatch\/releases(?=[\/?#]|$)/.test(a.href) &&
+      !/\/(SHA256SUMS|signing\.json)$/.test(a.href)) send("download_click");
   });
 
   var backup = document.querySelector("[data-funnel-backup]");

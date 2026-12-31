@@ -14,7 +14,7 @@
     windows: { name: "Windows", file: "TunaOS-Media-Writer-Windows-x64.msi",
       firstRun: "If Windows says it protected your PC, choose More info, then Run anyway." },
     macos: { name: "macOS", file: "TunaOS-Media-Writer-macOS.dmg",
-      firstRun: "The first time, right-click Escape Hatch in Applications and choose Open." },
+      firstRun: "If macOS blocks it, open System Settings, Privacy & Security, and choose Open Anyway." },
     linux: { name: "Linux", file: "TunaOS-Media-Writer-Linux-x86_64.flatpak",
       firstRun: "Open the file to install it with your software center." }
   };
@@ -252,22 +252,23 @@
       mode: eh.migrateLink ? "move" : eh.link ? "link" : eh.available ? "custom" : "none",
       download: eh.download || EH_DOWNLOAD };
   }
+  function trustLink() { return el("a", { href: "trust.html", text: "Is this download safe?" }); }
   // "Get Escape Hatch" for this visitor's computer: the file itself, and what to
   // do the first time it opens. The release page when the system is unknown.
   function downloadHint(x) {
     var a = EH_ASSETS[x.os];
     if (!a) return ["Don't have Escape Hatch? ", el("a", { href: x.download, text: "Download it" }),
-      x.installer ? " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again."
-        : " for Windows or Linux" + (x.eh.migrateLink ? " to install on this computer" : "") + ", then press the button again."];
+      x.installer ? " for Windows or Linux to install on this computer, or for macOS to write a USB installer only (macOS cannot install on the computer itself), then press the button again. "
+        : " for Windows or Linux" + (x.eh.migrateLink ? " to install on this computer" : "") + ", then press the button again. ", trustLink()];
     return ["Don't have Escape Hatch? ", el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download it for " + a.name }),
       ", open it once, then press the button again. " + a.firstRun + " ",
-      el("a", { href: x.download, text: "Other systems" })];
+      el("a", { href: x.download, text: "Other systems" }), " \u00b7 ", trustLink()];
   }
   function downloadStep(x) {
     var a = EH_ASSETS[x.os];
-    if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), "."];
+    if (!a) return ["Download Escape Hatch for your computer from ", el("a", { href: x.download, text: "its release page" }), ". ", trustLink()];
     return [el("a", { href: x.download.replace(/\/?$/, "/download/") + ehFile(x.os), text: "Download Escape Hatch for " + a.name }),
-      " and open it once. " + a.firstRun];
+      " and open it once. " + a.firstRun + " ", trustLink()];
   }
   function stickLabel(x) { return x.installer ? "Write a USB installer" : "Make a USB stick"; }
   function platformNames(list) {
@@ -837,13 +838,13 @@
         : "Escape Hatch writes a USB stick that starts " + title(e) + " so you can try it. It may have no installer. ")].concat(downloadHint(x)));
     } else if (x.mode === "move" || x.mode === "link") {
       row.appendChild(el("a", { class: "install", href: x.download }, [icon("download"), "Get Escape Hatch"]));
-      hint = el("p", { class: "ehhint" }, [x.eh.migrateLink
+      hint = el("p", { class: "ehhint" }, [(x.eh.migrateLink
         ? "Escape Hatch installs " + title(e) + " from " + platformNames(x.eh.migratePlatforms) + ". Open this page there."
-        : "Escape Hatch for Mac can't open this image yet. Open this page on Windows or Linux."]);
+        : "Escape Hatch for Mac can't open this image yet. Open this page on Windows or Linux.") + " ", trustLink()]);
     } else if (x.mode === "custom") {
       row.appendChild(el("a", { class: "install", href: x.download }, [icon("usb"), "Get Escape Hatch"]));
       hint = el("p", { class: "ehhint" }, ["Download Escape Hatch, then add this desktop as a custom image. On Windows or Linux it can install on this computer. A USB stick made from it starts the desktop so you can try it, and may have no installer. ",
-        el("a", { href: "#install", text: "See how" })]);
+        el("a", { href: "#install", text: "See how" }), " \u00b7 ", trustLink()]);
     } else {
       var b = el("button", { type: "button", class: "install" }, [icon("copy"), el("span", { "data-label": true, text: "Copy install command" })]);
       b.addEventListener("click", function () { copyText(cmd, b); });
@@ -902,7 +903,9 @@
           x.buildHere ? el("a", { class: x.moveHere ? "btn ghost" : "btn", href: x.buildHere }, [icon("usb"), stickLabel(x)]) : null,
           el("a", { class: usable ? "btn ghost" : "btn", href: x.download }, [icon("download"), "All downloads"])
         ]),
-        el("p", { class: "note", text: "Escape Hatch checks this catalog's signature and the image's signature before it " + (installs ? "installs" : "writes") + " anything." })
+        // With a button that works here, the download step above has the link.
+        el("p", { class: "note" }, ["Escape Hatch checks this catalog's signature and the image's signature before it " + (installs ? "installs" : "writes") + " anything.",
+          usable ? null : " ", usable ? null : trustLink()])
       ])));
     } else if (x.mode === "custom") {
       kids.push(el("div", { class: "installbox" }, [
@@ -910,7 +913,7 @@
         el("p", { text: "Open Escape Hatch and choose a custom image. Paste this image reference, and enter " + x.eh.signedBy + " as the signer." }),
         refs(),
         el("div", { class: "actions" }, [el("a", { class: "btn", href: x.download }, [icon("download"), "Download Escape Hatch"])]),
-        el("p", { class: "note", text: "On Windows or Linux, Escape Hatch can install on this computer with no USB stick. A USB stick made from a custom image starts the desktop so you can try it, and may have no installer." })
+        el("p", { class: "note" }, ["On Windows or Linux, Escape Hatch can install on this computer with no USB stick. A USB stick made from a custom image starts the desktop so you can try it, and may have no installer. ", trustLink()])
       ]));
     }
     if (x.mode === "none") {
@@ -1113,7 +1116,7 @@
     var x = { os: visitorOS(), download: EH_DOWNLOAD };
     return el("p", { class: "ehhint" }, ["\"Write a USB installer\" opens Escape Hatch, which downloads the project's own installer and checks that it arrived intact. "]
       .concat(EH_ASSETS[x.os] ? downloadHint(x) : ["Don't have Escape Hatch? ",
-        el("a", { href: x.download, text: "Download it" }), " for your computer, open it once, then press the button again."]));
+        el("a", { href: x.download, text: "Download it" }), " for your computer, open it once, then press the button again. ", trustLink()]));
   }
   function systems() {
     chrome();

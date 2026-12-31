@@ -255,7 +255,7 @@ summary says what changes if you pick that one.
 **Featuring.** The home page features desktops for first-time visitors. A
 desktop is eligible only when it is not experimental or pre-alpha, is
 actively maintained, passes its nightly checks, has screenshots, and
-installs with Escape Hatch from a button on its page. Among eligible
+opens in Escape Hatch from a button on its page. Among eligible
 desktops the site prefers the no-USB install. It also ranks a short,
 hand-picked list of broadly compatible, well-known projects higher
 (`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin Classic and Aurora).

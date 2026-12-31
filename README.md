@@ -61,7 +61,7 @@ has an `escapeHatch` block:
 | `available` | Escape Hatch's helper can check this image: it passed its check, it has an amd64 build, it is on ghcr.io or quay.io, and its signer can be named below. |
 | `imageRef` | The image pinned to the digest the catalog checked. |
 | `signer` | The signer as the helper names it ([escape-hatch#236](https://github.com/tuna-os/escape-hatch/issues/236)): `{"keyless": "OWNER/REPO[@BRANCH]"}` or `{"key": "OWNER/REPO@BRANCH:PATH", "keySha256": "HEX"}`, with the helper flags in `args`. |
-| `link` | Opens Escape Hatch ready to write a USB installer: `tunaos-media-writer://build?target=ID` for an image Escape Hatch builds itself, else `tunaos-media-writer://build?bootables=OWNER%2FID`. |
+| `link` | Opens Escape Hatch ready to write a USB stick: `tunaos-media-writer://build?target=ID` for an image Escape Hatch builds itself, whose stick is an installer, else `tunaos-media-writer://build?bootables=OWNER%2FID`, whose stick starts the system to try it and may have no installer. |
 | `migrateLink` | Opens Escape Hatch on "Move this computer" with the image marked, so it installs with no USB stick: `tunaos-media-writer://migrate?image=ID`. Only for an image in Escape Hatch's own migrate catalog. |
 | `migratePlatforms` | Where that move is offered: `linux`, `windows`. |
 | `reason` | Why `available` is false. |

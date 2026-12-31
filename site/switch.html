@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Coming from Windows - Bootables</title>
-<meta name="description" content="Before you switch from Windows: what is carried across, what is not, what to back up, and how to go back.">
+<title>Coming from Windows, Mac or Linux - Bootables</title>
+<meta name="description" content="Before you switch from Windows, a Mac or Linux: what is carried across, what is not, what to back up, and how to go back.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
@@ -59,8 +59,12 @@
 </div></div></div>
 </header>
 <main id="main">
+<section class="wrap pagehead">
+<h1>Before you switch</h1>
+<p>What happens to your files, what to back up and how to go back depend on the system you have now. Pick yours: <a href="#windows">Windows</a>, <a href="#mac">Mac</a> or <a href="#linux">Linux</a>.</p>
+</section>
 <section class="wrap pagehead" id="windows">
-<h1>Coming from Windows</h1>
+<h2>Coming from Windows</h2>
 <p>Read this before you download. It is about <strong>Install on this computer</strong>. A USB installer is different: it usually erases the disk, and Windows and your files go with it.</p>
 <p><strong>Print this page</strong> or save it to your phone, so you have the steps if the new desktop does not start. Escape Hatch is early (alpha) software. <strong>Proven in a virtual machine</strong> means a test passed on a simulated PC, not on a real one. <strong>Unproven</strong> means we know of no passing test run: do not rely on it.</p>
 </section>
@@ -100,6 +104,94 @@
 <li data-claim>Your Linux disk is kept unless you select <strong>Also delete my Linux data</strong> there. Copy anything you made in Linux first. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
 <li data-claim>If you moved Linux to its own partitions, a plain uninstall refuses. Manage then has a check box that deletes Linux and gives the space back to Windows. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/status.md">Escape Hatch test record</a>).</li>
 </ol>
+</section>
+<section class="wrap pagehead" id="mac">
+<h2>Coming from a Mac</h2>
+<p>Read this before you download. From this site, a desktop on a Mac means writing a USB stick. The catalog's USB installers are for Intel/AMD or ARM PCs and <strong>do not start on a Mac with Apple silicon</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/macos/docs/gui-walkthrough.md">Mac walkthrough</a>).</p>
+<p><strong>Print this page</strong> or save it to your phone before you start. <strong>Unproven</strong> means we know of no passing test run: do not rely on it.</p>
+</section>
+<section class="wrap faq" aria-label="Coming from a Mac">
+<h2>What can run on your Mac</h2>
+<ul>
+<li data-claim><b>Intel Mac:</b> starting one of these USB installers on an Intel Mac is <strong>Unproven</strong>. Escape Hatch has no engine that installs beside macOS on an Intel Mac (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/macos/docs/MIGRATION.md">Mac design notes</a>).</li>
+<li data-claim><b>M1 or M2 Mac:</b> Escape Hatch also has a move that installs beside macOS, for listed models only. It has had no run on real hardware: <strong>Unproven</strong>, do not rely on it (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/macos/README.md">Mac readme</a>, <a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/macos/docs/gui-walkthrough.md">Mac walkthrough</a>, <a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>). <a href="https://github.com/tuna-os/escape-hatch/issues/141">Follow its status (issue 141)</a>.</li>
+<li data-claim><b>M3 or newer Mac:</b> not supported (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/macos/docs/MIGRATION.md">Mac design notes</a>).</li>
+</ul>
+<h2>What comes across</h2>
+<p><strong>Nothing is carried across from macOS today.</strong> Plan to copy back what you need from your backup.</p>
+<ul>
+<li data-claim><b>Files:</b> not carried across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">Files: Absent</a>).</li>
+<li data-claim><b>Password and account:</b> your macOS account and password do not come across. You make a new account (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+<li data-claim><b>Wi-Fi:</b> saved networks and passwords are not carried across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+<li data-claim><b>Wallpaper</b> and appearance settings: not carried across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+<li data-claim><b>Browser:</b> bookmarks, history and saved passwords are not carried across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>). Export them first.</li>
+<li data-claim><b>Apps:</b> Mac apps do not come across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+<li data-claim><b>Dotfiles</b>, SSH keys and developer settings: not carried across (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+</ul>
+<h2>Back up before you install</h2>
+<ul class="checklist">
+<li><label><input type="checkbox"> Copy your files to an external drive or cloud storage, including files that are only in iCloud. Open a few from the copy.</label></li>
+<li><label><input type="checkbox"> Export your browser bookmarks and passwords.</label></li>
+<li><label><input type="checkbox"> Write down or export your other passwords, recovery keys, license keys and Wi-Fi password.</label></li>
+<li><label><input type="checkbox"> Make a Time Machine backup on a separate drive, then unplug it.</label></li>
+<li><label><input type="checkbox"> Look up Apple's recovery steps for your Mac model, and print them.</label></li>
+</ul>
+<h2>Go back to macOS</h2>
+<p>Escape Hatch has no undo on a Mac (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>). Look up Apple's recovery steps before you start.</p>
+<ol>
+<li data-claim>Restoring or reinstalling macOS through macOS Recovery, then restoring your Time Machine or file backup: <strong>Unproven</strong>.</li>
+</ol>
+<h2>Remove the new desktop</h2>
+<ol>
+<li data-claim>Removing the Linux partitions and giving the space back to macOS: <strong>Unproven</strong>. Escape Hatch has no button for it (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>).</li>
+</ol>
+</section>
+<section class="wrap pagehead" id="linux">
+<h2>Coming from Linux</h2>
+<p>Read this before you download. There are two routes (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">status</a>). <strong>Move This Computer to a New System</strong> works from bootc systems and from some package-based ones (Fedora, Ubuntu, Arch), and only for some pairs of old and new system. Anything else uses a USB installer, which usually erases the disk, with your files on it (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>).</p>
+<p><strong>Print this page</strong> or save it to your phone before you start. <strong>Proven in a virtual machine</strong> means a test passed on a simulated PC, not on a real one. <strong>Unproven</strong> means we know of no passing test run: do not rely on it.</p>
+</section>
+<section class="wrap faq" aria-label="Coming from Linux">
+<h2>Which moves have been run</h2>
+<ul>
+<li data-claim>Fedora Cloud to <code>bonito:gnome</code>, moved with the app: Proven in a virtual machine, runs <a href="https://github.com/tuna-os/escape-hatch/actions/runs/52837887212">52837887212</a> (then Go Back) and <a href="https://github.com/tuna-os/escape-hatch/actions/runs/52837909269">52837909269</a> (then Remove) (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
+<li data-claim><code>bluefin:stable</code> to <code>dakota:stable</code>, moved with the app: Proven in a virtual machine, run <a href="https://github.com/tuna-os/escape-hatch/actions/runs/52837930881">52837930881</a>, with Go Back (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
+<li data-claim>Any other pair from the app, including Fedora Workstation or Ubuntu desktop: <strong>Unproven</strong>.</li>
+<li data-claim>A package-based system with an encrypted disk or LVM, or started in BIOS mode, is refused; support for these is <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/docs/support-matrix.md">support table</a>).</li>
+</ul>
+<h2>What comes across</h2>
+<p>These are about a move, not a USB installer. The runs above do not show that each item below arrives.</p>
+<ul>
+<li data-claim><b>Files:</b> the app says they stay (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>). On the move from an image-based (ostree) system to the newer composefs kind, the engine guide says home folders and <code>/var</code> are kept (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/README.md#whats-preserved">engine guide</a>). On other moves: <strong>Unproven</strong>.</li>
+<li data-claim><b>Password and account:</b> the app says accounts stay (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>). The engine guide says so for the ostree to composefs move (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/README.md#whats-preserved">engine guide</a>). On other moves: <strong>Unproven</strong>.</li>
+<li data-claim><b>Wi-Fi:</b> saved networks on any move: <strong>Unproven</strong>. Write the password down.</li>
+<li data-claim><b>Wallpaper</b> and desktop settings: the engine guide lists wallpapers for the ostree to composefs move only (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/README.md#whats-preserved">engine guide</a>). On other moves: <strong>Unproven</strong>. A change of base or desktop can lose or change settings (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>).</li>
+<li data-claim><b>Browser:</b> profiles, bookmarks and saved passwords: <strong>Unproven</strong>. Export them first.</li>
+<li data-claim><b>Apps:</b> the app says apps from Flathub stay, and that programs installed with a package-based system's own package manager do not move over (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>). That your Flathub apps run afterwards: <strong>Unproven</strong>.</li>
+<li data-claim><b>Dotfiles</b> and SSH keys: the engine guide says they are kept on the ostree to composefs move (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/README.md#whats-preserved">engine guide</a>). On other moves: <strong>Unproven</strong>.</li>
+</ul>
+<h2>Back up before you install</h2>
+<ul class="checklist">
+<li><label><input type="checkbox"> Copy your home folder, including hidden files and SSH keys, to an external drive or cloud storage. Open a few files from the copy.</label></li>
+<li><label><input type="checkbox"> Export your browser bookmarks and passwords.</label></li>
+<li><label><input type="checkbox"> Write down your Wi-Fi password, disk encryption passphrase and the sign-ins you need.</label></li>
+<li><label><input type="checkbox"> Save a list of the programs you installed, and copy any settings you changed in <code>/etc</code>.</label></li>
+<li><label><input type="checkbox"> Make a USB installer for your current system on a separate, empty stick. Everything on that stick is erased.</label></li>
+</ul>
+<h2>Go back to your old system</h2>
+<p>The way back depends on how you moved.</p>
+<ul>
+<li data-claim><b>From a package-based system:</b> when the computer starts, pick <strong>Previous system</strong> on the boot menu. A test started it once in a virtual machine, but choosing it by hand is <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/bootc-migrate/docs/support-matrix.md">support table</a>). The app's <strong>Go Back</strong> is Proven in a virtual machine, run 52837887212 (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
+<li data-claim><b>From ostree to composefs:</b> the old system is <strong>not</strong> in the new boot menu. Open Escape Hatch in the new system and choose <strong>Go Back</strong>: Proven in a virtual machine, run 52837930881 (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
+<li data-claim><b>From ostree to composefs, if the new system does not start:</b> there is no proven way back. Choosing the old system from your computer's own startup menu is <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>).</li>
+<li data-claim><b>Other moves:</b> the app says the old system stays in the boot menu as the previous entry. Going back that way after a move from the app: <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>).</li>
+<li data-claim><b>After a USB installer</b> that erased the disk, the old system is gone. Reinstalling it and restoring your backup is <strong>Unproven</strong>.</li>
+</ul>
+<h2>Remove the old or new system</h2>
+<ul>
+<li data-claim><b>Remove the Previous System</b> in the app is one-way: afterwards you cannot go back (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/linux/tunaos_media_writer/strings.py">the app's text</a>). From a package-based system: Proven in a virtual machine, run 52837909269 (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>). After other moves: <strong>Unproven</strong>.</li>
+<li data-claim>Removing the new system after you have gone back to the old one: <strong>Unproven</strong>. We know of no steps for it.</li>
+</ul>
 <p class="faq-cta"><a class="btn" href="./#images">Browse desktops to try</a></p>
 </section>
 </main>

@@ -922,7 +922,7 @@
       ]));
     } else {
       var stick = !!x.eh.link || x.mode === "custom";
-      var moving = "Install on this computer keeps your current system on the startup menu, but it is early software. ";
+      var moving = "Install on this computer keeps your current system, but it is early software. ";
       kids.push(el("p", { class: "note beforeinstall" }, [
         !x.installer
           // A move-only listing has no stick to warn about.

@@ -66,14 +66,15 @@
 </section>
 <section class="wrap faq" aria-label="Coming from Windows">
 <h2>What comes across</h2>
+<p>"Proven" here rests on one test run, <a href="https://github.com/tuna-os/wootc/actions/runs/44911373316">44911373316</a> (November 2026): one desktop (<code>bluefin:stable</code>), a virtual machine and made-up test data. Your desktop, your PC and the version you download may behave differently.</p>
 <ul>
-<li data-claim><b>Files</b> in Documents, Desktop, Pictures, Downloads, Music and Videos: proven in a virtual machine, in older tests of some desktops (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/status.md">test matrix</a>). At first they stay on the Windows drive, so a file you change or delete in Linux can be changed or deleted in Windows too.</li>
-<li data-claim><b>Password and account:</b> your Windows password does not come across. You choose a new one for a new account. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">test plan</a>).</li>
-<li data-claim><b>Wi-Fi:</b> saved networks are meant to be copied; work or school networks may ask you to sign in again. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>).</li>
-<li data-claim><b>Wallpaper</b> and colours: copied only with "Make it feel like Windows" selected, on some desktops. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>).</li>
-<li data-claim><b>Browser</b> bookmarks, history and saved passwords: <strong>Unproven</strong>, and the app may offer no way to import them from this PC. Export them yourself.</li>
-<li data-claim><b>Apps:</b> Windows programs do not come across. Escape Hatch can install the Linux versions of some. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>).</li>
-<li data-claim><b>Dotfiles</b> and developer settings: some public SSH keys and Git settings are meant to be copied, private keys are not. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>).</li>
+<li data-claim><b>Files</b> in Documents, Desktop, Pictures, Downloads, Music and Videos: Proven in a virtual machine (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>). At first they stay on the Windows drive, so a file you change or delete in Linux is changed or deleted in Windows too.</li>
+<li data-claim><b>Password and account:</b> your Windows password does not come across. You choose a new one in the Windows app for a new Linux account. Proven in a virtual machine: the new password signs in and a wrong one is refused (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>).</li>
+<li data-claim><b>Wi-Fi:</b> Proven in a virtual machine: saved networks are set up in Linux, but connecting was not tested, nor was reading them out of Windows (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>). Work or school (enterprise) networks are not copied; expect to set them up again.</li>
+<li data-claim><b>Wallpaper</b>, dark mode and accent colour: copied only with "Make it feel like Windows" selected, on some desktops. Proven in a virtual machine for the current wallpaper and colours (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>). Your other saved wallpapers: <strong>Unproven</strong>. A standard (not administrator) Windows account does not copy the look (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#install-from-a-standard-account">Escape Hatch guide</a>).</li>
+<li data-claim><b>Browser:</b> the guide says Firefox, Chrome and Edge are imported at the first Linux start. Firefox brings a whole profile, which can include saved passwords. Chrome and Edge bring bookmarks and history; their saved passwords and sign-ins have extra limits, so do not count on them (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>). Proven in a virtual machine when the test ran the import itself (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>). That it starts by itself: <strong>Unproven</strong>. Export your bookmarks and passwords anyway.</li>
+<li data-claim><b>Apps:</b> Windows programs do not come across. Escape Hatch can download the Linux versions of some, which needs a network connection. Proven in a virtual machine for the apps the test selected (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/e2e-coverage.md">what was tested</a>).</li>
+<li data-claim><b>Dotfiles</b> and developer settings: public SSH keys, SSH settings and a few Git settings are meant to be copied, private keys are not. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#4-bring-your-stuff-over">Escape Hatch guide</a>).</li>
 </ul>
 <h2>Back up before you install</h2>
 <ul class="checklist">
@@ -81,19 +82,23 @@
 <li><label><input type="checkbox"> Export your browser bookmarks and passwords.</label></li>
 <li><label><input type="checkbox"> Write down your Wi-Fi password and the sign-ins and license keys you need.</label></li>
 <li><label><input type="checkbox"> Save your BitLocker recovery key if your drive has one. The alpha does not install on an encrypted drive.</label></li>
-<li><label><input type="checkbox"> Search the Start menu for "Create a recovery drive" and make one.</label></li>
+<li><label><input type="checkbox"> Unplug your backup drive. Then search the Start menu for "Create a recovery drive" and make one on a separate, empty USB stick. Everything on that stick is erased, so use one that is not your backup drive.</label></li>
 </ul>
 <h2>Go back to Windows</h2>
-<p>These steps do not need the new desktop to start.</p>
+<p>These steps do not need the new desktop to start. Try them in order.</p>
 <ol>
-<li data-claim>Restart. On the menu that appears, pick <strong>Windows Boot Manager</strong>. Windows stays the default: proven in a virtual machine (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
-<li data-claim>No menu, or Windows does not start from it? Open your PC's own startup menu (the key differs by maker; look it up now and write it here: ______) and pick Windows Boot Manager. <strong>Unproven</strong> on real PCs (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/status.md">Escape Hatch test record</a>).</li>
+<li data-claim>Restart and wait. Windows should start by itself, because it stays the default: proven in a virtual machine (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/docs/migrators.md#where-each-app-stands">test runs</a>).</li>
+<li data-claim>If a menu appears, pick <strong>Windows Boot Manager</strong>. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#10-troubleshooting">Escape Hatch guide</a>).</li>
+<li data-claim>Windows does not start? Open your PC's own startup menu (the key differs by maker; look it up now and write it here: ______) and pick Windows Boot Manager. <strong>Unproven</strong>.</li>
+<li data-claim>Still no Windows? Start the PC from your recovery drive, using the same startup menu, and follow its repair options. <strong>Unproven</strong>.</li>
 </ol>
-<p>If Escape Hatch offers <strong>Replace Windows</strong>, know that it removes Windows: these steps will no longer work.</p>
+<p>If Escape Hatch offers <strong>Replace Windows</strong>, know that it leads to removing Windows. Once Windows is removed, these steps no longer work.</p>
 <h2>Remove the new desktop</h2>
 <ol>
-<li data-claim>In Windows, open Settings, Apps, Installed apps. Choose the TunaOS entry, then <strong>Uninstall</strong>. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
-<li data-claim>Your Linux disk is kept unless you select <strong>Also delete my Linux data</strong>. Copy anything you made in Linux first. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
+<li data-claim>In Windows, open Settings, Apps, Installed apps. Look for the name of the app you installed (some older versions show as TunaOS) and open it. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
+<li data-claim>On the app's <strong>Manage</strong> screen, choose <strong>Uninstall</strong>. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
+<li data-claim>Your Linux disk is kept unless you select <strong>Also delete my Linux data</strong> there. Copy anything you made in Linux first. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/user-guide.md#9-uninstall--put-everything-back">uninstall guide</a>).</li>
+<li data-claim>If you moved Linux to its own partitions, a plain uninstall refuses. Manage then has a check box that deletes Linux and gives the space back to Windows. <strong>Unproven</strong> (<a href="https://github.com/tuna-os/escape-hatch/blob/66500783f97b0a3544a4a482ae9bbff697a43047/windows/docs/status.md">Escape Hatch test record</a>).</li>
 </ol>
 <p class="faq-cta"><a class="btn" href="./#images">Browse desktops to try</a></p>
 </section>
@@ -120,9 +125,11 @@
 <div><h2>Project</h2><ul>
 <li><a href="https://github.com/tuna-os/bootables">GitHub</a></li>
 <li><a href="https://github.com/tuna-os/bootables/issues">Report a problem</a></li>
+<li><a href="privacy.html">Privacy</a></li>
 </ul></div>
 </div>
 </footer>
+<script src="funnel.js"></script>
 <script src="app.js"></script>
 <script>Bootables.chrome()</script>
 </body>

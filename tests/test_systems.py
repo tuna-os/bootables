@@ -205,7 +205,8 @@ class Token(unittest.TestCase):
 class Catalog(unittest.TestCase):
     def test_kept_apart_from_the_images(self):
         """Installers read `entries` and install them with bootc."""
-        with mock.patch.object(systems, "resolve_installer", return_value={"name": "x.iso"}):
+        with mock.patch.object(systems, "resolve_installer", return_value={"name": "x.iso"}), \
+                mock.patch.object(systems, "request"):
             listed = systems.catalog(None, Path("unused"), lambda *a: [])
         self.assertEqual({s["id"] for s in listed}, {p.stem for p in systems.paths()})
         for s in listed:
@@ -241,11 +242,45 @@ class Catalog(unittest.TestCase):
 
     def test_a_project_site_that_is_down_keeps_the_last_installer(self):
         last = {"name": "last.iso"}
-        with mock.patch.object(systems, "resolve_installer", side_effect=OSError("down")), mock.patch("builtins.print"):
+        with mock.patch.object(systems, "resolve_installer", side_effect=OSError("down")), mock.patch("builtins.print"), \
+                mock.patch.object(systems, "request"):
             listed = systems.catalog(None, Path("unused"), lambda *a: [],
                                      {"systems": [{"id": "vanilla-os", "installer": last}]})
         got = {s["id"]: s["installer"] for s in listed}
         self.assertEqual((got["vanilla-os"], got["shanios"]), (last, None))
+
+    def t0(self, resolve_error=None, page_error=None):
+        """The systems after a build, and what was asked for and printed."""
+        with mock.patch.object(systems, "resolve_installer", side_effect=resolve_error, return_value={"name": "x"}), \
+                mock.patch.object(systems, "request", side_effect=page_error) as request, \
+                mock.patch("builtins.print") as printed:
+            listed = systems.catalog(None, Path("unused"), lambda *a: [])
+        self.assertEqual({s["id"] for s in listed}, {p.stem for p in systems.paths()})
+        warnings = [c.args[0] for c in printed.call_args_list]
+        return {s["id"]: s for s in listed}, {c.args[0] for c in request.call_args_list}, warnings
+
+    def test_t0_passes_when_the_installer_resolves_and_the_download_page_answers(self):
+        got, asked, warnings = self.t0()
+        self.assertEqual(asked, {s["download"] for s in got.values()})
+        self.assertEqual(warnings, [])
+        for s in got.values():
+            self.assertEqual((s["t0"]["result"], s["t0"]["digest"], s["t0"]["problems"]), ("pass", None, []))
+            self.assertRegex(s["t0"]["checkedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+    def test_t0_fails_when_the_installer_does_not_resolve(self):
+        got, _, warnings = self.t0(resolve_error=OSError("down"))
+        self.assertEqual(got["vanilla-os"]["t0"]["result"], "fail")
+        self.assertEqual(got["vanilla-os"]["t0"]["problems"], ["the installer could not be resolved: down"])
+        self.assertTrue(any(w.startswith("::warning::vanilla-os:") for w in warnings))
+
+    def test_t0_fails_when_the_download_page_of_a_system_without_installer_does_not_answer(self):
+        without = {p.stem for p in systems.paths() if "installer" not in systems.load(p)}
+        self.assertTrue(without)
+        got, _, warnings = self.t0(page_error=OSError("404"))
+        for id_ in without:
+            self.assertEqual(got[id_]["t0"]["result"], "fail")
+            self.assertEqual(got[id_]["t0"]["problems"], ["the download page did not answer: 404"])
+            self.assertTrue(any(w.startswith(f"::warning::{id_}:") for w in warnings))
 
     def matrix(self, changed):
         with tempfile.TemporaryDirectory() as tmp:

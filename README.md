@@ -57,12 +57,18 @@ the result of the latest check (digest, signer, architectures, build date). Desk
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 
+Each entry and each system has a `t0` block, the result of the nightly contract
+check ([tiers](docs/testing-tiers.md)): `result` (`pass` or `fail`), `checkedAt`,
+`digest` (`null` for a system) and `problems`. It boots nothing. An entry's `t0`
+is `null` if it has never had one.
+
 Each entry has a `gating` list: what was tested on real hardware, per `startingOS`,
 `path`, `architecture`, `gpu` and `secureBoot`, with `minRamGiB`, `minDiskGiB`,
 `minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
 when its record has `newcomerSafe: true`. Otherwise, and when there is no record,
 show "Not tested". A result counts only for the way in, computer type, installer
-and image digest (`evidence.digest`) it names.
+and image digest (`evidence.digest`) it names. No record is `newcomerSafe` unless
+the entry's `t0` passed and its `escapeHatch` has a `link` or a `migrateLink`.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

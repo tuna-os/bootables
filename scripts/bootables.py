@@ -310,6 +310,19 @@ def gating_for(data: dict, today: dt.date, check: dict | None) -> list[dict]:
     return out
 
 
+def t0_of(entry: dict, st: dict) -> dict:
+    """The T0 (contract, no boot) result of a newly checked entry: its check
+    passed and what the catalog publishes about it is complete."""
+    eh = entry["escapeHatch"]
+    complete = {"desktop": entry.get("desktop"), "architectures": entry.get("architectures"),
+                # An empty list means general PCs.
+                "hardware list": isinstance(entry.get("hardware"), list),
+                "installer route": eh.get("available") or eh.get("reason")}
+    problems = [*st["problems"], *(f"the entry has no {what}" for what, value in complete.items() if not value)]
+    return {"result": "pass" if st["ok"] and not problems else "fail", "checkedAt": st["checkedAt"],
+            "digest": st.get("digest"), "problems": problems}
+
+
 SHOT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
 SHOT_MIN_SIDE, SHOT_MAX_SIDE = 320, 7680
 
@@ -1808,7 +1821,6 @@ def cmd_build(args) -> int:
             e["check"] = old["check"]
         else:
             e["check"] = None
-        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
         failing = e["check"] and e["check"].get("failingSince")
         days_failing = 0
         if failing:
@@ -1861,6 +1873,14 @@ def cmd_build(args) -> int:
             else:
                 why = "Escape Hatch can't name the signer of this image"
             e["escapeHatch"]["reason"] = why
+        # Without a new check, the last result stays, with its own date.
+        e["t0"] = t0_of(e, st) if st else old.get("t0")
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
+        # A T0 pass may only say why there is no route. Nobody can be told to
+        # start with an entry that has no button to install it.
+        routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
+        if (e["t0"] or {}).get("result") != "pass" or not routed:
+            e["gating"] = [{**r, "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the
     # same product with the same desktop, so a GNOME variant never shows KDE.

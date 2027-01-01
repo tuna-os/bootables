@@ -169,6 +169,18 @@ class Wording(unittest.TestCase):
                 self.assertNotIn("image.html?id=good ", text)
         self.assertEqual("", spot({**MAIN, "featurable": False}, {**sibling, "featurable": False}))
 
+    def test_a_quarantined_version_is_not_called_the_first_pick(self):
+        held = {**MAIN, "featurable": False,
+                "quarantine": {"reason": "no desktop", "since": "2027-01-01T00:00:00Z"}}
+        shown = surfaces(held, NVIDIA)
+        for name in ("variant help", "sibling variant help", "product card"):
+            with self.subTest(surface=name):
+                text = render("windows", shown[name])
+                self.assertNotIn("usual pick", text.lower())
+                self.assertNotIn("usual first pick", text.lower())
+        # An entry that is not quarantined keeps the wording.
+        self.assertIn("Usual first pick", render("windows", surfaces({**MAIN, "quarantine": None}, NVIDIA)["product card"]))
+
     def test_no_usual_pick_when_no_version_is_eligible(self):
         main = {**MAIN, "experimental": True, "recommended": True}
         for os in UA:

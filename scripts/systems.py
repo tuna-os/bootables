@@ -16,6 +16,13 @@ there with bootc, which cannot work for these.
       Wait for the running VM's screen to settle, keep a screenshot, and write
       whether a graphical screen came up.
 
+  systems.py results --matrix MATRIX --results DIR --out FILE
+      Record the run's boots: {"<id>": {"bootedAt", "ok", "reason"}}, only for
+      the ids in MATRIX whose DIR/<id>/result.json holds a verdict.
+
+  systems.py merge --out FILE RESULTS...
+      Keep the newest record of each system from several runs' results.
+
   systems.py links
       Check that every page, evidence link and boot test download still works.
 """
@@ -94,11 +101,62 @@ def problems(path: Path, taken_ids: dict) -> list[str]:
     return errs
 
 
-def catalog(shots_folder: str | None, out: Path, screenshots, previous: dict | None = None) -> list[dict]:
+def record_of(record, now: dt.datetime) -> tuple[dt.datetime, dict] | None:
+    """A boot record and when it booted, or None when malformed or in the future."""
+    import vmshot
+    try:
+        text, ok = record["bootedAt"], record["ok"]
+        at = vmshot.parse_time(text)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not isinstance(ok, bool) or at > now:
+        return None
+    return at, {"bootedAt": text, "ok": ok, "reason": vmshot.short_reason(record.get("reason"))}
+
+
+def newest_records(files: list[str], now: dt.datetime) -> dict[str, dict]:
+    """The newest record of each system in these results files."""
+    import vmshot
+    newest_of: dict = {}
+    for name in files:
+        try:
+            items = list(vmshot.read_small_json(Path(name), vmshot.MERGE_BYTES).items())
+        except (OSError, ValueError, AttributeError) as exc:
+            print(f"::warning::system boot results in {name} are ignored: {exc}")
+            continue
+        for sid, record in items:
+            new = record_of(record, now)
+            if new and (sid not in newest_of or newest_of[sid][0] < new[0]):
+                newest_of[sid] = new
+            elif not new:
+                print(f"::warning::{sid!r}: boot result ignored, it is malformed or dated in the future")
+    return {sid: record for sid, (_, record) in newest_of.items()}
+
+
+def t1_of(record: dict | None, published, now: dt.datetime) -> dict | None:
+    """A system's `t1` block: the newer of a new record and the published block,
+    with its own date. A system has no image, so no digest."""
+    import vmshot
+    new = record and {"result": "pass" if record["ok"] else "fail", "checkedAt": record["bootedAt"],
+                      "digest": None, "problems": [] if record["ok"] else [record["reason"] or "the boot test failed"]}
+    try:
+        old_at = vmshot.parse_time(published["checkedAt"])
+        if published["result"] not in ("pass", "fail") or old_at > now:
+            return new
+    except (KeyError, TypeError, ValueError):
+        return new
+    return new if new and vmshot.parse_time(new["checkedAt"]) > old_at else published
+
+
+def catalog(shots_folder: str | None, out: Path, screenshots, previous: dict | None = None,
+            t1_results: str | None = None, now: dt.datetime | None = None) -> list[dict]:
     """The `systems` list for catalog.json. `screenshots` copies one system's VM
     screenshots into the site (bootables.vm_screenshots); `previous` is the last
-    published catalog."""
-    before = {s["id"]: s.get("installer") for s in (previous or {}).get("systems", [])}
+    published catalog, and `t1_results` a file of new boot records."""
+    published = {s["id"]: s for s in (previous or {}).get("systems", [])}
+    before = {sid: s.get("installer") for sid, s in published.items()}
+    built = now or dt.datetime.now(dt.timezone.utc)
+    records = newest_records([t1_results], built) if t1_results and Path(t1_results).is_file() else {}
     listed = []
     for path in paths():
         data = load(path)
@@ -122,6 +180,9 @@ def catalog(shots_folder: str | None, out: Path, screenshots, previous: dict | N
         # T0 (docs/testing-tiers.md). A system has no image, so no digest.
         now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         entry["t0"] = {"result": "fail" if failed else "pass", "checkedAt": now, "digest": None, "problems": failed}
+        # T1 is published evidence only: it changes no gating or featuring.
+        entry["t1"] = (t1_of(records.get(entry["id"]), published.get(entry["id"], {}).get("t1"), built)
+                       if "boot" in data else None)
         listed.append(entry)
     return listed
 
@@ -304,8 +365,37 @@ def cmd_look(args) -> int:
     if ok:
         args.owner, args.ref = SHOTS_OWNER, args.id
         vmshot.save_shots(args, [("First screen after booting", shot)])
-    vmshot.write_result(args.result, {"ok": ok, "mode": "look",
+    # Dated here, so that collecting the result again cannot renew the boot.
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    vmshot.write_result(args.result, {"ok": ok, "mode": "look", "bootedAt": now,
                                       "reason": "a graphical screen came up" if ok else why})
+    return 0
+
+
+def cmd_results(args) -> int:
+    import vmshot
+    records = {}
+    # Only ids from the matrix: a boot job runs the system it downloaded, so
+    # nothing else it left is trusted.
+    for item in json.loads(args.matrix):
+        path = Path(args.results) / item["id"] / "result.json"
+        outcome = vmshot.boot_outcome(path)
+        if not outcome:
+            continue
+        at = vmshot.read_small_json(path, vmshot.RESULT_BYTES).get("bootedAt")
+        record = record_of({"bootedAt": at, "ok": outcome[0], "reason": outcome[1]},
+                           dt.datetime.now(dt.timezone.utc))
+        if record:
+            records[item["id"]] = record[1]
+    Path(args.out).write_text(json.dumps(records, indent=1) + "\n")
+    print(f"boot results for {len(records)} systems")
+    return 0
+
+
+def cmd_merge(args) -> int:
+    records = newest_records(args.files, dt.datetime.now(dt.timezone.utc))
+    Path(args.out).write_text(json.dumps(records, indent=1) + "\n")
+    print(f"boot results for {len(records)} systems")
     return 0
 
 
@@ -364,9 +454,16 @@ def main() -> int:
         k.add_argument(name, required=True)
     k.add_argument("--min-seconds", type=int, default=240)
     k.add_argument("--max-seconds", type=int, default=720)
+    r = sub.add_parser("results")
+    for name in ("--matrix", "--results", "--out"):
+        r.add_argument(name, required=True)
+    g = sub.add_parser("merge")
+    g.add_argument("--out", required=True)
+    g.add_argument("files", nargs="*")
     sub.add_parser("links")
     args = ap.parse_args()
-    return {"matrix": cmd_matrix, "fetch": cmd_fetch, "look": cmd_look, "links": cmd_links}[args.cmd](args)
+    return {"matrix": cmd_matrix, "fetch": cmd_fetch, "look": cmd_look,
+            "results": cmd_results, "merge": cmd_merge, "links": cmd_links}[args.cmd](args)
 
 
 if __name__ == "__main__":

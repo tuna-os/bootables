@@ -1,5 +1,6 @@
 """Systems that are not bootc images (systems/*.yml)."""
 import copy
+import datetime as dt
 import hashlib
 import http.client
 import io
@@ -293,6 +294,113 @@ class Catalog(unittest.TestCase):
     def test_pull_request_boots_what_it_changes(self):
         self.assertEqual(self.matrix(["systems/vanilla-os.yml"]), ["vanilla-os"])
         self.assertGreater(len(self.matrix(["scripts/systems.py"])), 1)
+
+
+NOW = dt.datetime(2027, 1, 20, 12, tzinfo=dt.timezone.utc)
+EARLIER, LATER = "2026-12-16T06:00:00Z", "2026-12-23T06:00:00Z"
+
+
+def verdict(ok=True, **more):
+    return {"ok": ok, "mode": "look", "reason": "a graphical screen came up" if ok else "a black screen",
+            "bootedAt": LATER, **more}
+
+
+class BootRecords(unittest.TestCase):
+    """What `systems.py results` keeps of a run's boot jobs."""
+    def collect(self, ids, results):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, result in results.items():
+                (Path(tmp) / "in" / name).mkdir(parents=True)
+                (Path(tmp) / "in" / name / "result.json").write_text(
+                    result if isinstance(result, str) else json.dumps(result))
+            args = mock.Mock(matrix=json.dumps([{"id": i} for i in ids]), results=f"{tmp}/in", out=f"{tmp}/out.json")
+            with mock.patch("builtins.print"):
+                self.assertEqual(systems.cmd_results(args), 0)
+            return json.loads(Path(args.out).read_text())
+
+    def test_a_pass_and_a_failure_are_recorded_with_the_boots_own_time(self):
+        results = {"good": verdict(), "bad": verdict(False)}
+        want = {"good": {"bootedAt": LATER, "ok": True, "reason": "a graphical screen came up"},
+                "bad": {"bootedAt": LATER, "ok": False, "reason": "a black screen"}}
+        self.assertEqual(self.collect(["good", "bad"], results), want)
+        # Collecting again does not renew a boot.
+        self.assertEqual(self.collect(["good", "bad"], results), want)
+
+    def test_no_verdict_records_nothing(self):
+        results = {"garbled": "{", "list": "[]", "pull": verdict(False, mode="pull"),
+                   "none": verdict(False, mode="none"), "nook": {"bootedAt": LATER},
+                   "undated": {"ok": True, "mode": "look"}, "zoneless": verdict(bootedAt="2026-12-23T06:00:00")}
+        self.assertEqual(self.collect([*results, "missing"], results), {})
+
+    def test_only_ids_from_the_matrix_are_recorded(self):
+        self.assertEqual(list(self.collect(["good"], {"good": verdict(), "extra": verdict()})), ["good"])
+
+    def test_the_boot_test_dates_its_verdict(self):
+        import vmshot
+        with tempfile.TemporaryDirectory() as tmp:
+            args = mock.Mock(result=f"{tmp}/result.json", min_seconds=0, max_seconds=0, frames=tmp)
+            with mock.patch.object(vmshot, "QMP"), mock.patch.object(vmshot, "Camera") as camera, \
+                    mock.patch("builtins.print"):
+                camera.return_value.settle.return_value = None
+                systems.cmd_look(args)
+            written = json.loads(Path(args.result).read_text())
+        self.assertIsNotNone(vmshot.parse_time(written["bootedAt"]))
+
+    def test_merge_keeps_the_newest_record_of_each_system(self):
+        old = {"bootedAt": EARLIER, "ok": False, "reason": "old"}
+        new = {"bootedAt": LATER, "ok": True, "reason": "new"}
+        with tempfile.TemporaryDirectory() as tmp:
+            files = []
+            for i, records in enumerate([{"a": new}, {"a": old, "b": old}, "{", [], {"a": {"ok": True}, "c": 5},
+                                         {"a": {**new, "bootedAt": "2999-01-01T00:00:00Z"}}]):
+                files.append(f"{tmp}/{i}.json")
+                Path(files[-1]).write_text(records if isinstance(records, str) else json.dumps(records))
+            args = mock.Mock(files=[*files, f"{tmp}/gone.json"], out=f"{tmp}/out.json")
+            with mock.patch("builtins.print"):
+                self.assertEqual(systems.cmd_merge(args), 0)
+            self.assertEqual(json.loads(Path(args.out).read_text()), {"a": new, "b": old})
+
+
+class BootEvidence(unittest.TestCase):
+    """The `t1` block of each system in catalog.json."""
+    def t1(self, records=None, published=None, system="vanilla-os"):
+        previous = {"systems": [{"id": system, "t1": published}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "t1.json"
+            if records is not None:
+                path.write_text(records if isinstance(records, str) else json.dumps({system: records}))
+            with mock.patch.object(systems, "resolve_installer", return_value={"name": "x"}), \
+                    mock.patch.object(systems, "request"), mock.patch("builtins.print"):
+                listed = systems.catalog(None, Path("unused"), lambda *a: [], previous, str(path), NOW)
+        return {s["id"]: s["t1"] for s in listed}[system]
+
+    def block(self, result, at, problems=()):
+        return {"result": result, "checkedAt": at, "digest": None, "problems": list(problems)}
+
+    def record(self, ok, at):
+        return {"bootedAt": at, "ok": ok, "reason": "a black screen"}
+
+    def test_the_newer_of_the_new_and_the_published_result_is_kept(self):
+        self.assertIsNone(self.t1())
+        self.assertEqual(self.t1(self.record(True, LATER)), self.block("pass", LATER))
+        self.assertEqual(self.t1(self.record(False, LATER), self.block("pass", EARLIER)),
+                         self.block("fail", LATER, ["a black screen"]))
+        self.assertEqual(self.t1(self.record(False, EARLIER), self.block("pass", LATER)), self.block("pass", LATER))
+        # With no new result the published one stays, with its own date.
+        self.assertEqual(self.t1(published=self.block("pass", EARLIER)), self.block("pass", EARLIER))
+
+    def test_malformed_and_future_records_are_ignored(self):
+        good, future = self.block("pass", EARLIER), "2027-02-01T00:00:00Z"
+        for bad in ("{", "[]", 5, {}, {"ok": "yes", "bootedAt": LATER}, {"ok": True, "bootedAt": "today"},
+                    self.record(True, future)):
+            with self.subTest(record=bad):
+                self.assertEqual(self.t1(bad, good), good)
+        for bad in (5, {}, self.block("maybe", LATER), self.block("pass", future), self.block("pass", "today")):
+            with self.subTest(published=bad):
+                self.assertIsNone(self.t1(published=bad))
+
+    def test_a_system_without_a_boot_test_has_no_result(self):
+        self.assertIsNone(self.t1(self.record(True, LATER), self.block("pass", LATER), system="steamos"))
 
 
 class ExpectedSum(unittest.TestCase):

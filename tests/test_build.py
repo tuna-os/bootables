@@ -55,7 +55,7 @@ class Build(unittest.TestCase):
         return {e["id"]: e for e in catalog["entries"]}
 
     def build_catalog(self, listings, statuses, previous, no_download, systems_patch, t1=None) -> dict:
-        root = temp_dir(self)
+        root = self.root = temp_dir(self)
         (root / "site").mkdir()
         (root / "schema").mkdir()
         for name in ("image.schema.json", "system.schema.json"):
@@ -74,7 +74,8 @@ class Build(unittest.TestCase):
         if t1 is not None:
             (root / "t1.json").write_text(t1 if isinstance(t1, str) else json.dumps(t1))
         args = argparse.Namespace(t1_results=str(root / "t1.json"), status=str(root / "status.json"), previous=(root / "v1" / "catalog.json").as_uri(),
-                                  out=str(root / "out"), no_download=no_download, vm_shots=None)
+                                  out=str(root / "out"), no_download=no_download, vm_shots=None,
+                                  systems_t1=str(root / "systems-t1.json"))
         with mock.patch.multiple(bootables, ROOT=root, IMAGES=root / "images",
                                  escape_hatch_targets=lambda: {}, escape_hatch_moves=lambda: {}), \
                 systems_patch, \
@@ -372,6 +373,22 @@ class Build(unittest.TestCase):
         self.assertTrue(catalog["systems"])
         for item in catalog["entries"] + catalog["systems"]:
             self.assertIn("t0", item, item["id"])
+
+    def test_a_system_boot_result_is_published_from_the_systems_t1_file(self):
+        def offline(url, method="GET", start=0):
+            raise OSError("offline")
+        at = days_ago(1)
+        records = json.dumps({"vanilla-os": {"bootedAt": at, "ok": True, "reason": "a graphical screen came up"}})
+
+        def write_records(*_):
+            (Path(self.root) / "systems-t1.json").write_text(records)
+            return {}
+        with mock.patch.object(bootables.systems, "request", offline), \
+                mock.patch.object(bootables, "fetch_previous", write_records):
+            catalog = self.build_catalog([listing("aa")], {"aa": status()}, (), True, contextlib.nullcontext())
+        got = {s["id"]: s["t1"] for s in catalog["systems"]}
+        self.assertEqual(got["vanilla-os"], {"result": "pass", "checkedAt": at, "digest": None, "problems": []})
+        self.assertIsNone(got["steamos"])
 
     def test_stale_only_after_120_days(self):
         out = self.build([listing("aa"), listing("bb")], {"aa": status(ageDays=121), "bb": status(ageDays=120)})

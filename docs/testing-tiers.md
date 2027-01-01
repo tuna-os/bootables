@@ -1,0 +1,169 @@
+# Testing tiers
+
+How listings are tested, and when a test result stops counting
+([#175](https://github.com/tuna-os/bootables/issues/175)). Each rule is marked
+**In place** or **Planned**, with the file, function or workflow that holds it or
+will change. The budgets are decisions, to be revised after the pilot.
+
+## Tiers
+
+| Tier | What it tests | Which entries | How often |
+| --- | --- | --- | --- |
+| T0 | Contract, no boot | Every listing and system | Nightly |
+| T1 | Boot smoke test | amd64 desktops, by rotation | Nightly |
+| T2 | Golden-path migration matrix | Featured and newcomer-safe | Set by Escape Hatch |
+| T3 | Real hardware and community reports | Featured | By rotation |
+
+### T0: contract check
+
+**In place** for images, nightly and on each merge (`publish.yml`):
+
+- `validate` in `scripts/bootables.py`: schema, folder and unique id, signer or key
+  owned by the source repository's owner, gating records, screenshot files.
+- `check_listing`: the tag resolves and is public, the `containers.bootc=1` label,
+  the listed architectures, and `cosign verify` of the digest with the listed
+  signer. It records the digest, signer, build date and `checkedAt`, and warns
+  about old images and broken screenshot or logo links.
+- `cmd_build`: publishes this as each entry's `check` in the signed catalog, with
+  `failingSince`, and hides an entry that has failed for 30 days. An entry with no
+  new result keeps its old `check`, old `checkedAt` included.
+
+**Planned** for images (`check_listing`, `cmd_build`):
+
+- One published result per entry that names the tier and covers metadata
+  completeness: desktop, architecture, hardware and an installer route. Today the
+  schema requires some of these fields, and `cmd_build` publishes `hardware` and
+  `escapeHatch.reason`, but neither is part of `check`.
+
+**Non-bootc systems (11):**
+
+- **In place, nightly:** `validate` checks `systems/*.yml` offline
+  (`scripts/systems.py` `problems`). `systems.catalog` resolves each amd64
+  installer's newest links, checksum and size; on failure it warns and keeps the
+  last published one.
+- **In place, weekly only:** `systems.yml` checks the links (`systems.py links`)
+  and boots the 9 systems that have a `boot` section. AstrOS and SteamOS have none.
+- **Planned** (`systems.catalog`, `publish.yml`): a nightly check with a published
+  result and `checkedAt` for each system. None is published today.
+
+### T1: boot smoke test
+
+**In place:**
+
+- `vm-screenshots.yml` (Sunday 06:23 UTC) boots every visible amd64 desktop that
+  passed its check, by digest, on GitHub-hosted runners, `max-parallel` 10.
+  `cmd_targets` in `scripts/vmshot.py` can filter, sample and limit, but not
+  rotate. A boot that reaches no desktop is a warning, not a failed job, and
+  no pass or fail is published in the catalog.
+- `pr-checks.yml` boots each changed listing, servers included, and fails the job
+  when it does not pass. These and all other PR checks run on GitHub-hosted
+  runners.
+- `.github/actions/boot-image` tries a 3D screen when a plain one shows no desktop.
+  This is part of one boot, not a retry.
+
+**Planned** (selection in `scripts/vmshot.py`, a new nightly workflow, evidence in
+`cmd_build`):
+
+- Nightly, on GitHub-hosted runners only, never a maintainer's own hardware.
+- At most **15 desktop boots a night**, `max-parallel` **5**, and **450 boot
+  job-minutes a night**. It starts at a different time from the publish run
+  (05:17 UTC) and the systems run.
+- Every amd64 desktop variant is boot-covered **within 7 nights** (about 90
+  desktops, about 13 a night).
+- A cell is family x desktop x architecture x backend. Selection is deterministic
+  and takes the least recently booted variant in each cell first. With more cells
+  than the nightly cap, cells rotate too, and the 7-night period still holds.
+- Digest-skip: a digest with a green boot no older than 14 days is not booted
+  again. A changed digest goes to the front of the queue.
+- The weekly full sweep stays until the rotation has covered every desktop for two
+  cycles; then it is retired.
+- Non-bootc systems keep their weekly boot (in place, `systems.yml`).
+
+**arm64 is not boot-tested today.** Those cells stay unproven and cannot become
+newcomer-safe from T1.
+
+On 2027-01-01 there were 88 amd64 desktop listings in 37 cells, the largest with
+12 variants. One boot per cell per night would not meet the 7-night period, so the
+selection must be able to take several variants of a large cell in one night. The
+pilot must also show that frequent rebuilds, each moving to the front of the
+queue, do not push unchanged variants past 7 nights.
+
+### T2: golden-path migration matrix
+
+Owned by tuna-os/escape-hatch
+([escape-hatch#1138](https://github.com/tuna-os/escape-hatch/issues/1138)): try,
+keep or replace, interruption and going back, for each starting OS.
+
+**Planned** (`gating_for`): no entry is newcomer-safe for a path without current T2
+evidence for that path. Today `gating_for` has no separate T2 input.
+
+### T3: real hardware and community reports
+
+- **In place:** hand-recorded `gating` records in `image.yml`, merged only by a
+  catalog maintainer ([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)).
+  `gating_record_problems` checks them.
+- **Planned:** a rotation of real-hardware checks for featured entries (Wi-Fi,
+  trackpad, audio, boot menu) and a structured community report form that feeds
+  `gating`.
+
+A virtual machine pass never counts as hardware evidence.
+
+## Evidence expiry
+
+| Evidence | Expires after | Status |
+| --- | --- | --- |
+| T0 | `CHECK_MAX_AGE_DAYS` (2) | **In place** for newcomer-safe (`check_is_green`) |
+| T1 | 14 days | **Planned** (`gating_for`) |
+| Hand-recorded gating | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
+
+Expiry is applied when the catalog is built. If publishing stops, the last catalog
+does not change by itself.
+
+## Failure rules
+
+**Losing status.** A T0 or T1 failure, expired evidence or a changed digest removes
+newcomer-safe and featured status. The listing may stay, clearly labelled.
+
+| Cause | Newcomer-safe (`gating_for`) | Featured (`featuredEligible` in `site/app.js`) |
+| --- | --- | --- |
+| Failed T0 check | **In place** | **In place** |
+| Expired T0 evidence | **In place** | **Planned** |
+| Digest differs from the tested one | **In place**, against `evidence.digest` | **Planned** |
+| Failed or expired T1 boot | **Planned** | **Planned** |
+
+**Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a
+fresh runner, for infrastructure failures only (timeout, registry 5xx, lost
+runner). Boot and assertion failures are not retried. Today there are only retries
+within a job, such as three tries to pull an image.
+
+**Quarantine. Planned** (`cmd_build`, `gating_for`): two consecutive failed boots
+of the same digest quarantine the entry. A green run on the current digest releases
+it. The catalog publishes the state, the reason, and the last green digest and date.
+
+**Flake budget. Planned** (nightly T1 workflow): 5% of boots per tier over 14 days.
+A cell that exceeds it is investigated, not silently re-run.
+
+**Cost budget. Planned** (nightly T1 workflow): going over a budget raises an
+alert. The matrix does not grow to absorb it.
+
+## Baseline
+
+Measured from the public GitHub Actions API on 2027-01-01:
+
+| Run | Boot jobs | Job-minutes | Per job | Wall-clock |
+| --- | --- | --- | --- | --- |
+| VM screenshots, 2026-12-27 (run 52117157262) | 86 | 2153 | mean 25, longest 46 | about 4 h at `max-parallel` 10; 1 failed job |
+| Other systems, 2026-12-30 (run 52756883872) | 9 | 96 | mean about 11 | not recorded |
+
+At that rate 13 boots a night are about 325 job-minutes and 15 about 375, inside
+the 450 budget.
+
+## Remaining work, in order
+
+1. Rotation selection in `scripts/vmshot.py`, with tests.
+2. Per-entry T0 and T1 evidence in the signed catalog, including the systems.
+3. The nightly T1 workflow with digest-skip and the infrastructure retry.
+4. Quarantine and flake tracking, wired to gating and featured, with a deliberately
+   broken fixture.
+5. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
+   flake rate and cost per tier.

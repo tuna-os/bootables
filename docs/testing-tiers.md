@@ -52,8 +52,7 @@ will change. The budgets are decisions, to be revised after the pilot.
 
 - `vm-screenshots.yml` (Sunday 06:23 UTC) boots every visible amd64 desktop that
   passed its check, by digest, on GitHub-hosted runners, `max-parallel` 10.
-  `cmd_targets` in `scripts/vmshot.py` can filter, sample and limit, but not
-  rotate. A boot that reaches no desktop is a warning, not a failed job, and
+  `cmd_targets` in `scripts/vmshot.py` can filter, sample and limit. A boot that reaches no desktop is a warning, not a failed job, and
   no pass or fail is published in the catalog.
 - `pr-checks.yml` boots each changed listing, servers included, and fails the job
   when it does not pass. These and all other PR checks run on GitHub-hosted
@@ -61,7 +60,21 @@ will change. The budgets are decisions, to be revised after the pilot.
 - `.github/actions/boot-image` tries a 3D screen when a plain one shows no desktop.
   This is part of one boot, not a retry.
 
-**Planned** (selection in `scripts/vmshot.py`, a new nightly workflow, evidence in
+**In place**, opt-in and not yet run by any workflow: the selection,
+`vmshot.py targets --rotate` (`select_rotation` in `scripts/vmshot.py`).
+
+- At most 15 desktops a night; `--limit` can only lower that. Servers are never
+  picked.
+- A cell is family x desktop x architecture x backend. Due entries are ordered:
+  changed digest, then never booted, then oldest boot, ties by owner and id.
+- One entry is taken from each cell in turn, then a second, until the cap. A large
+  cell can so take several variants in one night, and with more cells than the cap,
+  cells rotate too.
+- Digest-skip: a digest with a green boot less than 13 days old is not booted
+  again. From 13 days it is due, so it is re-booted before its 14-day evidence
+  expires. A failed boot is never skipped.
+
+**Planned** (a new nightly workflow that records the history, evidence in
 `cmd_build`):
 
 - Nightly, on GitHub-hosted runners only, never a maintainer's own hardware.
@@ -70,11 +83,6 @@ will change. The budgets are decisions, to be revised after the pilot.
   (05:17 UTC) and the systems run.
 - Every amd64 desktop variant is boot-covered **within 7 nights** (about 90
   desktops, about 13 a night).
-- A cell is family x desktop x architecture x backend. Selection is deterministic
-  and takes the least recently booted variant in each cell first. With more cells
-  than the nightly cap, cells rotate too, and the 7-night period still holds.
-- Digest-skip: a digest with a green boot no older than 14 days is not booted
-  again. A changed digest goes to the front of the queue.
 - The weekly full sweep stays until the rotation has covered every desktop for two
   cycles; then it is retired.
 - Non-bootc systems keep their weekly boot (in place, `systems.yml`).
@@ -83,8 +91,8 @@ will change. The budgets are decisions, to be revised after the pilot.
 newcomer-safe from T1.
 
 On 2027-01-01 there were 88 amd64 desktop listings in 37 cells, the largest with
-12 variants. One boot per cell per night would not meet the 7-night period, so the
-selection must be able to take several variants of a large cell in one night. The
+12 variants. One boot per cell per night would not meet the 7-night period, which is
+why the selection takes several variants of a large cell in one night. The
 pilot must also show that frequent rebuilds, each moving to the front of the
 queue, do not push unchanged variants past 7 nights.
 
@@ -160,10 +168,9 @@ the 450 budget.
 
 ## Remaining work, in order
 
-1. Rotation selection in `scripts/vmshot.py`, with tests.
-2. Per-entry T0 and T1 evidence in the signed catalog, including the systems.
-3. The nightly T1 workflow with digest-skip and the infrastructure retry.
-4. Quarantine and flake tracking, wired to gating and featured, with a deliberately
+1. Per-entry T0 and T1 evidence in the signed catalog, including the systems.
+2. The nightly T1 workflow with digest-skip and the infrastructure retry.
+3. Quarantine and flake tracking, wired to gating and featured, with a deliberately
    broken fixture.
-5. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
+4. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
    flake rate and cost per tier.

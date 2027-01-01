@@ -44,6 +44,11 @@ def temp_dir(test: unittest.TestCase) -> Path:
 
 class Build(unittest.TestCase):
     def build(self, listings: list[dict], statuses: dict, previous: tuple = (), no_download: bool = True) -> dict:
+        catalog = self.build_catalog(listings, statuses, previous, no_download,
+                                     mock.patch.object(bootables.systems, "catalog", return_value=[]))
+        return {e["id"]: e for e in catalog["entries"]}
+
+    def build_catalog(self, listings, statuses, previous, no_download, systems_patch) -> dict:
         root = temp_dir(self)
         (root / "site").mkdir()
         (root / "schema").mkdir()
@@ -63,11 +68,10 @@ class Build(unittest.TestCase):
                                   out=str(root / "out"), no_download=no_download, vm_shots=None)
         with mock.patch.multiple(bootables, ROOT=root, IMAGES=root / "images",
                                  escape_hatch_targets=lambda: {}, escape_hatch_moves=lambda: {}), \
-                mock.patch.object(bootables.systems, "catalog", return_value=[]), \
+                systems_patch, \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bootables.cmd_build(args), 0)
-        catalog = json.loads((root / "out" / "v1" / "catalog.json").read_text())
-        return {e["id"]: e for e in catalog["entries"]}
+        return json.loads((root / "out" / "v1" / "catalog.json").read_text())
 
     def test_failing_since_is_kept_and_hides_after_30_days(self):
         old = {"old": days_ago(30), "recent": days_ago(29)}
@@ -107,6 +111,83 @@ class Build(unittest.TestCase):
         # No check this run: the old result is carried over, but not for ever.
         old = {"id": "aa", "check": {**previous[0]["check"], "checkedAt": days_ago(3)}}
         self.assertFalse(self.build([listing("aa", gating=[record])], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
+
+    def test_t0_passes_only_with_a_green_check_and_complete_metadata(self):
+        out = self.build([listing("good"), listing("pc", hardware=[]), listing("arm", architectures=["arm64"]),
+                          listing("nodesk", desktop=""), listing("noarch", architectures=[])],
+                         {i: status() for i in ("good", "pc", "arm", "nodesk", "noarch")})
+        for id_ in ("good", "pc", "arm"):
+            self.assertEqual(out[id_]["t0"], {"result": "pass", "checkedAt": out[id_]["check"]["checkedAt"],
+                                              "digest": "sha256:abc", "problems": []}, id_)
+        for id_, what in (("nodesk", "desktop"), ("noarch", "architectures")):
+            self.assertEqual(out[id_]["t0"]["result"], "fail", id_)
+            self.assertEqual(out[id_]["t0"]["problems"], [f"the entry has no {what}"], id_)
+
+    def test_a_broken_entry_fails_t0_and_loses_newcomer_safe_until_green_again(self):
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": "sha256:abc"}}
+        good, broken = listing("aa", gating=[record]), listing("aa", gating=[record], desktop="")
+        previous: tuple = ()
+        for data, result, expected in ((good, status(), "pass"), (broken, status(), "fail"),
+                                       (good, status(False, problems=["gone"]), "fail"), (good, status(), "pass")):
+            with self.subTest(expected=expected):
+                e = self.build([data], {"aa": result}, previous)["aa"]
+                self.assertEqual(e["t0"]["result"], expected)
+                self.assertEqual((e["gating"][0]["newcomerSafe"], e["gating"][0]["status"]),
+                                 (True, "Newcomer-safe") if expected == "pass" else (False, "Not tested"))
+                previous = (e,)
+        # A green check alone is not enough without a T0 pass.
+        for t0 in (None, {**previous[0]["t0"], "result": "fail"}):
+            old = {**previous[0], "t0": t0}
+            self.assertFalse(self.build([good], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
+
+    def test_no_newcomer_safe_without_a_button_that_installs_the_entry(self):
+        """A `reason` completes the T0 metadata, but it is not a way to install."""
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": "sha256:abc"}}
+        listings = [listing("routed", gating=[record]), listing("off", gating=[record], escapeHatch=False),
+                    listing("hub", gating=[record], image="docker.io/o/hub"),
+                    listing("arm", gating=[{**record, "architecture": "arm64"}], architectures=["arm64"])]
+        out = self.build(listings, {d["id"]: status() for d in listings})
+        self.assertTrue(out["routed"]["gating"][0]["newcomerSafe"])
+        for id_ in ("off", "hub", "arm"):
+            with self.subTest(id_):
+                e = out[id_]
+                self.assertEqual((e["escapeHatch"]["link"], e["escapeHatch"]["migrateLink"]), (None, None))
+                self.assertEqual(e["t0"]["result"], "pass")
+                self.assertEqual((e["gating"][0]["newcomerSafe"], e["gating"][0]["status"]), (False, "Not tested"))
+
+    def test_t0_fails_for_each_missing_piece_of_metadata(self):
+        """cmd_build always sets some of these, so t0_of is asked directly."""
+        entry = {"desktop": "gnome", "architectures": ["amd64"], "hardware": [],
+                 "escapeHatch": {"available": False, "reason": "no amd64 build"}}
+        self.assertEqual(bootables.t0_of(entry, status())["result"], "pass")
+        for change, what in (({"hardware": None}, "hardware list"),
+                             ({"escapeHatch": {"available": False, "reason": ""}}, "installer route")):
+            with self.subTest(what):
+                got = bootables.t0_of({**entry, **change}, status())
+                self.assertEqual((got["result"], got["problems"]), ("fail", [f"the entry has no {what}"]))
+
+    def test_t0_without_a_new_status_is_carried_over_unchanged(self):
+        t0 = {"result": "pass", "checkedAt": days_ago(5), "digest": "sha256:old", "problems": []}
+        out = self.build([listing("kept"), listing("never")], {},
+                         ({"id": "kept", "t0": t0, "check": {"ok": True, "checkedAt": t0["checkedAt"]}},))
+        self.assertEqual((out["kept"]["t0"], out["never"]["t0"]), (t0, None))
+        self.assertIn("t0", out["never"])
+
+    def test_every_entry_and_system_has_a_t0_key(self):
+        def offline(url, method="GET", start=0):
+            raise OSError("offline")
+        with mock.patch.object(bootables.systems, "request", offline):
+            catalog = self.build_catalog([listing("aa"), listing("bb")], {"aa": status()}, (), True,
+                                         contextlib.nullcontext())
+        self.assertTrue(catalog["systems"])
+        for item in catalog["entries"] + catalog["systems"]:
+            self.assertIn("t0", item, item["id"])
 
     def test_stale_only_after_120_days(self):
         out = self.build([listing("aa"), listing("bb")], {"aa": status(ageDays=121), "bb": status(ageDays=120)})

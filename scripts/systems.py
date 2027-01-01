@@ -22,6 +22,7 @@ there with bootc, which cannot work for these.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import http.client
 import json
@@ -104,12 +105,23 @@ def catalog(shots_folder: str | None, out: Path, screenshots, previous: dict | N
         entry = {k: v for k, v in data.items() if k not in ("boot", "installer")}
         entry["screenshots"] = screenshots(shots_folder, SHOTS_OWNER, entry["id"], out)
         entry["installer"] = None
+        failed = []
         if "installer" in data and "amd64" in data["architectures"]:
             try:
                 entry["installer"] = resolve_installer(data["installer"])
             except Exception as exc:  # noqa: BLE001 - one project's site must not stop the catalog
                 print(f"::warning::{entry['id']}: keeping the last installer: {exc}")
                 entry["installer"] = before.get(entry["id"])
+                failed.append(f"the installer could not be resolved: {exc}")
+        try:
+            with request(data["download"]):
+                pass
+        except Exception as exc:  # noqa: BLE001
+            print(f"::warning::{entry['id']}: the download page did not answer: {exc}")
+            failed.append(f"the download page did not answer: {exc}")
+        # T0 (docs/testing-tiers.md). A system has no image, so no digest.
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        entry["t0"] = {"result": "fail" if failed else "pass", "checkedAt": now, "digest": None, "problems": failed}
         listed.append(entry)
     return listed
 

@@ -27,7 +27,7 @@ catalog only stores listings, so it costs nothing to run.
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
 | `site/` | The website: plain HTML, CSS and JavaScript, no build step. |
-| `site/funnel.js` | Opt-in, anonymous step counts, off until `ENDPOINT` is set to a GoatCounter `/count` URL. `site/privacy.html` says what is sent. |
+| `site/funnel.js` | Opt-in, anonymous step counts sent to GoatCounter (`https://bootables.goatcounter.com/count`) only after a visitor turns sharing on. `site/privacy.html` says what is sent. |
 | `.github/workflows/` | PR checks with a boot test, auto-merge, issue submissions, nightly publish, weekly VM screenshots. |
 | `.github/actions/boot-image/` | Installs a bootc image to a disk and boots it in QEMU; shared by the boot test and the VM screenshots. |
 
@@ -57,6 +57,11 @@ the result of the latest check (digest, signer, architectures, build date). Desk
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 
+Each entry and each system has a `t0` block, the result of the nightly contract
+check ([tiers](docs/testing-tiers.md)): `result` (`pass` or `fail`), `checkedAt`,
+`digest` (`null` for a system) and `problems`. It boots nothing. An entry's `t0`
+is `null` if it has never had one.
+
 Each entry has a `gating` list: what was tested on real hardware, per `startingOS`,
 `path`, `architecture`, `gpu` and `secureBoot`, with `minRamGiB`, `minDiskGiB`,
 `minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
@@ -67,6 +72,8 @@ and image digest (`evidence.digest`) it names. The one exception: a record with
 `bootedDigest` was only booted in a VM, so do not call that build tested on
 hardware. [This rule](CONTRIBUTING.md#newcomer-safe-gating-data) takes effect only
 once T1 results are published ([#175](https://github.com/tuna-os/bootables/issues/175)).
+No record is `newcomerSafe` unless the entry's `t0` passed and its `escapeHatch`
+has a `link` or a `migrateLink`.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:
@@ -130,7 +137,7 @@ triggered each step in a range of UTC days. Create a GoatCounter API key with pe
 only, and keep it out of the repository and of issues.
 
 ```sh
-export GOATCOUNTER_SITE=https://YOURCODE.goatcounter.com
+export GOATCOUNTER_SITE=https://bootables.goatcounter.com
 export GOATCOUNTER_TOKEN=...   # the API key
 python3 scripts/funnel_report.py --start 2026-12-21 --end 2026-12-27
 ```

@@ -16,7 +16,8 @@ EVENTS = ["catalog_view", "desktop_view", "picker_start", "picker_complete", "re
 HARNESS = """
 const [file, o] = [process.argv[1], JSON.parse(process.argv[2])];
 let src = require("fs").readFileSync(file, "utf8");
-if (o.endpoint) src = src.replace('var ENDPOINT = ""', 'var ENDPOINT = "https://count.example/count"');
+if (!o.realEndpoint) src = src.replace(/var ENDPOINT = "[^"]*"/,
+  'var ENDPOINT = "' + (o.endpoint ? "https://count.example/count" : "") + '"');
 const sent = [], store = o.optedIn ? { funnel: "yes" } : {}, on = {}, views = [];
 const button = { hidden: true, textContent: "", addEventListener: (t, f) => { on["button " + t] = f; } };
 const state = { textContent: "" }, heading = {};
@@ -93,6 +94,16 @@ class Funnel(unittest.TestCase):
         self.assertEqual(self.sent(endpoint=True, calls=calls), [])
         self.assertEqual(self.sent(optedIn=True, calls=calls), [])
         self.assertEqual(self.sent(endpoint=True, blocked=True, calls=[["choose", True]] + calls), [])
+
+    def test_the_configured_goatcounter_endpoint_still_needs_opting_in(self):
+        calls = [["send", "catalog_view"]]
+        self.assertEqual(self.run_funnel(realEndpoint=True, calls=calls)["sent"], [])
+        out = self.run_funnel(realEndpoint=True, optedIn=True, calls=calls)
+        self.assertEqual([s["url"] for s in out["sent"]],
+                         ["https://bootables.goatcounter.com/count?p=funnel/catalog_view&e=true"])
+        for navigator in ({"globalPrivacyControl": True}, {"doNotTrack": "1"}):
+            self.assertEqual(self.run_funnel(realEndpoint=True, optedIn=True, navigator=navigator,
+                                             calls=calls)["sent"], [])
 
     def test_opting_in_sends_and_opting_out_stops(self):
         calls = [["choose", True], ["send", "catalog_view"], ["choose", False], ["send", "desktop_view"]]
@@ -196,6 +207,8 @@ class Pages(unittest.TestCase):
     def test_the_pages_carry_the_markers_the_counter_looks_for(self):
         self.assertRegex((SITE / "start.html").read_text(), r"<h2 data-funnel-backup>Will I lose my files\?</h2>")
         notice = (SITE / "privacy.html").read_text()
+        self.assertIn("GoatCounter", notice)
+        self.assertIn("turned off its optional data collection", notice)
         self.assertIn("data-funnel-state", notice)
         self.assertRegex(notice, r"<button[^>]* data-funnel-toggle hidden>")
 

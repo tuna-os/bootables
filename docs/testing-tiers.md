@@ -59,18 +59,36 @@ will change. The budgets are decisions, to be revised after the pilot.
 - `vm-screenshots.yml` (Sunday 06:23 UTC) boots every visible amd64 desktop that
   passed its check, by digest, on GitHub-hosted runners, `max-parallel` 10.
   `cmd_targets` in `scripts/vmshot.py` can filter, sample and limit. A boot that reaches no desktop is a warning, not a failed job, and
-  no pass or fail is published in the catalog.
+  it records no pass or fail for the catalog.
 - `pr-checks.yml` boots each changed listing, servers included, and fails the job
   when it does not pass. These and all other PR checks run on GitHub-hosted
   runners.
 - `.github/actions/boot-image` tries a 3D screen when a plain one shows no desktop.
   This is part of one boot, not a retry.
 
+**In place** for images (`cmd_build` in `scripts/bootables.py`), though **nothing
+produces T1 results yet**, so no entry has one:
+
+- `build --t1-results FILE` reads new boot results, JSON of
+  `{"<id>": {"digest": "sha256:...", "bootedAt": RFC 3339, "ok": true, "reason": "..."}}`
+  with `reason` optional. A missing file means no new results. A malformed record,
+  or one dated in the future, is ignored with a warning.
+- Each entry in `entries` has a `t1` block (`result`, `checkedAt`, `digest`,
+  `problems`), or `null`. It is the newer of the new record and the last published
+  `t1`, and keeps its own date.
+- No gating record is newcomer-safe unless `t1` is a pass of the digest in `check`
+  that is at most `T1_MAX_AGE_DAYS` (14) old. A hand-recorded claim does not
+  override this, so entries that are not booted, such as arm64-only entries and
+  servers, are not newcomer-safe.
+- T1 boots amd64 only, so no `arm64` gating record is newcomer-safe, on an entry
+  that also has `amd64` too.
+
 **In place**, opt-in and not yet run by any workflow: the selection,
 `vmshot.py targets --rotate` (`select_rotation` in `scripts/vmshot.py`).
 
 - At most 15 desktops a night; `--limit` can only lower that. Servers are never
-  picked.
+  picked. The history is each entry's `t1` in the catalog; a newer record in an
+  optional `--history` file overrides it.
 - A cell is family x desktop x architecture x backend. Due entries are ordered:
   changed digest, then never booted, then oldest boot, ties by owner and id.
 - One entry is taken from each cell in turn, then a second, until the cap. A large
@@ -80,8 +98,7 @@ will change. The budgets are decisions, to be revised after the pilot.
   again. From 13 days it is due, so it is re-booted before its 14-day evidence
   expires. A failed boot is never skipped.
 
-**Planned** (a new nightly workflow that records the history, evidence in
-`cmd_build`):
+**Planned** (a new nightly workflow that produces the results):
 
 - Nightly, on GitHub-hosted runners only, never a maintainer's own hardware.
 - At most **15 desktop boots a night**, `max-parallel` **5**, and **450 boot
@@ -94,7 +111,9 @@ will change. The budgets are decisions, to be revised after the pilot.
 - Non-bootc systems keep their weekly boot (in place, `systems.yml`).
 
 **arm64 is not boot-tested today.** Those cells stay unproven and cannot become
-newcomer-safe from T1.
+newcomer-safe.
+
+**Planned:** T1 evidence for non-bootc systems.
 
 On 2027-01-01 there were 88 amd64 desktop listings in 37 cells, the largest with
 12 variants. One boot per cell per night would not meet the 7-night period, which is
@@ -127,9 +146,9 @@ A virtual machine pass never counts as hardware evidence.
 | Evidence | Expires after | Status |
 | --- | --- | --- |
 | T0 | `CHECK_MAX_AGE_DAYS` (2) | **In place** for newcomer-safe (`check_is_green`) |
-| T1 | `T1_MAX_AGE_DAYS` (14) | Rule **in place** (`gating_for`); no results until #175 |
+| T1 | `T1_MAX_AGE_DAYS` (14) | **In place** for newcomer-safe, images only (`t1_is_green`) |
 | Hand-recorded gating, same digest | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
-| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; arm64: at once | Rule **in place** (`gating_for`); until #175, at once |
+| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; amd64 only | **In place** (`gating_for`, `cmd_build`) |
 
 Expiry is applied when the catalog is built. If publishing stops, the last catalog
 does not change by itself.
@@ -140,18 +159,16 @@ does not change by itself.
 newcomer-safe and featured status. The listing may stay, clearly labelled. One
 exception, for newcomer-safe on amd64: a hardware test at most 30 days old
 survives a rebuild whose new digest passes T0 and has a passing T1 boot
-([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). The T1 rules below
-change nothing published until `cmd_build` passes T1 results to `gating_for`
-(#175).
+([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). Nothing produces T1
+results yet, so until then no record is newcomer-safe.
 
 | Cause | Newcomer-safe (`gating_for`, `cmd_build`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
 | Failed T0 check | **In place** | **In place** for a failed `check`; **Planned** for incomplete metadata |
 | No `escapeHatch.link` or `migrateLink` | **In place**, in `cmd_build` | Not affected |
 | Expired T0 evidence | **In place** | **Planned** |
-| Digest differs from the tested one | **In place**, against `evidence.digest`; the exception above needs #175 | **Planned** |
-| Failed T1 boot of the current digest | Rule **in place**; no results until #175 | **Planned** |
-| Missing or expired T1 boot of a rebuilt digest | Rule **in place**; no results until #175 | **Planned** |
+| Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **Planned** |
+| Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **Planned** |
 
 **Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a
 fresh runner, for infrastructure failures only (timeout, registry 5xx, lost
@@ -182,7 +199,7 @@ the 450 budget.
 
 ## Remaining work, in order
 
-1. Per-entry T1 evidence in the signed catalog, including the systems.
+1. T1 evidence for the non-bootc systems in the signed catalog.
 2. The nightly T1 workflow with digest-skip and the infrastructure retry.
 3. Quarantine and flake tracking, wired to gating and featured, with a deliberately
    broken fixture.

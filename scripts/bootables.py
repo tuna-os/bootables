@@ -38,6 +38,7 @@ import jsonschema
 import yaml
 
 import systems
+import vmshot
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "images"
@@ -48,7 +49,7 @@ HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
 EVIDENCE_MAX_AGE_DAYS = 180
 REBUILD_EVIDENCE_MAX_AGE_DAYS = 30  # on a digest that only a VM booted
-T1_MAX_AGE_DAYS = 14
+T1_MAX_AGE_DAYS = 14  # a boot test result older than this proves nothing
 # The check runs nightly; this tolerates one missed run.
 CHECK_MAX_AGE_DAYS = 2
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -343,6 +344,43 @@ def t0_of(entry: dict, st: dict) -> dict:
     problems = [*st["problems"], *(f"the entry has no {what}" for what, value in complete.items() if not value)]
     return {"result": "pass" if st["ok"] and not problems else "fail", "checkedAt": st["checkedAt"],
             "digest": st.get("digest"), "problems": problems}
+
+
+def read_t1_results(path: str | None, now: dt.datetime) -> dict[str, dict]:
+    """New boot results from --t1-results, as `t1` blocks by entry id. A record
+    that is malformed or dated in the future is left out with a warning."""
+    if not path or not Path(path).is_file():
+        return {}
+    try:
+        records = json.loads(Path(path).read_text())
+        items = records.items()
+    except (OSError, ValueError, AttributeError) as exc:
+        print(f"::warning::the T1 results are ignored, {path} is not a JSON object of records: {exc}")
+        return {}
+    out = {}
+    for eid, record in items:
+        boot = vmshot.last_boot(record)
+        if not boot or boot[1] > now:
+            print(f"::warning::{eid!r}: T1 result ignored, it is malformed or dated in the future")
+            continue
+        digest, _, ok = boot
+        out[eid] = {"result": "pass" if ok else "fail", "checkedAt": record["bootedAt"], "digest": digest,
+                    "problems": [] if ok else [str(record.get("reason") or "the boot test failed")]}
+    return out
+
+
+def newer_t1(new: dict | None, old: dict | None) -> dict | None:
+    """The later of a new boot result and the published one, dates unchanged."""
+    if not new or not old:
+        return new or old
+    return old if vmshot.parse_time(old["checkedAt"]) > vmshot.parse_time(new["checkedAt"]) else new
+
+
+def t1_is_green(t1: dict | None, check: dict | None, now: dt.datetime) -> bool:
+    """Whether the digest now listed booted, recently enough to still count."""
+    if not t1 or t1["result"] != "pass" or not check or t1["digest"] != check.get("digest"):
+        return False
+    return dt.timedelta(0) <= now - vmshot.parse_time(t1["checkedAt"]) <= dt.timedelta(days=T1_MAX_AGE_DAYS)
 
 
 SHOT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
@@ -1791,6 +1829,8 @@ def cmd_build(args) -> int:
     eh_targets = escape_hatch_targets()
     eh_moves = escape_hatch_moves()
     key_cache: dict = {}
+    now = dt.datetime.now(dt.timezone.utc)
+    t1_results = read_t1_results(args.t1_results, now)
     for p in listing_paths():
         data = load(p)
         st = status.get(data["id"])
@@ -1897,12 +1937,20 @@ def cmd_build(args) -> int:
             e["escapeHatch"]["reason"] = why
         # Without a new check, the last result stays, with its own date.
         e["t0"] = t0_of(e, st) if st else old.get("t0")
-        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
+        e["t1"] = newer_t1(t1_results.get(data["id"]), old.get("t1"))
+        boot = e["t1"] and {"digest": e["t1"]["digest"], "bootedAt": e["t1"]["checkedAt"],
+                            "ok": e["t1"]["result"] == "pass"}
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"], boot)
         # A T0 pass may only say why there is no route. Nobody can be told to
         # start with an entry that has no button to install it.
         routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
-        if (e["t0"] or {}).get("result") != "pass" or not routed:
-            e["gating"] = [{**r, "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
+        proven = ((e["t0"] or {}).get("result") == "pass" and bool(routed)
+                  and t1_is_green(e["t1"], e["check"], now))
+        # T1 boots amd64 only: on a multi-arch image, whose digest covers both,
+        # a green boot is still no evidence for arm64.
+        e["gating"] = [r if proven and r["architecture"] == "amd64" else
+                       {**{k: v for k, v in r.items() if k != "bootedDigest"},
+                        "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the
     # same product with the same desktop, so a GNOME variant never shows KDE.
@@ -2042,6 +2090,7 @@ def main() -> int:
     b.add_argument("--out", default="_site")
     b.add_argument("--no-download", action="store_true", help="skip linked screenshots (offline builds)")
     b.add_argument("--vm-shots", help="folder of screenshots taken by the VM screenshots workflow")
+    b.add_argument("--t1-results", help="JSON file of new boot test results, by entry id")
     n = sub.add_parser("needs-check", help="print the changed listing folders whose image needs checking and booting")
     n.add_argument("--changed", required=True, help="file of changed paths, one per line")
     n.add_argument("--base", required=True, help="the commit to compare with")

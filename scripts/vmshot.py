@@ -10,8 +10,9 @@ Used by .github/workflows/vm-screenshots.yml:
   vmshot.py targets --catalog URL|FILE --rotate [--history FILE] [--now RFC3339] [--limit N] [--only ID]
       The T1 rotation (docs/testing-tiers.md): the desktops due a boot tonight,
       at most 15 (--limit can only lower that), never servers. The history is
-      JSON of each entry's latest boot, {"<id>": {"digest": "sha256:...",
-      "bootedAt": RFC 3339, "ok": true}}; without the file nothing has booted.
+      each entry's latest boot: its `t1` in the catalog, or a newer record in the
+      optional --history file, JSON of {"<id>": {"digest": "sha256:...",
+      "bootedAt": RFC 3339, "ok": true}}. With neither, it has never booted.
 
   vmshot.py credentials --out DIR
       Write the QEMU options that hand the VM a demo account (user demo,
@@ -78,6 +79,22 @@ def last_boot(record) -> tuple[str, dt.datetime, bool] | None:
     return (digest, at, ok) if isinstance(digest, str) and isinstance(ok, bool) else None
 
 
+def boot_history(entries: list[dict], history: dict, now: dt.datetime) -> dict:
+    """Each entry's latest boot: the catalog's `t1`, unless `history` has a newer one."""
+    out = {}
+    for e in entries:
+        t1 = e.get("t1")
+        if isinstance(t1, dict):
+            out[e["id"]] = {"digest": t1.get("digest"), "bootedAt": t1.get("checkedAt"),
+                            "ok": t1.get("result") == "pass"}
+    for eid, record in history.items():
+        new, old = last_boot(record), last_boot(out.get(eid))
+        # A future time proves nothing, so it does not override the catalog.
+        if new and (not old or old[1] < new[1] <= now):
+            out[eid] = record
+    return out
+
+
 def select_rotation(entries: list[dict], history: dict, now: dt.datetime, cap: int) -> list[dict]:
     """The entries to boot tonight, out of bootable desktop entries."""
     due = []
@@ -118,7 +135,7 @@ def cmd_targets(args) -> int:
         history = json.loads(path.read_text()) if path and path.exists() else {}
         now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
         cap = min(args.limit, NIGHTLY_CAP) if args.limit > 0 else NIGHTLY_CAP
-        accepted = select_rotation(accepted, history, now, cap)
+        accepted = select_rotation(accepted, boot_history(accepted, history, now), now, cap)
     out = [{"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{e['check']['digest']}",
             "backend": e.get("backend", "ostree"), "desktop": e["desktop"]} for e in accepted]
     if not args.rotate:

@@ -262,24 +262,27 @@ covers. There is one record at most for each `startingOS`, `path`, `architecture
 - `minRamGiB` and `minDiskGiB`, `minEspMiB` for `keep` and `replace`, and no `blockers`.
 - An `architecture` that is in the listing's `architectures`.
 
-The catalog publishes "Not tested" once the evidence is over 180 days old, while
-the image has not passed its latest check or that check is more than 2 days old,
-and when a VM boot test (T1) of the current digest failed.
+The catalog publishes "Not tested" for a record unless all of these hold:
 
-While the tag points at the digest that was tested, nothing else is needed. After
-a rebuild, an `amd64` record stays newcomer-safe only while all of these hold:
+- the hardware evidence is at most 180 days old;
+- the image passed its latest check, and that check is at most 2 days old;
+- the entry's `t1`, a boot test in a virtual machine, is a pass of the current
+  digest (`check.digest`) that is at most 14 days old ([tiers](docs/testing-tiers.md));
+- the record's `architecture` is `amd64`. T1 boots nothing else, so an `arm64`
+  record cannot be newcomer-safe yet, even when the listing also has `amd64`.
 
-- the hardware evidence is at most 30 days old;
-- the current digest passes its check, as above;
-- the current digest has its own passing T1 boot, less than 14 days old.
+So a failed boot of the current digest ends the status at once, and a later
+passing one restores it. Nothing produces T1 results yet
+([#175](https://github.com/tuna-os/bootables/issues/175)), so no record is
+published as newcomer-safe for now. A `t1` pass does not replace the real
+hardware evidence above.
 
-The catalog then adds `bootedDigest` to the record: `evidence.digest` was tested on
-real hardware, `bootedDigest` was only booted in a VM. A later passing boot of the
-current digest restores a status that a failed one removed, within the same
-limits. `arm64` has no T1 boot, so a rebuilt `arm64` image needs a new hardware
-test. The VM boot rules take effect only once T1 results are published
-([#175](https://github.com/tuna-os/bootables/issues/175)); until then every
-rebuild needs a new test.
+While the tag points at the digest that was tested, no newer hardware test is
+needed. After a rebuild, a record stays newcomer-safe only if, besides the rules
+above, the hardware evidence is at most 30 days old and the boot of the new digest
+is less than 14 days old. The catalog then adds `bootedDigest` to the record:
+`evidence.digest` was tested on real hardware, `bootedDigest` was only booted in a
+VM.
 
 ```yaml
 gating:

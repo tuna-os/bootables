@@ -197,8 +197,11 @@
         records.forEach(function (g) { if (gpus.indexOf(GRAPHICS[g.gpu]) < 0) gpus.push(GRAPHICS[g.gpu]); });
         // Only the move keeps the existing startup partition.
         var esp = p === "keep" ? Math.max.apply(null, records.map(function (g) { return g.minEspMiB; })) : 0;
-        out.appendChild(el("p", {}, [PATHS[p][0] + ": tested on real hardware, starting from " +
+        // bootedDigest: rebuilt since the hardware test.
+        var rebuilt = records.some(function (g) { return g.bootedDigest; });
+        out.appendChild(el("p", {}, [PATHS[p][0] + (rebuilt ? ": an earlier build was" : ":") + " tested on real hardware, starting from " +
           (a.os === "macos" ? "a Mac" : OS[a.os]) + " with " + gpus.join(", ") + " graphics. " +
+          (rebuilt ? "The current build was only booted in a virtual machine. " : "") +
           (esp ? "Your startup disk partition (EFI system partition) must be at least " + esp +
             " MiB. If you cannot check this, do not use this way. " : ""),
           el("a", { href: records[0].evidence.url, text: "How it was tested" })]));

@@ -134,6 +134,12 @@ class Picker(unittest.TestCase):
         self.assertIn(EVIDENCE, page["links"])
         self.assertEqual(page["paths"], ["keep"])
 
+    def test_a_rebuilt_image_is_not_called_tested_on_hardware(self):
+        page = self.run_picker(answers(), entries=(gated({**RECORD, "bootedDigest": "sha256:" + "b" * 64}),))
+        self.assertIn("an earlier build was tested on real hardware", page["text"])
+        self.assertIn("current build was only booted in a virtual machine", page["text"])
+        self.assertNotIn("earlier build", self.run_picker(answers())["text"])
+
     def test_install_step_waits_for_the_backup_checklist(self):
         chosen = answers() + [["path", "keep"]]
         self.assertNotIn(MIGRATE, self.run_picker(chosen)["links"])

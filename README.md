@@ -67,8 +67,13 @@ Each entry has a `gating` list: what was tested on real hardware, per `startingO
 `minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
 when its record has `newcomerSafe: true`. Otherwise, and when there is no record,
 show "Not tested". A result counts only for the way in, computer type, installer
-and image digest (`evidence.digest`) it names. No record is `newcomerSafe` unless
-the entry's `t0` passed and its `escapeHatch` has a `link` or a `migrateLink`.
+and image digest (`evidence.digest`) it names. The one exception: a record with
+`bootedDigest` was tested on hardware at `evidence.digest`, and the newer
+`bootedDigest` was only booted in a VM, so do not call that build tested on
+hardware. [This rule](CONTRIBUTING.md#newcomer-safe-gating-data) takes effect only
+once T1 results are published ([#175](https://github.com/tuna-os/bootables/issues/175)).
+No record is `newcomerSafe` unless the entry's `t0` passed and its `escapeHatch`
+has a `link` or a `migrateLink`.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

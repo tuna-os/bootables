@@ -1876,7 +1876,10 @@ def cmd_build(args) -> int:
         # Without a new check, the last result stays, with its own date.
         e["t0"] = t0_of(e, st) if st else old.get("t0")
         e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
-        if (e["t0"] or {}).get("result") != "pass":
+        # A T0 pass may only say why there is no route. Nobody can be told to
+        # start with an entry that has no button to install it.
+        routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
+        if (e["t0"] or {}).get("result") != "pass" or not routed:
             e["gating"] = [{**r, "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the

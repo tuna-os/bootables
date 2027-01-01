@@ -143,6 +143,35 @@ class Build(unittest.TestCase):
             old = {**previous[0], "t0": t0}
             self.assertFalse(self.build([good], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
 
+    def test_no_newcomer_safe_without_a_button_that_installs_the_entry(self):
+        """A `reason` completes the T0 metadata, but it is not a way to install."""
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": "sha256:abc"}}
+        listings = [listing("routed", gating=[record]), listing("off", gating=[record], escapeHatch=False),
+                    listing("hub", gating=[record], image="docker.io/o/hub"),
+                    listing("arm", gating=[{**record, "architecture": "arm64"}], architectures=["arm64"])]
+        out = self.build(listings, {d["id"]: status() for d in listings})
+        self.assertTrue(out["routed"]["gating"][0]["newcomerSafe"])
+        for id_ in ("off", "hub", "arm"):
+            with self.subTest(id_):
+                e = out[id_]
+                self.assertEqual((e["escapeHatch"]["link"], e["escapeHatch"]["migrateLink"]), (None, None))
+                self.assertEqual(e["t0"]["result"], "pass")
+                self.assertEqual((e["gating"][0]["newcomerSafe"], e["gating"][0]["status"]), (False, "Not tested"))
+
+    def test_t0_fails_for_each_missing_piece_of_metadata(self):
+        """cmd_build always sets some of these, so t0_of is asked directly."""
+        entry = {"desktop": "gnome", "architectures": ["amd64"], "hardware": [],
+                 "escapeHatch": {"available": False, "reason": "no amd64 build"}}
+        self.assertEqual(bootables.t0_of(entry, status())["result"], "pass")
+        for change, what in (({"hardware": None}, "hardware list"),
+                             ({"escapeHatch": {"available": False, "reason": ""}}, "installer route")):
+            with self.subTest(what):
+                got = bootables.t0_of({**entry, **change}, status())
+                self.assertEqual((got["result"], got["problems"]), ("fail", [f"the entry has no {what}"]))
+
     def test_t0_without_a_new_status_is_carried_over_unchanged(self):
         t0 = {"result": "pass", "checkedAt": days_ago(5), "digest": "sha256:old", "problems": []}
         out = self.build([listing("kept"), listing("never")], {},

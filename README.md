@@ -67,7 +67,8 @@ Each entry has a `gating` list: what was tested on real hardware, per `startingO
 `minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
 when its record has `newcomerSafe: true`. Otherwise, and when there is no record,
 show "Not tested". A result counts only for the way in, computer type, installer
-and image digest (`evidence.digest`) it names.
+and image digest (`evidence.digest`) it names. No record is `newcomerSafe` unless
+the entry's `t0` passed and its `escapeHatch` has a `link` or a `migrateLink`.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

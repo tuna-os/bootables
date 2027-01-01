@@ -122,12 +122,12 @@ class Build(unittest.TestCase):
         old = {"id": "aa", "check": {**previous[0]["check"], "checkedAt": days_ago(3)}}
         self.assertFalse(self.build([listing("aa", gating=[record])], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
 
-    def newcomer(self, t1=None, previous: tuple = (), digest: str = "sha256:abc"):
+    def newcomer(self, t1=None, previous: tuple = (), digest: str = "sha256:abc", tested: str = ""):
         """Builds one entry that is newcomer-safe but for its T1 evidence."""
         record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
                   "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
                   "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
-                               "date": days_ago(0)[:10], "digest": digest}}
+                               "date": days_ago(0)[:10], "digest": tested or digest}}
         e = self.build([listing("aa", gating=[record])], {"aa": status(digest=digest)}, previous,
                        t1=None if t1 is None else {"aa": t1})["aa"]
         safe = e["gating"][0]["newcomerSafe"]
@@ -166,6 +166,13 @@ class Build(unittest.TestCase):
     def test_a_changed_digest_loses_newcomer_safe(self):
         _, first = self.newcomer(booted())
         self.assertFalse(self.newcomer(previous=(first,), digest="sha256:new")[0])
+
+    def test_a_published_boot_keeps_a_rebuilt_image_newcomer_safe(self):
+        _, first = self.newcomer(booted(digest="sha256:new"), digest="sha256:new", tested="sha256:abc")
+        self.assertEqual(first["gating"][0]["bootedDigest"], "sha256:new")
+        # The next night has no new result: the published t1 still counts.
+        safe, e = self.newcomer(previous=(first,), digest="sha256:new", tested="sha256:abc")
+        self.assertEqual((safe, e["gating"][0].get("bootedDigest")), (True, "sha256:new"))
 
     def test_t1_evidence_expires_after_14_days(self):
         for days, safe in ((13.9, True), (14.1, False)):

@@ -145,7 +145,8 @@ A virtual machine pass never counts as hardware evidence.
 | --- | --- | --- |
 | T0 | `CHECK_MAX_AGE_DAYS` (2) | **In place** for newcomer-safe (`check_is_green`) |
 | T1 | `T1_MAX_AGE_DAYS` (14) | **In place** for newcomer-safe, images only (`t1_is_green`) |
-| Hand-recorded gating | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
+| Hand-recorded gating, same digest | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
+| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; arm64: at once | **In place** (`gating_for`, `cmd_build`) |
 
 Expiry is applied when the catalog is built. If publishing stops, the last catalog
 does not change by itself.
@@ -153,14 +154,18 @@ does not change by itself.
 ## Failure rules
 
 **Losing status.** A T0 or T1 failure, expired evidence or a changed digest removes
-newcomer-safe and featured status. The listing may stay, clearly labelled.
+newcomer-safe and featured status. The listing may stay, clearly labelled. One
+exception, for newcomer-safe on amd64: a hardware test at most 30 days old
+survives a rebuild whose new digest passes T0 and has a passing T1 boot
+([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). Nothing produces T1
+results yet, so until then no record is newcomer-safe.
 
 | Cause | Newcomer-safe (`gating_for`, `cmd_build`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
 | Failed T0 check | **In place** | **In place** for a failed `check`; **Planned** for incomplete metadata |
 | No `escapeHatch.link` or `migrateLink` | **In place**, in `cmd_build` | Not affected |
 | Expired T0 evidence | **In place** | **Planned** |
-| Digest differs from the tested one | **In place**, against `evidence.digest` | **Planned** |
+| Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **Planned** |
 | Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build` | **Planned** |
 
 **Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a

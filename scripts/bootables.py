@@ -48,6 +48,7 @@ CATALOG_VERSION = 1
 HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
 EVIDENCE_MAX_AGE_DAYS = 180
+REBUILD_EVIDENCE_MAX_AGE_DAYS = 30  # on a digest that only a VM booted
 T1_MAX_AGE_DAYS = 14  # a boot test result older than this proves nothing
 # The check runs nightly; this tolerates one missed run.
 CHECK_MAX_AGE_DAYS = 2
@@ -298,17 +299,37 @@ def check_is_green(check: dict | None, today: dt.date) -> bool:
     return (today - checked).days <= CHECK_MAX_AGE_DAYS
 
 
-def gating_for(data: dict, today: dt.date, check: dict | None) -> list[dict]:
+def boot_is_recent(boot: dict, today: dt.date) -> bool:
+    try:
+        booted = dt.date.fromisoformat(str(boot.get("bootedAt"))[:10])
+    except ValueError:
+        return False
+    return (today - booted).days < T1_MAX_AGE_DAYS
+
+
+def gating_for(data: dict, today: dt.date, check: dict | None, boot: dict | None = None) -> list[dict]:
     """The published gating records. newcomerSafe is true only for a claim that
     passes the rules, whose evidence is not stale, on an image that passed a
-    recent check and still has the digest that was tested."""
+    recent check and still has the digest that was tested. An amd64 claim also
+    survives a rebuild for a while if the new digest booted in a VM.
+
+    boot is the entry's latest T1 result, {digest, bootedAt, ok}, as
+    scripts/vmshot.py reads it. The record then names it in bootedDigest."""
     green = check_is_green(check, today)
     out = []
     for r, errs in zip(data.get("gating", []), gating_record_problems(data, today), strict=True):
-        safe = bool(green and r.get("newcomerSafe") and not errs
-                    and r["evidence"]["digest"] == check.get("digest")
-                    and (today - dt.date.fromisoformat(r["evidence"]["date"])).days <= EVIDENCE_MAX_AGE_DAYS)
-        out.append({**r, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
+        safe, booted = False, {}
+        if green and r.get("newcomerSafe") and not errs:
+            age = (today - dt.date.fromisoformat(r["evidence"]["date"])).days
+            # T1 boots amd64 only, so arm64 keeps the strict digest rule.
+            current = boot if r["architecture"] == "amd64" and boot and boot.get("digest") == check.get("digest") else None
+            if current and current.get("ok") is not True:
+                pass  # a failed boot of this digest ends it at once
+            elif r["evidence"]["digest"] == check.get("digest"):
+                safe = age <= EVIDENCE_MAX_AGE_DAYS
+            elif current and age <= REBUILD_EVIDENCE_MAX_AGE_DAYS and boot_is_recent(current, today):
+                safe, booted = True, {"bootedDigest": current["digest"]}
+        out.append({**r, **booted, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
     return out
 
 
@@ -1917,12 +1938,15 @@ def cmd_build(args) -> int:
         # Without a new check, the last result stays, with its own date.
         e["t0"] = t0_of(e, st) if st else old.get("t0")
         e["t1"] = newer_t1(t1_results.get(data["id"]), old.get("t1"))
-        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
+        boot = e["t1"] and {"digest": e["t1"]["digest"], "bootedAt": e["t1"]["checkedAt"],
+                            "ok": e["t1"]["result"] == "pass"}
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"], boot)
         # A T0 pass may only say why there is no route. Nobody can be told to
         # start with an entry that has no button to install it.
         routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
         if (e["t0"] or {}).get("result") != "pass" or not routed or not t1_is_green(e["t1"], e["check"], now):
-            e["gating"] = [{**r, "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
+            e["gating"] = [{**{k: v for k, v in r.items() if k != "bootedDigest"},
+                            "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the
     # same product with the same desktop, so a GNOME variant never shows KDE.

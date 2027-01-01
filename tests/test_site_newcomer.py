@@ -77,6 +77,7 @@ RECORD = {"startingOS": "windows", "path": "keep", "architecture": "amd64", "gpu
 MAIN = {**ENTRY, "id": "good", "name": "Good", "summary": "It looks like Windows.", "screenshots": [{"url": "s.png"}],
         "escapeHatch": {"available": True, "link": "tunaos-media-writer://build?target=x"}}
 NVIDIA = {**MAIN, "id": "good-nvidia", "variant": "NVIDIA"}
+EARLIER = "the hardware test was on an earlier build; the current one was only booted in a virtual machine"
 RECOMMENDING = ("New here?", "start here", "recommended starting point", "Most people", "safe choice",
                 "Good first desktop")
 
@@ -126,6 +127,13 @@ class Wording(unittest.TestCase):
                 self.assertIn("Windows, keeping it, amd64, Intel graphics, Secure Boot on", text)
                 self.assertIn("This says nothing about other setups.", text)
                 self.assertNotIn("not tested", text.lower())
+
+    def test_a_rebuilt_image_is_not_called_tested_on_hardware(self):
+        rebuilt = {**RECORD, "bootedDigest": "sha256:" + "b" * 64}
+        for name, expr in surfaces({**MAIN, "gating": [rebuilt]}, NVIDIA).items():
+            with self.subTest(surface=name):
+                self.assertIn(EARLIER, render("windows", expr))
+                self.assertNotIn(EARLIER, render("windows", expr.replace("bootedDigest", "unused")))
 
     def test_no_usual_pick_when_no_version_is_eligible(self):
         main = {**MAIN, "experimental": True, "recommended": True}

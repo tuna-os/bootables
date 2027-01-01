@@ -446,7 +446,11 @@
   var GPU_NAME = { intel: "Intel", amd: "AMD", nvidia: "NVIDIA", apple: "Apple" };
   function testedCombo(r) {
     return [EH_ASSETS[r.startingOS].name, TESTED_PATH[r.path], r.architecture, GPU_NAME[r.gpu] + " graphics",
-      "Secure Boot " + (r.secureBoot ? "on" : "off")].join(", ");
+      "Secure Boot " + (r.secureBoot ? "on" : "off")].join(", ") + rebuiltText(r);
+  }
+  // The catalog sets bootedDigest when the image was rebuilt after the test.
+  function rebuiltText(r) {
+    return r.bootedDigest ? " (the hardware test was on an earlier build; the current one was only booted in a virtual machine)" : "";
   }
   function testedText(records) {
     return "Tested as safe on: " + records.map(testedCombo).join("; ") + ". This says nothing about other setups.";

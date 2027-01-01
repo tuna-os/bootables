@@ -27,13 +27,12 @@ will change. The budgets are decisions, to be revised after the pilot.
 - `cmd_build`: publishes this as each entry's `check` in the signed catalog, with
   `failingSince`, and hides an entry that has failed for 30 days. An entry with no
   new result keeps its old `check`, old `checkedAt` included.
-
-**Planned** for images (`check_listing`, `cmd_build`):
-
-- One published result per entry that names the tier and covers metadata
-  completeness: desktop, architecture, hardware and an installer route. Today the
-  schema requires some of these fields, and `cmd_build` publishes `hardware` and
-  `escapeHatch.reason`, but neither is part of `check`.
+- `t0_of`: publishes a `t0` result for each newly checked entry, with
+  `checkedAt`, digest and problems. It passes only if the check passed and the
+  entry has a desktop, architectures, a `hardware` list (empty means general PCs)
+  and an installer route (`escapeHatch.available`, or a `reason`). An entry with
+  no new result keeps its old `t0`, or `null` if it has none. Without a passing
+  `t0`, no gating record is newcomer-safe.
 
 **Non-bootc systems (11):**
 
@@ -41,10 +40,12 @@ will change. The budgets are decisions, to be revised after the pilot.
   (`scripts/systems.py` `problems`). `systems.catalog` resolves each amd64
   installer's newest links, checksum and size; on failure it warns and keeps the
   last published one.
+- **In place, nightly:** `systems.catalog` publishes a `t0` result with
+  `checkedAt` for each system, new on every build. It passes only if the newest
+  amd64 installer, where there is one, resolves and the `download` page answers.
+  A failure is a warning; the system stays listed.
 - **In place, weekly only:** `systems.yml` checks the links (`systems.py links`)
   and boots the 9 systems that have a `boot` section. AstrOS and SteamOS have none.
-- **Planned** (`systems.catalog`, `publish.yml`): a nightly check with a published
-  result and `checkedAt` for each system. None is published today.
 
 ### T1: boot smoke test
 
@@ -134,7 +135,7 @@ newcomer-safe and featured status. The listing may stay, clearly labelled.
 
 | Cause | Newcomer-safe (`gating_for`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
-| Failed T0 check | **In place** | **In place** |
+| Failed T0 check | **In place** | **In place** for a failed `check`; **Planned** for incomplete metadata |
 | Expired T0 evidence | **In place** | **Planned** |
 | Digest differs from the tested one | **In place**, against `evidence.digest` | **Planned** |
 | Failed or expired T1 boot | **Planned** | **Planned** |
@@ -168,7 +169,7 @@ the 450 budget.
 
 ## Remaining work, in order
 
-1. Per-entry T0 and T1 evidence in the signed catalog, including the systems.
+1. Per-entry T1 evidence in the signed catalog, including the systems.
 2. The nightly T1 workflow with digest-skip and the infrastructure retry.
 3. Quarantine and flake tracking, wired to gating and featured, with a deliberately
    broken fixture.

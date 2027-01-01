@@ -14,13 +14,14 @@ Used by .github/workflows/vm-screenshots.yml, t1-boot.yml and publish.yml:
       optional --history file, JSON of {"<id>": {"digest": "sha256:...",
       "bootedAt": RFC 3339, "ok": true}}. With neither, it has never booted.
 
-  vmshot.py t1-results --targets MATRIX --results DIR --out FILE [--jobs FILE] [--summary FILE]
+  vmshot.py t1-results --targets MATRIX --results DIR --out FILE [--picked-at RFC3339] [--jobs FILE] [--summary FILE]
       Record the nightly T1 boots (t1-boot.yml) for `bootables.py build
       --t1-results`. The id and digest come from MATRIX, the targets matrix;
       only ok and reason are read from DIR/<id>/result.json. An entry with no
       result, or whose image was not pulled, is left out: that says nothing
-      about the image. With --jobs, the run's jobs as JSON lines, also report
-      the boot job-minutes.
+      about the image. The boot time is when the entry's boot job ended, from
+      --jobs (the run's jobs as JSON lines), or else --picked-at, when the
+      targets were picked. With --jobs, also report the boot job-minutes.
 
   vmshot.py t1-merge --out FILE [RESULTS...]
       Merge such files from several runs; the newest boot of each id wins.
@@ -63,6 +64,8 @@ NIGHTLY_CAP = 15
 # A day short of the 14 that T1 evidence lasts, to boot again before it expires.
 REBOOT_AFTER = dt.timedelta(days=13)
 NIGHTLY_MINUTES = 450  # the T1 budget of boot job-minutes (docs/testing-tiers.md)
+# A boot job runs the image as root, so what it leaves is read with limits.
+RESULT_BYTES, MERGE_BYTES = 64 * 1024, 1024 * 1024
 
 
 def read_catalog(where: str) -> dict:
@@ -164,37 +167,67 @@ def cmd_targets(args) -> int:
     return 0
 
 
+def read_small_json(path: Path, limit: int):
+    """JSON from a file of at most `limit` bytes; ValueError for anything else."""
+    with path.open("rb") as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"more than {limit} bytes")
+    try:
+        return json.loads(data)
+    except RecursionError as exc:
+        raise ValueError("nested too deeply") from exc
+
+
+def short_reason(value) -> str:
+    return value[:300] if isinstance(value, str) else ""
+
+
 def boot_outcome(path: Path) -> tuple[bool, str] | None:
     """(ok, reason) from a boot job's result.json, or None when nothing booted."""
     try:
-        result = json.loads(path.read_text())
+        result = read_small_json(path, RESULT_BYTES)
         ok, mode = result["ok"], result.get("mode")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     # "pull": the registry failed. "none": the job ended without a verdict.
     if not isinstance(ok, bool) or mode in ("pull", "none"):
         return None
-    return ok, str(result.get("reason") or "")[:300]
+    return ok, short_reason(result.get("reason"))
 
 
-def job_minutes(path: Path, names: set[str]) -> float:
-    """Minutes the named jobs ran, from the Actions API's jobs as JSON lines."""
-    total = dt.timedelta()
-    for line in path.read_text().splitlines():
-        job = json.loads(line)
-        if job["name"] in names and job.get("started_at") and job.get("completed_at"):
-            total += parse_time(job["completed_at"]) - parse_time(job["started_at"])
-    return total.total_seconds() / 60
+def job_times(path: Path, names: set[str]) -> tuple[dict[str, tuple[dt.datetime, dt.datetime]], bool]:
+    """(start and end of each named job, whether all of the file could be read),
+    from the Actions API's jobs as JSON lines. A failed API call leaves an
+    error body there, or nothing."""
+    times, whole = {}, True
+    try:
+        lines = path.read_text().splitlines()
+    except (OSError, ValueError):
+        return {}, False
+    for line in lines:
+        try:
+            job = json.loads(line)
+            name = job["name"]
+            if name in names and job.get("started_at") and job.get("completed_at"):
+                times[name] = (parse_time(job["started_at"]), parse_time(job["completed_at"]))
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            whole = False
+    return times, whole and bool(lines or not names)
 
 
 def cmd_t1_results(args) -> int:
     targets = json.loads(args.targets)
-    now = args.now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    names = {t["id"]: f"{t['owner']}/{t['id']}" for t in targets}
+    times, whole = job_times(Path(args.jobs), set(names.values())) if args.jobs else ({}, True)
     records, missing = {}, []
     for t in targets:
         outcome = boot_outcome(Path(args.results) / t["id"] / "result.json")
         if outcome:
-            records[t["id"]] = {"digest": t["ref"].partition("@")[2], "bootedAt": now,
+            # Never the time of collection: collecting again must not renew a boot.
+            span = times.get(names[t["id"]])
+            booted = span[1].isoformat() if span else args.picked_at
+            records[t["id"]] = {"digest": t["ref"].partition("@")[2], "bootedAt": booted,
                                 "ok": outcome[0], "reason": outcome[1]}
         else:
             missing.append(t["id"])
@@ -204,8 +237,11 @@ def cmd_t1_results(args) -> int:
              f"{len(records)} booted, {len(records) - len(failed)} passed, {len(failed)} failed, "
              f"{len(missing)} not recorded"]
     lines += [f"- {what}: {', '.join(ids)}" for what, ids in (("Failed", failed), ("Not recorded", missing)) if ids]
-    if args.jobs and Path(args.jobs).is_file():
-        minutes = job_minutes(Path(args.jobs), {f"{t['owner']}/{t['id']}" for t in targets})
+    if not whole:
+        lines += ["", f"boot job-minutes unknown (budget {NIGHTLY_MINUTES})"]
+        print("::warning::the job times could not be read")
+    elif args.jobs:
+        minutes = sum((end - start).total_seconds() for start, end in times.values()) / 60
         lines += ["", f"{minutes:.0f} boot job-minutes (budget {NIGHTLY_MINUTES})"]
         if minutes > NIGHTLY_MINUTES:
             print(f"::warning::T1 used {minutes:.0f} boot job-minutes, over the budget of {NIGHTLY_MINUTES}")
@@ -223,7 +259,7 @@ def cmd_t1_merge(args) -> int:
     merged: dict = {}
     for name in args.files:
         try:
-            items = list(json.loads(Path(name).read_text()).items())
+            items = list(read_small_json(Path(name), MERGE_BYTES).items())
         except (OSError, ValueError, AttributeError) as exc:
             print(f"::warning::T1 results in {name} are ignored: {exc}")
             continue
@@ -231,7 +267,8 @@ def cmd_t1_merge(args) -> int:
             new, old = last_boot(record), last_boot(merged.get(eid))
             # A future time proves nothing, so it must not hide a real boot.
             if new and new[1] <= now and (not old or old[1] < new[1]):
-                merged[eid] = record
+                merged[eid] = {"digest": new[0], "bootedAt": record["bootedAt"], "ok": new[2],
+                               "reason": short_reason(record.get("reason"))}
     Path(args.out).write_text(json.dumps(merged, indent=1) + "\n")
     print(f"T1 results for {len(merged)} entries")
     return 0
@@ -339,14 +376,19 @@ class QMP:
         return json.loads(line)
 
     def call(self, cmd: str, **arguments) -> dict:
-        self.f.write(json.dumps({"execute": cmd, "arguments": arguments}) + "\n")
-        self.f.flush()
-        while True:
-            msg = self._read()
-            if "return" in msg:
-                return msg["return"]
-            if "error" in msg:
-                raise RuntimeError(msg["error"].get("desc", "QMP error"))
+        # A VM that powers off or dies takes the socket with it. That is a
+        # RuntimeError like any failed command, so the test still gives a verdict.
+        try:
+            self.f.write(json.dumps({"execute": cmd, "arguments": arguments}) + "\n")
+            self.f.flush()
+            while True:
+                msg = self._read()
+                if "return" in msg:
+                    return msg["return"]
+                if "error" in msg:
+                    raise RuntimeError(msg["error"].get("desc", "QMP error"))
+        except (OSError, ValueError) as exc:  # ValueError: an answer cut short
+            raise RuntimeError(f"lost QEMU's control socket: {exc}") from exc
 
 
 def small(path: Path):
@@ -1205,7 +1247,7 @@ def main() -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--jobs", help="the run's jobs, one JSON object a line")
     r.add_argument("--summary", help="append the summary to this file")
-    r.add_argument("--now", help="the boot time to record, RFC 3339")
+    r.add_argument("--picked-at", default="", help="the boot time for a job with no known end, RFC 3339")
     m = sub.add_parser("t1-merge")
     m.add_argument("--out", required=True)
     m.add_argument("--now", help="the current time, RFC 3339")

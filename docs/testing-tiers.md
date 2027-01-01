@@ -103,8 +103,10 @@ will change. The budgets are decisions, to be revised after the pilot.
   own hardware: at most **15 desktop boots a night**, `max-parallel` **5**. A pull
   request that changes the workflow, the boot action or `vmshot.py` boots two.
 - `vmshot.py t1-results` records each boot in the run's `t1-results` artifact,
-  with the id and digest from the targets list. A failed image pull, or a job that
-  ends without a verdict, records nothing: it is neither a pass nor a failure.
+  with the id and digest from the targets list and the time the boot job ended. A
+  failed image pull, or a job that ends without a verdict, records nothing: it is
+  neither a pass nor a failure. A VM that powers off or crashes during the test is
+  a verdict, not a missing one.
 - The budget is **450 boot job-minutes a night**. The run's summary shows the
   total and warns above it.
 - `publish.yml` merges the artifacts of the last 7 completed runs on `main`

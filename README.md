@@ -77,8 +77,9 @@ and image digest (`evidence.digest`) it names. The one exception: a record with
 hardware. [This rule](CONTRIBUTING.md#newcomer-safe-gating-data) takes effect only
 once T1 results are published ([#175](https://github.com/tuna-os/bootables/issues/175)).
 No record is `newcomerSafe` unless the entry's `t0` passed, its `escapeHatch`
-has a `link` or a `migrateLink`, and its
-`t1` is a pass of the digest in `check` that is at most 14 days old.
+has a `link` or a `migrateLink`, its
+`t1` is a pass of the digest in `check` that is at most 14 days old, and the
+record is for `amd64`, the only architecture T1 boots.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

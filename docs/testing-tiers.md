@@ -80,6 +80,8 @@ produces T1 results yet**, so no entry has one:
   that is at most `T1_MAX_AGE_DAYS` (14) old. A hand-recorded claim does not
   override this, so entries that are not booted, such as arm64-only entries and
   servers, are not newcomer-safe.
+- T1 boots amd64 only, so no `arm64` gating record is newcomer-safe, on an entry
+  that also has `amd64` too.
 
 **In place**, opt-in and not yet run by any workflow: the selection,
 `vmshot.py targets --rotate` (`select_rotation` in `scripts/vmshot.py`).
@@ -146,7 +148,7 @@ A virtual machine pass never counts as hardware evidence.
 | T0 | `CHECK_MAX_AGE_DAYS` (2) | **In place** for newcomer-safe (`check_is_green`) |
 | T1 | `T1_MAX_AGE_DAYS` (14) | **In place** for newcomer-safe, images only (`t1_is_green`) |
 | Hand-recorded gating, same digest | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
-| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; arm64: at once | **In place** (`gating_for`, `cmd_build`) |
+| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; amd64 only | **In place** (`gating_for`, `cmd_build`) |
 
 Expiry is applied when the catalog is built. If publishing stops, the last catalog
 does not change by itself.
@@ -166,7 +168,7 @@ results yet, so until then no record is newcomer-safe.
 | No `escapeHatch.link` or `migrateLink` | **In place**, in `cmd_build` | Not affected |
 | Expired T0 evidence | **In place** | **Planned** |
 | Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **Planned** |
-| Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build` | **Planned** |
+| Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **Planned** |
 
 **Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a
 fresh runner, for infrastructure failures only (timeout, registry 5xx, lost

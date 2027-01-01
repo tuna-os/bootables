@@ -1944,9 +1944,13 @@ def cmd_build(args) -> int:
         # A T0 pass may only say why there is no route. Nobody can be told to
         # start with an entry that has no button to install it.
         routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
-        if (e["t0"] or {}).get("result") != "pass" or not routed or not t1_is_green(e["t1"], e["check"], now):
-            e["gating"] = [{**{k: v for k, v in r.items() if k != "bootedDigest"},
-                            "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
+        proven = ((e["t0"] or {}).get("result") == "pass" and bool(routed)
+                  and t1_is_green(e["t1"], e["check"], now))
+        # T1 boots amd64 only: on a multi-arch image, whose digest covers both,
+        # a green boot is still no evidence for arm64.
+        e["gating"] = [r if proven and r["architecture"] == "amd64" else
+                       {**{k: v for k, v in r.items() if k != "bootedDigest"},
+                        "newcomerSafe": False, "status": "Not tested"} for r in e["gating"]]
         entries.append(e)
     # A variant with no screenshots of its own borrows them from a sibling of the
     # same product with the same desktop, so a GNOME variant never shows KDE.

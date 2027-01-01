@@ -205,6 +205,16 @@ class Build(unittest.TestCase):
                 self.assertIsNone(out["aa"]["t1"])
                 self.assertIn("::warning::", self.log.getvalue())
 
+    def test_an_amd64_boot_does_not_make_an_arm64_record_newcomer_safe(self):
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": "sha256:abc"}}
+        data = listing("aa", gating=[record, {**record, "architecture": "arm64"}], architectures=["amd64", "arm64"])
+        out = self.build([data], {"aa": status()}, t1={"aa": booted()})
+        self.assertEqual([(r["architecture"], r["newcomerSafe"], r["status"]) for r in out["aa"]["gating"]],
+                         [("amd64", True, "Newcomer-safe"), ("arm64", False, "Not tested")])
+
     def test_t0_passes_only_with_a_green_check_and_complete_metadata(self):
         out = self.build([listing("good"), listing("pc", hardware=[]), listing("arm", architectures=["arm64"]),
                           listing("nodesk", desktop=""), listing("noarch", architectures=[])],

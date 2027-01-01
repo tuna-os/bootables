@@ -58,8 +58,8 @@ Each entry has a `gating` list: what was tested on real hardware, per `startingO
 `path`, `architecture`, `gpu` and `secureBoot`, with `minRamGiB`, `minDiskGiB`,
 `minEspMiB`, `evidence` and `blockers`. Recommend a combination to a newcomer only
 when its record has `newcomerSafe: true`. Otherwise, and when there is no record,
-show "Not tested". A result counts only for the way in, computer type and installer
-it names.
+show "Not tested". A result counts only for the way in, computer type, installer
+and image digest (`evidence.digest`) it names.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

@@ -156,7 +156,8 @@
               "url": {"type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 500},
               "runId": {"description": "Id of the real-hardware test run.", "type": "string", "minLength": 1, "maxLength": 100},
               "installer": {"description": "Installer and version tested.", "type": "string", "minLength": 1, "maxLength": 100},
-              "date": {"description": "Day of the test, quoted: \"YYYY-MM-DD\".", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+              "date": {"description": "Day of the test, quoted: \"YYYY-MM-DD\".", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+              "digest": {"description": "Digest of the image that was tested: the catalog's check.digest at the time. Needed for newcomerSafe.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
             }
           },
           "blockers": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 200}}

@@ -255,13 +255,17 @@ covers. There is one record at most for each `startingOS`, `path`, `architecture
 
 - `evidence`: a link to the report, the real-hardware run id, the installer and
   version tested, and the date. A virtual machine boot test does not count.
+- `evidence.digest`: the digest of the image tested (the listing's
+  `check.digest` in `catalog.json` at the time of the test).
 - A run in which the whole path worked, including getting back to the starting OS
   where the path keeps it. The reviewer checks this in the linked report.
 - `minRamGiB` and `minDiskGiB`, `minEspMiB` for `keep` and `replace`, and no `blockers`.
 - An `architecture` that is in the listing's `architectures`.
 
-The catalog publishes "Not tested" once the evidence is over 180 days old, and
-while the image has not passed its latest check.
+The catalog publishes "Not tested" once the evidence is over 180 days old, while
+the image has not passed its latest check or that check is more than 2 days old,
+and while the tag points at another digest than the one tested. A rebuilt image
+therefore needs a new test.
 
 ```yaml
 gating:
@@ -279,6 +283,7 @@ gating:
       runId: "example-1"
       installer: Escape Hatch 0.0.0
       date: "2026-01-31"
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 ```
 
 ## Writing for newcomers, featuring, and variants

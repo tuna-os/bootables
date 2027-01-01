@@ -15,10 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import bootables  # noqa: E402
 
 TODAY = dt.date(2026, 12, 31)
+DIGEST = "sha256:" + "a" * 64
+CHECK = {"ok": True, "checkedAt": "2026-12-31T05:17:00Z", "digest": DIGEST}
 RECORD = {"startingOS": "windows", "path": "keep", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
           "minRamGiB": 8, "minDiskGiB": 64, "minEspMiB": 260, "newcomerSafe": True,
           "evidence": {"url": "https://example.org/runs/1", "runId": "1", "installer": "Escape Hatch 1.0",
-                       "date": "2026-12-01"}}
+                       "date": "2026-12-01", "digest": DIGEST}}
 
 
 LISTING = {"id": "acme-os", "name": "Acme OS", "summary": "A desktop for people who like anvils.",
@@ -93,7 +95,7 @@ class Validation(unittest.TestCase):
 
 class Published(unittest.TestCase):
     def publish(self, r):
-        return bootables.gating_for(gated(r), TODAY, check_ok=True)[0]
+        return bootables.gating_for(gated(r), TODAY, CHECK)[0]
 
     def test_fresh_evidence_is_newcomer_safe(self):
         out = self.publish(record())
@@ -108,18 +110,31 @@ class Published(unittest.TestCase):
 
     def test_contradicting_records_are_not_tested(self):
         blocked = record(newcomerSafe=None, blockers=["bricks"])
-        out = bootables.gating_for(gated(record(), blocked), TODAY, check_ok=True)
+        out = bootables.gating_for(gated(record(), blocked), TODAY, CHECK)
         self.assertEqual([r["status"] for r in out], ["Not tested", "Not tested"])
 
     def test_an_architecture_the_listing_does_not_build_is_not_tested(self):
         self.assertEqual(self.publish(record(architecture="arm64"))["status"], "Not tested")
 
     def test_an_image_that_did_not_pass_its_check_is_not_tested(self):
-        out = bootables.gating_for(gated(record()), TODAY, check_ok=False)[0]
+        out = bootables.gating_for(gated(record()), TODAY, {**CHECK, "ok": False})[0]
         self.assertEqual((out["newcomerSafe"], out["status"]), (False, "Not tested"))
 
+    def test_a_digest_that_was_not_tested_is_not_tested(self):
+        for change in ({"digest": "sha256:" + "b" * 64}, {"digest": None}):
+            with self.subTest(change=change):
+                out = bootables.gating_for(gated(record()), TODAY, {**CHECK, **change})[0]
+                self.assertEqual((out["newcomerSafe"], out["status"]), (False, "Not tested"))
+
+    def test_a_missing_or_old_check_is_not_tested(self):
+        for check, safe in ((None, False), ({**CHECK, "checkedAt": "2026-12-29T05:17:00Z"}, True),
+                            ({**CHECK, "checkedAt": "2026-12-28T05:17:00Z"}, False),
+                            ({**CHECK, "checkedAt": None}, False)):
+            with self.subTest(check=check):
+                self.assertIs(bootables.gating_for(gated(record()), TODAY, check)[0]["newcomerSafe"], safe)
+
     def test_no_gating_publishes_an_empty_list(self):
-        self.assertEqual(bootables.gating_for({}, TODAY, check_ok=True), [])
+        self.assertEqual(bootables.gating_for({}, TODAY, CHECK), [])
 
 
 if __name__ == "__main__":

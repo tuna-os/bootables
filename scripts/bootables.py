@@ -47,6 +47,8 @@ CATALOG_VERSION = 1
 HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
 EVIDENCE_MAX_AGE_DAYS = 180
+# The check runs nightly; this tolerates one missed run.
+CHECK_MAX_AGE_DAYS = 2
 ISSUER = "https://token.actions.githubusercontent.com"
 
 
@@ -270,6 +272,8 @@ def gating_record_problems(data: dict, today: dt.date) -> list[list[str]]:
             continue
         need = ["evidence", "minRamGiB", "minDiskGiB"] + (["minEspMiB"] if r["path"] in ("keep", "replace") else [])
         errs.extend(f"newcomerSafe needs {k}" for k in need if k not in r)
+        if "evidence" in r and "digest" not in r["evidence"]:
+            errs.append("newcomerSafe needs evidence.digest")
         if r["architecture"] not in data.get("architectures", []):
             errs.append(f"newcomerSafe is claimed for {r['architecture']}, which is not in the listing's architectures")
         if r.get("blockers"):
@@ -281,13 +285,26 @@ def gating_problems(data: dict, today: dt.date) -> list[str]:
     return [f"gating/{i}: {e}" for i, errs in enumerate(gating_record_problems(data, today)) for e in errs]
 
 
-def gating_for(data: dict, today: dt.date, check_ok: bool) -> list[dict]:
+def check_is_green(check: dict | None, today: dt.date) -> bool:
+    """Whether the image passed a check recently enough to still count."""
+    if not check or not check.get("ok"):
+        return False
+    try:
+        checked = dt.date.fromisoformat(str(check.get("checkedAt"))[:10])
+    except ValueError:
+        return False
+    return (today - checked).days <= CHECK_MAX_AGE_DAYS
+
+
+def gating_for(data: dict, today: dt.date, check: dict | None) -> list[dict]:
     """The published gating records. newcomerSafe is true only for a claim that
-    passes the rules, whose evidence is not stale, on an image that passed its
-    latest check."""
+    passes the rules, whose evidence is not stale, on an image that passed a
+    recent check and still has the digest that was tested."""
+    green = check_is_green(check, today)
     out = []
     for r, errs in zip(data.get("gating", []), gating_record_problems(data, today), strict=True):
-        safe = bool(check_ok and r.get("newcomerSafe") and not errs
+        safe = bool(green and r.get("newcomerSafe") and not errs
+                    and r["evidence"]["digest"] == check.get("digest")
                     and (today - dt.date.fromisoformat(r["evidence"]["date"])).days <= EVIDENCE_MAX_AGE_DAYS)
         out.append({**r, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
     return out
@@ -1791,7 +1808,7 @@ def cmd_build(args) -> int:
             e["check"] = old["check"]
         else:
             e["check"] = None
-        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), bool(e["check"] and e["check"]["ok"]))
+        e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"])
         failing = e["check"] and e["check"].get("failingSince")
         days_failing = 0
         if failing:

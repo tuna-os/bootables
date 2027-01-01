@@ -31,6 +31,9 @@ catalog only stores listings, so it costs nothing to run.
 | `.github/workflows/` | PR checks with a boot test, auto-merge, issue submissions, nightly publish, weekly VM screenshots. |
 | `.github/actions/boot-image/` | Installs a bootc image to a disk and boots it in QEMU; shared by the boot test and the VM screenshots. |
 
+[docs/testing-tiers.md](docs/testing-tiers.md) says how listings are tested and
+when a test result stops counting.
+
 ## Published files
 
 - `https://bootables.org/` - the website

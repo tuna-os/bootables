@@ -100,15 +100,16 @@ will change. The budgets are decisions, to be revised after the pilot.
 **In place**, nightly (`t1-boot.yml`, 01:11 UTC, also by hand):
 
 - Boots the rotation's picks on GitHub-hosted runners only, never a maintainer's
-  own hardware: at most **15 desktop boots a night**, `max-parallel` **5**. A pull
+  own hardware: at most **15 desktop boots a night** (plus retries, below),
+  `max-parallel` **5**. A pull
   request that changes the workflow, the boot action or `vmshot.py` boots two.
 - `vmshot.py t1-results` records each boot in the run's `t1-results` artifact,
   with the id and digest from the targets list and the time the boot job ended. A
   failed image pull, or a job that ends without a verdict, records nothing: it is
   neither a pass nor a failure. A VM that powers off or crashes during the test is
   a verdict, not a missing one.
-- The budget is **450 boot job-minutes a night**. The run's summary shows the
-  total and warns above it.
+- The budget is **450 boot job-minutes a night**, retries included. The run's
+  summary shows the total and warns above it.
 - `publish.yml` merges the artifacts of the last 7 completed runs on `main`
   (`vmshot.py t1-merge`, newest boot per entry), never a pull request's, and passes
   them to `build --t1-results`. A missing or expired artifact is only a warning.
@@ -187,10 +188,11 @@ nightly rotation has not booted yet has no T1 result and is not newcomer-safe.
 | Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **In place**, through `featurable` |
 | Quarantine | **In place**, in `cmd_build` | **In place**, through `featurable` |
 
-**Retry. Planned** (`t1-boot.yml`): one automatic retry on a
-fresh runner, for infrastructure failures only (timeout, registry 5xx, lost
-runner). Boot and assertion failures are not retried. Today there are only retries
-within a job, such as three tries to pull an image.
+**Retry. In place** for T1 (`t1-boot.yml`): one automatic retry on a fresh
+runner, for infrastructure failures only (timeout, registry 5xx, lost runner):
+the targets whose first boot left no verdict (`vmshot.py t1-retry`). A recorded
+verdict, pass or fail, an `install` failure included, is never retried. There are
+also retries within a job, such as three tries to pull an image.
 
 **Quarantine. In place** for images (`quarantine_of`, used by `cmd_build`): two
 consecutive failed boots of the same digest quarantine the entry. The second must
@@ -207,8 +209,14 @@ or an expired artifact does not.
 - Only the newest boot of each entry reaches a build (`t1-merge`), so two boots
   between two publishes count as one.
 
-**Flake budget. Planned** (`t1-boot.yml`): 5% of boots per tier over 14 days.
-A cell that exceeds it is investigated, not silently re-run.
+**Flake budget:** 5% of boots per tier over 14 days. A cell that exceeds it is
+investigated, not silently re-run. The flake rate is the share of picked targets
+whose first boot left no verdict.
+
+- **In place** for T1, per run (`t1-boot.yml`): the run's summary shows the rate
+  and warns above 5%. The `t1-stats` artifact (`t1-stats.json`, kept 90 days) has
+  the counts, the job-minutes and the ids and cells that flaked.
+- **Planned:** the check over 14 days.
 
 **Cost budget. In place** for T1 job-minutes (`t1-boot.yml`): going over raises a
 warning on the run. The matrix does not grow to absorb it. **Planned:** budgets
@@ -229,10 +237,9 @@ the 450 budget.
 ## Remaining work, in order
 
 1. T1 evidence for the non-bootc systems in the signed catalog.
-2. The infrastructure retry in the nightly T1 workflow.
-3. Flake-rate tracking against the flake budget.
-4. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
+2. The check of the flake rate over 14 days, from the `t1-stats` artifacts.
+3. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
    flake rate and cost per tier.
-5. Quarantine on the "usual first pick" label. Product cards and detail pages
+4. Quarantine on the "usual first pick" label. Product cards and detail pages
    (`firstPickEligible` in `site/app.js`) can still name a quarantined version,
    beside "Not tested as safe".

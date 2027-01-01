@@ -268,6 +268,8 @@ The catalog publishes "Not tested" for a record unless all of these hold:
 - the image passed its latest check, and that check is at most 2 days old;
 - the entry's `t1`, a boot test in a virtual machine, is a pass of the current
   digest (`check.digest`) that is at most 14 days old ([tiers](docs/testing-tiers.md));
+- the entry is not quarantined. Two failed boots in a row of one digest
+  quarantine it until a later boot of the current digest passes;
 - the record's `architecture` is `amd64`. T1 boots nothing else, so an `arm64`
   record cannot be newcomer-safe yet, even when the listing also has `amd64`.
 
@@ -318,7 +320,11 @@ featured does not mean tested on real hardware: the site says "Not tested"
 unless a newcomer-safe [gating record](#newcomer-safe-gating-data) covers the
 visitor's system. A desktop is eligible only when it is not experimental or pre-alpha, is
 actively maintained, passes its nightly checks, has screenshots, and
-opens in Escape Hatch from a button on its page. Among eligible
+opens in Escape Hatch from a button on its page. The catalog must also mark it
+`featurable`: a passing contract check at most 2 days old, a passing virtual
+machine boot of the current digest at most 14 days old, and no quarantine
+([tiers](docs/testing-tiers.md#failure-rules)). So a new or rebuilt desktop is not
+featured until the nightly rotation has booted it. Among eligible
 desktops the site prefers the no-USB install. It also ranks a short,
 hand-picked list of broadly compatible, well-known projects higher
 (`FEATURED_BOOST` in `site/app.js`; currently Bazzite, Bluefin Classic and Aurora).

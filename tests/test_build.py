@@ -163,6 +163,87 @@ class Build(unittest.TestCase):
         _, e = self.newcomer(booted(False))
         self.assertEqual(e["t1"]["problems"], ["the boot test failed"])
 
+    # `newcomer` builds the deliberately broken fixture entry of these tests.
+    def standing(self, e: dict) -> tuple[bool, bool, bool]:
+        """(newcomer-safe, featurable, quarantined)."""
+        return e["gating"][0]["newcomerSafe"], e["featurable"], e["quarantine"] is not None
+
+    def quarantined(self) -> tuple[dict, dict, dict]:
+        """A green night, then two failed boots of the same digest."""
+        green = booted(days=5)
+        _, first = self.newcomer(green)
+        _, once = self.newcomer(booted(False, days=4, reason="no login screen"), (first,))
+        _, twice = self.newcomer(booted(False, days=3, reason="still none"), (once,))
+        return green, once, twice
+
+    def test_two_failed_boots_quarantine_and_remove_newcomer_safe_and_featured(self):
+        green, once, twice = self.quarantined()
+        self.assertEqual(self.standing(once), (False, False, False))
+        self.assertEqual(once["lastGreen"], {"digest": "sha256:abc", "date": green["bootedAt"]})
+        self.assertEqual(self.standing(twice), (False, False, True))
+        self.assertEqual(twice["quarantine"], {
+            "reason": "still none", "since": twice["t1"]["checkedAt"], "digest": "sha256:abc",
+            "failedAt": twice["t1"]["checkedAt"], "lastGreenDigest": "sha256:abc",
+            "lastGreenDate": green["bootedAt"]})
+        # A later failure keeps the entry date and names the newest failure.
+        _, thrice = self.newcomer(booted(False, days=2, reason="third"), (twice,))
+        self.assertEqual((thrice["quarantine"]["since"], thrice["quarantine"]["failedAt"],
+                          thrice["quarantine"]["reason"], thrice["quarantine"]["lastGreenDate"]),
+                         (twice["t1"]["checkedAt"], thrice["t1"]["checkedAt"], "third", green["bootedAt"]))
+
+    def test_a_quarantine_with_no_known_green_boot_says_so(self):
+        _, once = self.newcomer(booted(False, days=2))
+        _, twice = self.newcomer(booted(False, days=1), (once,))
+        self.assertEqual((twice["quarantine"]["lastGreenDigest"], twice["quarantine"]["lastGreenDate"],
+                          twice["lastGreen"]), (None, None, None))
+
+    def test_reading_one_failure_again_does_not_quarantine(self):
+        failure = booted(False, days=2)
+        _, once = self.newcomer(failure)
+        _, again = self.newcomer(failure, (once,))
+        self.assertIsNone(again["quarantine"])
+        _, without = self.newcomer(previous=(again,))
+        self.assertIsNone(without["quarantine"])
+
+    def test_failures_of_two_digests_or_around_a_pass_do_not_quarantine(self):
+        _, once = self.newcomer(booted(False, days=3))
+        _, other = self.newcomer(booted(False, days=2, digest="sha256:new"), (once,), digest="sha256:new")
+        self.assertIsNone(other["quarantine"])
+        _, passed = self.newcomer(booted(days=2), (once,))
+        _, failed = self.newcomer(booted(False, days=1), (passed,))
+        self.assertIsNone(failed["quarantine"])
+
+    def test_a_rebuild_or_a_missing_result_does_not_release_a_quarantine(self):
+        _, _, twice = self.quarantined()
+        nights = (("no new result", None, "sha256:abc"), ("a rebuild alone", None, "sha256:new"),
+                  ("a green boot of another digest", booted(days=2), "sha256:new"),
+                  ("an older green boot of the current digest", booted(days=4, digest="sha256:new"), "sha256:new"))
+        previous = twice
+        for name, record, digest in nights:
+            with self.subTest(name):
+                _, previous = self.newcomer(record, (previous,), digest=digest, tested="sha256:abc")
+                self.assertEqual(self.standing(previous), (False, False, True))
+        # Nor does a build with no check at all.
+        out = self.build([listing("aa")], {}, (previous,))["aa"]
+        self.assertEqual(out["quarantine"], previous["quarantine"])
+
+    def test_a_green_boot_of_the_current_digest_releases_and_restores_both(self):
+        _, _, twice = self.quarantined()
+        for digest in ("sha256:abc", "sha256:new"):
+            with self.subTest(digest=digest):
+                record = booted(digest=digest)
+                _, e = self.newcomer(record, (twice,), digest=digest, tested="sha256:abc")
+                self.assertEqual(self.standing(e), (True, True, False))
+                self.assertEqual(e["lastGreen"], {"digest": digest, "date": record["bootedAt"]})
+
+    def test_featurable_needs_t0_a_recent_check_and_a_green_boot(self):
+        _, first = self.newcomer(booted())
+        self.assertIs(first["featurable"], True)
+        for name, previous in (("no boot", {**first, "t1": None}), ("failed t0", {**first, "t0": None}),
+                               ("old check", {**first, "check": {**first["check"], "checkedAt": days_ago(3)}})):
+            with self.subTest(name):
+                self.assertIs(self.build([listing("aa")], {}, (previous,))["aa"]["featurable"], False)
+
     def test_a_changed_digest_loses_newcomer_safe(self):
         _, first = self.newcomer(booted())
         self.assertFalse(self.newcomer(previous=(first,), digest="sha256:new")[0])

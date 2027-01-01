@@ -28,7 +28,7 @@ def listing(id_: str, **extra) -> dict:
 
 
 def status(ok: bool = True, **extra) -> dict:
-    return {"ok": ok, "checkedAt": "now", "problems": [], "warnings": [], "digest": "sha256:abc",
+    return {"ok": ok, "checkedAt": days_ago(0), "problems": [], "warnings": [], "digest": "sha256:abc",
             "signature": {"signer": WORKFLOW + "main"}, **extra}
 
 
@@ -84,12 +84,29 @@ class Build(unittest.TestCase):
         today = dt.datetime.now(dt.timezone.utc).date().isoformat()
         record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
                   "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
-                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i", "date": today}}
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i", "date": today,
+                               "digest": "sha256:abc"}}
         out = self.build([listing("good", gating=[record]), listing("bad", gating=[record]),
                           listing("unchecked", gating=[record]), listing("none")],
                          {"good": status(), "bad": status(False), "none": status()})
         self.assertEqual({i: [r["status"] for r in e["gating"]] for i, e in out.items()},
                          {"good": ["Newcomer-safe"], "bad": ["Not tested"], "unchecked": ["Not tested"], "none": []})
+
+    def test_a_broken_image_loses_newcomer_safe_until_the_tested_digest_is_green_again(self):
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": "sha256:abc"}}
+        nights = ((status(), True), (status(False), False), (status(digest="sha256:new"), False), (status(), True))
+        previous: tuple = ()
+        for night, (result, safe) in enumerate(nights):
+            with self.subTest(night=night):
+                out = self.build([listing("aa", gating=[record])], {"aa": result}, previous)
+                self.assertIs(out["aa"]["gating"][0]["newcomerSafe"], safe)
+                previous = (out["aa"],)
+        # No check this run: the old result is carried over, but not for ever.
+        old = {"id": "aa", "check": {**previous[0]["check"], "checkedAt": days_ago(3)}}
+        self.assertFalse(self.build([listing("aa", gating=[record])], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
 
     def test_stale_only_after_120_days(self):
         out = self.build([listing("aa"), listing("bb")], {"aa": status(ageDays=121), "bb": status(ageDays=120)})

@@ -7,6 +7,12 @@ Used by .github/workflows/vm-screenshots.yml:
       Print a GitHub Actions matrix of images to boot: visible, passing checks,
       amd64 and with a desktop (or, with --include-servers, without one).
 
+  vmshot.py targets --catalog URL|FILE --rotate [--history FILE] [--now RFC3339] [--limit N] [--only ID]
+      The T1 rotation (docs/testing-tiers.md): the desktops due a boot tonight,
+      at most 15 (--limit can only lower that), never servers. The history is
+      JSON of each entry's latest boot, {"<id>": {"digest": "sha256:...",
+      "bootedAt": RFC 3339, "ok": true}}; without the file nothing has booted.
+
   vmshot.py credentials --out DIR
       Write the QEMU options that hand the VM a demo account (user demo,
       password bootables) through systemd credentials, so nothing in the disk
@@ -41,6 +47,9 @@ import urllib.request
 from pathlib import Path
 
 USER, PASSWORD = "demo", "bootables"
+NIGHTLY_CAP = 15
+# A day short of the 14 that T1 evidence lasts, to boot again before it expires.
+REBOOT_AFTER = dt.timedelta(days=13)
 
 
 def read_catalog(where: str) -> dict:
@@ -52,20 +61,68 @@ def read_catalog(where: str) -> dict:
         return json.load(r)
 
 
+def parse_time(text: str) -> dt.datetime:
+    """An RFC 3339 time; one without a zone is rejected."""
+    when = dt.datetime.fromisoformat(text)
+    if not when.tzinfo:
+        raise ValueError(f"no time zone in {text!r}")
+    return when
+
+
+def last_boot(record) -> tuple[str, dt.datetime, bool] | None:
+    """A history record as (digest, booted at, ok), or None when malformed."""
+    try:
+        digest, at, ok = record["digest"], parse_time(record["bootedAt"]), record["ok"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (digest, at, ok) if isinstance(digest, str) and isinstance(ok, bool) else None
+
+
+def select_rotation(entries: list[dict], history: dict, now: dt.datetime, cap: int) -> list[dict]:
+    """The entries to boot tonight, out of bootable desktop entries."""
+    due = []
+    for e in entries:
+        # Changed digest first (0), then never booted (1), then oldest boot (2).
+        rank, at = 1, now
+        if boot := last_boot(history.get(e["id"])):
+            digest, at, ok = boot
+            same = digest == e["check"]["digest"]
+            # A time in the future proves nothing, so it does not skip a boot.
+            if same and ok and dt.timedelta(0) <= now - at < REBOOT_AFTER:
+                continue
+            rank = 2 if same else 0
+        due.append(((rank, at, e["owner"], e["id"]), e))
+    cells: dict = {}
+    for _, e in sorted(due, key=lambda x: x[0]):
+        cells.setdefault((e["family"]["id"], e["desktop"], "amd64", e.get("backend", "ostree")), []).append(e)
+    # In rounds: one from each cell, then a second from each, and so on.
+    picks = [cell[i] for i in range(max(map(len, cells.values()), default=0)) for cell in cells.values() if i < len(cell)]
+    return picks[:cap]
+
+
 def cmd_targets(args) -> int:
     cat = read_catalog(args.catalog)
-    out = []
+    accepted = []
     for e in cat.get("entries", []):
         if args.only and e["id"] not in args.only.replace(",", " ").split():
             continue
         check = e.get("check") or {}
         if e.get("hidden") or not check.get("ok") or not check.get("digest"):
             continue
-        if (e.get("desktop") == "none" and not args.include_servers) or "amd64" not in e.get("architectures", []):
+        servers = args.include_servers and not args.rotate
+        if (e.get("desktop") == "none" and not servers) or "amd64" not in e.get("architectures", []):
             continue
-        out.append({"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{check['digest']}",
-                    "backend": e.get("backend", "ostree"), "desktop": e["desktop"]})
-    out.sort(key=lambda x: (x["owner"], x["id"]))
+        accepted.append(e)
+    if args.rotate:
+        path = Path(args.history) if args.history else None
+        history = json.loads(path.read_text()) if path and path.exists() else {}
+        now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
+        cap = min(args.limit, NIGHTLY_CAP) if args.limit > 0 else NIGHTLY_CAP
+        accepted = select_rotation(accepted, history, now, cap)
+    out = [{"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{e['check']['digest']}",
+            "backend": e.get("backend", "ostree"), "desktop": e["desktop"]} for e in accepted]
+    if not args.rotate:
+        out.sort(key=lambda x: (x["owner"], x["id"]))
     if args.sample:
         # One image per desktop and per backend, so a test run covers the
         # different login screens and both install paths.
@@ -1034,7 +1091,11 @@ def main() -> int:
     t.add_argument("--catalog", required=True)
     t.add_argument("--only", default="")
     t.add_argument("--limit", type=int, default=0)
-    t.add_argument("--sample", action="store_true", help="keep one image per desktop and backend")
+    pick = t.add_mutually_exclusive_group()
+    pick.add_argument("--sample", action="store_true", help="keep one image per desktop and backend")
+    pick.add_argument("--rotate", action="store_true", help="keep the desktops due a boot tonight")
+    t.add_argument("--history", help="with --rotate: JSON of each entry's latest boot")
+    t.add_argument("--now", help="with --rotate: the current time, RFC 3339")
     t.add_argument("--include-servers", action="store_true", help="also boot images with no desktop")
     k = sub.add_parser("credentials")
     k.add_argument("--out", required=True)

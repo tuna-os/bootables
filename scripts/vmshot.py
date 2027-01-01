@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Take screenshots of catalog images by booting them in a VM.
 
-Used by .github/workflows/vm-screenshots.yml:
+Used by .github/workflows/vm-screenshots.yml, t1-boot.yml and publish.yml:
 
   vmshot.py targets --catalog URL|FILE [--only ID] [--limit N] [--sample] [--include-servers]
       Print a GitHub Actions matrix of images to boot: visible, passing checks,
@@ -13,6 +13,17 @@ Used by .github/workflows/vm-screenshots.yml:
       each entry's latest boot: its `t1` in the catalog, or a newer record in the
       optional --history file, JSON of {"<id>": {"digest": "sha256:...",
       "bootedAt": RFC 3339, "ok": true}}. With neither, it has never booted.
+
+  vmshot.py t1-results --targets MATRIX --results DIR --out FILE [--jobs FILE] [--summary FILE]
+      Record the nightly T1 boots (t1-boot.yml) for `bootables.py build
+      --t1-results`. The id and digest come from MATRIX, the targets matrix;
+      only ok and reason are read from DIR/<id>/result.json. An entry with no
+      result, or whose image was not pulled, is left out: that says nothing
+      about the image. With --jobs, the run's jobs as JSON lines, also report
+      the boot job-minutes.
+
+  vmshot.py t1-merge --out FILE [RESULTS...]
+      Merge such files from several runs; the newest boot of each id wins.
 
   vmshot.py credentials --out DIR
       Write the QEMU options that hand the VM a demo account (user demo,
@@ -51,6 +62,7 @@ USER, PASSWORD = "demo", "bootables"
 NIGHTLY_CAP = 15
 # A day short of the 14 that T1 evidence lasts, to boot again before it expires.
 REBOOT_AFTER = dt.timedelta(days=13)
+NIGHTLY_MINUTES = 450  # the T1 budget of boot job-minutes (docs/testing-tiers.md)
 
 
 def read_catalog(where: str) -> dict:
@@ -149,6 +161,79 @@ def cmd_targets(args) -> int:
         out = out[: args.limit]
     print(f"matrix={json.dumps(out)}")
     print(f"count={len(out)}")
+    return 0
+
+
+def boot_outcome(path: Path) -> tuple[bool, str] | None:
+    """(ok, reason) from a boot job's result.json, or None when nothing booted."""
+    try:
+        result = json.loads(path.read_text())
+        ok, mode = result["ok"], result.get("mode")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    # "pull": the registry failed. "none": the job ended without a verdict.
+    if not isinstance(ok, bool) or mode in ("pull", "none"):
+        return None
+    return ok, str(result.get("reason") or "")[:300]
+
+
+def job_minutes(path: Path, names: set[str]) -> float:
+    """Minutes the named jobs ran, from the Actions API's jobs as JSON lines."""
+    total = dt.timedelta()
+    for line in path.read_text().splitlines():
+        job = json.loads(line)
+        if job["name"] in names and job.get("started_at") and job.get("completed_at"):
+            total += parse_time(job["completed_at"]) - parse_time(job["started_at"])
+    return total.total_seconds() / 60
+
+
+def cmd_t1_results(args) -> int:
+    targets = json.loads(args.targets)
+    now = args.now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    records, missing = {}, []
+    for t in targets:
+        outcome = boot_outcome(Path(args.results) / t["id"] / "result.json")
+        if outcome:
+            records[t["id"]] = {"digest": t["ref"].partition("@")[2], "bootedAt": now,
+                                "ok": outcome[0], "reason": outcome[1]}
+        else:
+            missing.append(t["id"])
+    Path(args.out).write_text(json.dumps(records, indent=1) + "\n")
+    failed = [eid for eid, r in records.items() if not r["ok"]]
+    lines = ["### T1 boot results", "",
+             f"{len(records)} booted, {len(records) - len(failed)} passed, {len(failed)} failed, "
+             f"{len(missing)} not recorded"]
+    lines += [f"- {what}: {', '.join(ids)}" for what, ids in (("Failed", failed), ("Not recorded", missing)) if ids]
+    if args.jobs and Path(args.jobs).is_file():
+        minutes = job_minutes(Path(args.jobs), {f"{t['owner']}/{t['id']}" for t in targets})
+        lines += ["", f"{minutes:.0f} boot job-minutes (budget {NIGHTLY_MINUTES})"]
+        if minutes > NIGHTLY_MINUTES:
+            print(f"::warning::T1 used {minutes:.0f} boot job-minutes, over the budget of {NIGHTLY_MINUTES}")
+    text = "\n".join(lines) + "\n"
+    if args.summary:
+        with open(args.summary, "a") as f:
+            f.write(text)
+    else:
+        print(text, end="")
+    return 0
+
+
+def cmd_t1_merge(args) -> int:
+    now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
+    merged: dict = {}
+    for name in args.files:
+        try:
+            items = list(json.loads(Path(name).read_text()).items())
+        except (OSError, ValueError, AttributeError) as exc:
+            print(f"::warning::T1 results in {name} are ignored: {exc}")
+            continue
+        for eid, record in items:
+            new, old = last_boot(record), last_boot(merged.get(eid))
+            # A future time proves nothing, so it must not hide a real boot.
+            if new and new[1] <= now and (not old or old[1] < new[1]):
+                merged[eid] = record
+    Path(args.out).write_text(json.dumps(merged, indent=1) + "\n")
+    print(f"T1 results for {len(merged)} entries")
     return 0
 
 
@@ -1114,6 +1199,17 @@ def main() -> int:
     t.add_argument("--history", help="with --rotate: JSON of each entry's latest boot")
     t.add_argument("--now", help="with --rotate: the current time, RFC 3339")
     t.add_argument("--include-servers", action="store_true", help="also boot images with no desktop")
+    r = sub.add_parser("t1-results")
+    r.add_argument("--targets", required=True, help="the targets matrix, JSON")
+    r.add_argument("--results", required=True, help="folder holding <id>/result.json")
+    r.add_argument("--out", required=True)
+    r.add_argument("--jobs", help="the run's jobs, one JSON object a line")
+    r.add_argument("--summary", help="append the summary to this file")
+    r.add_argument("--now", help="the boot time to record, RFC 3339")
+    m = sub.add_parser("t1-merge")
+    m.add_argument("--out", required=True)
+    m.add_argument("--now", help="the current time, RFC 3339")
+    m.add_argument("files", nargs="*")
     k = sub.add_parser("credentials")
     k.add_argument("--out", required=True)
     k.add_argument("--debug", action="store_true", help="also report on the demo account in the serial log")
@@ -1141,7 +1237,7 @@ def main() -> int:
     s.add_argument("--result", required=True)
     s.add_argument("--max-seconds", type=int, default=600)
     args = ap.parse_args()
-    return {"targets": cmd_targets, "credentials": cmd_credentials, "capture": cmd_capture,
+    return {"targets": cmd_targets, "t1-results": cmd_t1_results, "t1-merge": cmd_t1_merge, "credentials": cmd_credentials, "capture": cmd_capture,
             "console": cmd_console}[args.cmd](args)
 
 

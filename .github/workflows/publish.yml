@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # download the T1 boot results
       id-token: write # cosign signs catalog.json keyless
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,10 +52,33 @@ jobs:
       - name: Fetch screenshots taken in a VM
         run: git clone -q --depth 1 --branch vm-screenshots "https://github.com/${{ github.repository }}.git" vm-shots || mkdir -p vm-shots
 
+      # Only runs of main's own workflow count, never a pull request's. A
+      # missing result only leaves entries without new evidence.
+      - name: Fetch T1 boot results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! runs=$(gh run list --repo "$REPO" --workflow t1-boot.yml --branch main --status completed --limit 30 \
+              --json databaseId,event \
+              --jq '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][:7][].databaseId'); then
+            echo "::warning::could not list the T1 boot runs"
+            runs=""
+          fi
+          if [ -z "$runs" ]; then echo "::warning::no T1 boot runs to read"; fi
+          mkdir -p t1
+          for run in $runs; do
+            gh run download "$run" --repo "$REPO" --name t1-results --dir "t1/$run" ||
+              echo "::warning::no T1 results from run $run"
+          done
+          shopt -s nullglob
+          python3 scripts/vmshot.py t1-merge --out t1-results.json t1/*/t1-results.json ||
+            echo "::warning::the T1 results could not be merged"
+
       - name: Build
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --out _site
+        run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --t1-results t1-results.json --out _site
 
       - name: Sign catalog.json
         run: |

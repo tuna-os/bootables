@@ -98,6 +98,7 @@ runs:
           sudo podman pull -q "$REF" && exit 0
           if [ "$try" != 3 ]; then sleep $((try * 30)); fi
         done
+        printf '{"ok": false, "mode": "pull", "reason": "the image could not be pulled"}\n' > boot-result/result.json
         exit 1
 
     - name: Install it to a disk image
@@ -257,7 +258,7 @@ runs:
           shoot "$DISPLAY_MODE"
         fi
         if [ ! -f "$result" ]; then
-          printf '{"ok": false, "mode": "boot", "reason": "the VM test did not finish"}\n' > "$result"
+          printf '{"ok": false, "mode": "none", "reason": "the VM test did not finish"}\n' > "$result"
         fi
 
     - name: Verdict
@@ -271,7 +272,7 @@ runs:
         REQUIRE: ${{ inputs.require }}
       run: |
         result=boot-result/result.json
-        [ -f "$result" ] || printf '{"ok": false, "mode": "boot", "reason": "the image could not be pulled or installed"}\n' > "$result"
+        [ -f "$result" ] || printf '{"ok": false, "mode": "none", "reason": "the image could not be pulled or installed"}\n' > "$result"
         ok=$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("ok") is True else "false")' "$result")
         reason=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("reason", ""))[:300])' "$result")
         echo "ok=$ok" >> "$GITHUB_OUTPUT"

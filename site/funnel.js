@@ -1,8 +1,9 @@
 // Opt-in, anonymous step counts (issue #151). See privacy.html: keep it true.
 (function () {
   "use strict";
-  // A GoatCounter-style count URL. Empty: counting is off for everyone.
-  var ENDPOINT = "";
+  // GoatCounter count URL (issue #158). Still opt-in: nothing is sent
+  // unless the visitor turns sharing on, and DNT/GPC always win.
+  var ENDPOINT = "https://bootables.goatcounter.com/count";
   // Names shared with Escape Hatch. deeplink_success and deeplink_failure are
   // reserved: a web page can't tell whether the app opened.
   var EVENTS = ["catalog_view", "desktop_view", "picker_start", "picker_complete", "recommendation_shown", "recommendation_none",

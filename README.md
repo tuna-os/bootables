@@ -27,7 +27,7 @@ catalog only stores listings, so it costs nothing to run.
 | `schema/image.schema.json` | The listing format. |
 | `scripts/bootables.py` | Validates listings, checks images, builds the site. |
 | `site/` | The website: plain HTML, CSS and JavaScript, no build step. |
-| `site/funnel.js` | Opt-in, anonymous step counts, off until `ENDPOINT` is set to a GoatCounter `/count` URL. `site/privacy.html` says what is sent. |
+| `site/funnel.js` | Opt-in, anonymous step counts sent to GoatCounter (`https://bootables.goatcounter.com/count`) only after a visitor turns sharing on. `site/privacy.html` says what is sent. |
 | `.github/workflows/` | PR checks with a boot test, auto-merge, issue submissions, nightly publish, weekly VM screenshots. |
 | `.github/actions/boot-image/` | Installs a bootc image to a disk and boots it in QEMU; shared by the boot test and the VM screenshots. |
 
@@ -126,7 +126,7 @@ triggered each step in a range of UTC days. Create a GoatCounter API key with pe
 only, and keep it out of the repository and of issues.
 
 ```sh
-export GOATCOUNTER_SITE=https://YOURCODE.goatcounter.com
+export GOATCOUNTER_SITE=https://bootables.goatcounter.com
 export GOATCOUNTER_TOKEN=...   # the API key
 python3 scripts/funnel_report.py --start 2026-12-21 --end 2026-12-27
 ```

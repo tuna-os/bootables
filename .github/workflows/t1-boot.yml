@@ -1,0 +1,125 @@
+# The nightly T1 boot rotation (docs/testing-tiers.md): boots the desktops due a
+# boot, at most 15, and keeps whether each reached a signed-in desktop in the
+# t1-results artifact, which the Publish workflow reads.
+name: T1 boot
+
+on:
+  schedule:
+    - cron: "11 1 * * *" # ahead of the 05:17 publish
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/t1-boot.yml
+      - .github/actions/boot-image/**
+      - scripts/vmshot.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t1-boot-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # GitHub Pages still serves the site; bootables.org proxies to it. Scripts read the
+  # last catalog from here, which Cloudflare's bot checks don't stand in front of.
+  PAGES_URL: https://tuna-os.github.io/bootables
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.t.outputs.matrix }}
+      count: ${{ steps.t.outputs.count }}
+      at: ${{ steps.t.outputs.at }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: t
+        env:
+          # A pull request only tests the workflow, so it boots two.
+          LIMIT: ${{ github.event_name == 'pull_request' && '--limit 2' || '' }}
+        run: |
+          echo "at=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" >> "$GITHUB_OUTPUT"
+          python3 scripts/vmshot.py targets --catalog "$PAGES_URL/v1/catalog.json" --rotate $LIMIT >> "$GITHUB_OUTPUT"
+
+  boot:
+    needs: targets
+    if: needs.targets.outputs.count != '0'
+    # Not ubuntu-26.04; see vm-screenshots.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    name: ${{ matrix.owner }}/${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Boot it and sign in
+        uses: $/.github/actions/boot-image
+        with:
+          ref: ${{ matrix.ref }}
+          id: ${{ matrix.id }}
+          owner: ${{ matrix.owner }}
+          backend: ${{ matrix.backend }}
+          desktop: ${{ matrix.desktop }}
+
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t1-boot-${{ matrix.id }}
+          path: boot-result
+          retention-days: 7
+          if-no-files-found: ignore
+          # A re-run of this job replaces the first attempt's result.
+          overwrite: true
+
+  results:
+    needs: [targets, boot]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # this run's artifacts and job times
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record what booted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TARGETS: ${{ needs.targets.outputs.matrix || '[]' }}
+          PICKED_AT: ${{ needs.targets.outputs.at }}
+        run: |
+          # One artifact at a time, by name: a pattern that matches only one
+          # extracts it without its folder. A boot job runs its image as root,
+          # so the name does not prove which job uploaded it.
+          echo '{}' > t1-results.json # something to upload if a command below fails
+          mkdir -p results
+          for id in $(jq -r '.[].id' <<< "$TARGETS"); do
+            gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name "t1-boot-$id" --dir "results/$id" ||
+              echo "::warning::$id: no boot result"
+          done
+          gh api --paginate "repos/$REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[]' > jobs.jsonl ||
+            echo "::warning::could not read the job times"
+          python3 scripts/vmshot.py t1-results --targets "$TARGETS" --results results --jobs jobs.jsonl \
+            --picked-at "$PICKED_AT" --summary "$GITHUB_STEP_SUMMARY" --out t1-results.json
+
+      # Even after a failure above, so that the records written are kept.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: t1-results
+          path: t1-results.json
+          retention-days: 30
+          # A boot job runs the image as root; replace anything it left under this name.
+          overwrite: true

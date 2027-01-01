@@ -66,8 +66,7 @@ will change. The budgets are decisions, to be revised after the pilot.
 - `.github/actions/boot-image` tries a 3D screen when a plain one shows no desktop.
   This is part of one boot, not a retry.
 
-**In place** for images (`cmd_build` in `scripts/bootables.py`), though **nothing
-produces T1 results yet**, so no entry has one:
+**In place** for images (`cmd_build` in `scripts/bootables.py`):
 
 - `build --t1-results FILE` reads new boot results, JSON of
   `{"<id>": {"digest": "sha256:...", "bootedAt": RFC 3339, "ok": true, "reason": "..."}}`
@@ -83,8 +82,8 @@ produces T1 results yet**, so no entry has one:
 - T1 boots amd64 only, so no `arm64` gating record is newcomer-safe, on an entry
   that also has `amd64` too.
 
-**In place**, opt-in and not yet run by any workflow: the selection,
-`vmshot.py targets --rotate` (`select_rotation` in `scripts/vmshot.py`).
+**In place**: the selection, `vmshot.py targets --rotate` (`select_rotation` in
+`scripts/vmshot.py`).
 
 - At most 15 desktops a night; `--limit` can only lower that. Servers are never
   picked. The history is each entry's `t1` in the catalog; a newer record in an
@@ -98,12 +97,24 @@ produces T1 results yet**, so no entry has one:
   again. From 13 days it is due, so it is re-booted before its 14-day evidence
   expires. A failed boot is never skipped.
 
-**Planned** (a new nightly workflow that produces the results):
+**In place**, nightly (`t1-boot.yml`, 01:11 UTC, also by hand):
 
-- Nightly, on GitHub-hosted runners only, never a maintainer's own hardware.
-- At most **15 desktop boots a night**, `max-parallel` **5**, and **450 boot
-  job-minutes a night**. It starts at a different time from the publish run
-  (05:17 UTC) and the systems run.
+- Boots the rotation's picks on GitHub-hosted runners only, never a maintainer's
+  own hardware: at most **15 desktop boots a night**, `max-parallel` **5**. A pull
+  request that changes the workflow, the boot action or `vmshot.py` boots two.
+- `vmshot.py t1-results` records each boot in the run's `t1-results` artifact,
+  with the id and digest from the targets list and the time the boot job ended. A
+  failed image pull, or a job that ends without a verdict, records nothing: it is
+  neither a pass nor a failure. A VM that powers off or crashes during the test is
+  a verdict, not a missing one.
+- The budget is **450 boot job-minutes a night**. The run's summary shows the
+  total and warns above it.
+- `publish.yml` merges the artifacts of the last 7 completed runs on `main`
+  (`vmshot.py t1-merge`, newest boot per entry), never a pull request's, and passes
+  them to `build --t1-results`. A missing or expired artifact is only a warning.
+
+Goals the pilot must confirm:
+
 - Every amd64 desktop variant is boot-covered **within 7 nights** (about 90
   desktops, about 13 a night).
 - The weekly full sweep stays until the rotation has covered every desktop for two
@@ -159,8 +170,8 @@ does not change by itself.
 newcomer-safe and featured status. The listing may stay, clearly labelled. One
 exception, for newcomer-safe on amd64: a hardware test at most 30 days old
 survives a rebuild whose new digest passes T0 and has a passing T1 boot
-([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). Nothing produces T1
-results yet, so until then no record is newcomer-safe.
+([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). An entry that the
+nightly rotation has not booted yet has no T1 result and is not newcomer-safe.
 
 | Cause | Newcomer-safe (`gating_for`, `cmd_build`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
@@ -170,7 +181,7 @@ results yet, so until then no record is newcomer-safe.
 | Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **Planned** |
 | Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **Planned** |
 
-**Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a
+**Retry. Planned** (`t1-boot.yml`): one automatic retry on a
 fresh runner, for infrastructure failures only (timeout, registry 5xx, lost
 runner). Boot and assertion failures are not retried. Today there are only retries
 within a job, such as three tries to pull an image.
@@ -179,11 +190,12 @@ within a job, such as three tries to pull an image.
 of the same digest quarantine the entry. A green run on the current digest releases
 it. The catalog publishes the state, the reason, and the last green digest and date.
 
-**Flake budget. Planned** (nightly T1 workflow): 5% of boots per tier over 14 days.
+**Flake budget. Planned** (`t1-boot.yml`): 5% of boots per tier over 14 days.
 A cell that exceeds it is investigated, not silently re-run.
 
-**Cost budget. Planned** (nightly T1 workflow): going over a budget raises an
-alert. The matrix does not grow to absorb it.
+**Cost budget. In place** for T1 job-minutes (`t1-boot.yml`): going over raises a
+warning on the run. The matrix does not grow to absorb it. **Planned:** budgets
+and alerts for the other tiers.
 
 ## Baseline
 
@@ -200,7 +212,7 @@ the 450 budget.
 ## Remaining work, in order
 
 1. T1 evidence for the non-bootc systems in the signed catalog.
-2. The nightly T1 workflow with digest-skip and the infrastructure retry.
+2. The infrastructure retry in the nightly T1 workflow.
 3. Quarantine and flake tracking, wired to gating and featured, with a deliberately
    broken fixture.
 4. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,

@@ -34,7 +34,7 @@ def target(name, digest=A):
     return {"id": name, "owner": "acme", "ref": f"ghcr.io/acme/{name}@{digest}"}
 
 
-def collect(targets, results, jobs=None, picked=NOW):
+def collect(targets, results, jobs=None, picked=NOW, retried=None, stats=None):
     """(records, step summary and warnings) of `vmshot.py t1-results`."""
     with tempfile.TemporaryDirectory() as d:
         for name, result in results.items():
@@ -46,6 +46,10 @@ def collect(targets, results, jobs=None, picked=NOW):
         if jobs is not None:
             (Path(d) / "jobs").write_text("".join((j if isinstance(j, str) else json.dumps(j)) + "\n" for j in jobs))
             argv += ["--jobs", f"{d}/jobs"]
+        if retried is not None:
+            argv += ["--retried", json.dumps(retried)]
+        if stats:
+            argv += ["--stats", stats]
         printed = run(*argv)
         return json.loads((Path(d) / "out.json").read_text()), (Path(d) / "summary").read_text() + printed
 
@@ -123,7 +127,75 @@ class Collect(unittest.TestCase):
         self.assertIn("451 boot job-minutes", summary)
         self.assertIn("::warning::", summary)
         _, summary = collect(targets, {}, [job("acme/x", 450)])
-        self.assertNotIn("::warning::", summary)
+        self.assertNotIn("::warning::T1 used", summary)
+
+
+def retry(targets, results):
+    """The matrix and count `vmshot.py t1-retry` prints."""
+    with tempfile.TemporaryDirectory() as d:
+        for name, result in results.items():
+            (Path(d) / name).mkdir(parents=True)
+            (Path(d) / name / "result.json").write_text(
+                result if isinstance(result, str) else json.dumps(result))
+        out = dict(line.split("=", 1) for line in run(
+            "t1-retry", "--targets", json.dumps(targets), "--results", d).splitlines())
+    return json.loads(out["matrix"]), int(out["count"])
+
+
+class Retry(unittest.TestCase):
+    def test_only_targets_with_no_verdict_are_retried(self):
+        names = ["pass", "fail", "install", "pull", "none", "missing", "garbled"]
+        targets = [target(n) for n in names]
+        matrix, count = retry(targets, {
+            "pass": {"ok": True, "mode": "desktop"}, "fail": {"ok": False, "mode": "boot"},
+            "install": {"ok": False, "mode": "install"}, "pull": {"ok": False, "mode": "pull"},
+            "none": {"ok": False, "mode": "none"}, "garbled": "{"})
+        self.assertEqual(matrix, targets[3:])
+        self.assertEqual(count, 4)
+
+    def test_an_artifact_for_an_id_that_was_not_picked_is_ignored(self):
+        self.assertEqual(retry([target("mine")], {
+            "mine": {"ok": True}, "other": {"ok": False, "mode": "pull"}}), ([], 0))
+
+
+class Stats(unittest.TestCase):
+    def stats(self, targets, results, retried, jobs):
+        with tempfile.TemporaryDirectory() as d:
+            records, summary = collect(targets, results, jobs, retried=retried, stats=f"{d}/stats.json")
+            return records, summary, json.loads(Path(f"{d}/stats.json").read_text())
+
+    def test_retry_times_minutes_and_stats(self):
+        targets = [{**target(n), "cell": f"fedora/{n}/amd64/ostree"} for n in ("first", "again", "lost")]
+        records, summary, stats = self.stats(
+            targets, {"first": {"ok": True}, "again": {"ok": False, "mode": "boot"},
+                      "lost": {"ok": False, "mode": "pull"}},
+            targets[1:], [job("acme/first", 10), job("acme/again", 20), job("retry acme/again", 50),
+                          job("acme/lost", 5), job("retry acme/lost", 6)])
+        self.assertEqual(records["first"]["bootedAt"], "2027-01-20T01:10:00+00:00")
+        self.assertEqual(records["again"]["bootedAt"], "2027-01-20T01:50:00+00:00")
+        self.assertEqual(stats, {
+            "picked": 3, "noVerdict": 2, "recovered": 1, "unrecorded": 1, "jobMinutes": 91,
+            "flaked": [{"id": "again", "cell": "fedora/again/amd64/ostree"},
+                       {"id": "lost", "cell": "fedora/lost/amd64/ostree"}]})
+        self.assertIn("91 boot job-minutes", summary)
+        self.assertIn("flake rate 66.7%", summary)
+        self.assertIn("::warning::T1 flake rate", summary)
+
+    def test_both_attempts_count_against_the_budget(self):
+        _, summary, _ = self.stats([target("x")], {}, [target("x")],
+                                   [job("acme/x", 400), job("retry acme/x", 51)])
+        self.assertIn("::warning::T1 used 451 boot job-minutes", summary)
+
+    def test_no_flake_no_warning_and_unknown_minutes(self):
+        _, summary, stats = self.stats([target("x")], {"x": {"ok": True}}, [], [])
+        self.assertEqual((stats["noVerdict"], stats["jobMinutes"], stats["flaked"]), (0, None, []))
+        self.assertIn("flake rate 0.0%", summary)
+        self.assertNotIn("T1 flake rate", summary)
+
+    def test_a_flake_without_a_retry_still_counts(self):
+        """The retry selection can fail; the first attempts still had no verdict."""
+        _, _, stats = self.stats([target("x")], {}, [], [job("acme/x", 1)])
+        self.assertEqual((stats["noVerdict"], stats["recovered"], stats["unrecorded"]), (1, 0, 1))
 
 
 class Merge(unittest.TestCase):

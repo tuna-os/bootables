@@ -13,15 +13,24 @@ Used by .github/workflows/vm-screenshots.yml, t1-boot.yml and publish.yml:
       each entry's latest boot: its `t1` in the catalog, or a newer record in the
       optional --history file, JSON of {"<id>": {"digest": "sha256:...",
       "bootedAt": RFC 3339, "ok": true}}. With neither, it has never booted.
+      Each item also names its `cell`, for the flake stats.
 
-  vmshot.py t1-results --targets MATRIX --results DIR --out FILE [--picked-at RFC3339] [--jobs FILE] [--summary FILE]
+  vmshot.py t1-retry --targets MATRIX --results DIR
+      Print the matrix of the targets in MATRIX whose DIR/<id>/result.json
+      holds no verdict (missing, unreadable, or mode "pull" or "none"), to boot
+      once more on a fresh runner.
+
+  vmshot.py t1-results --targets MATRIX --results DIR --out FILE [--picked-at RFC3339] [--jobs FILE] [--summary FILE] [--retried MATRIX] [--stats FILE]
       Record the nightly T1 boots (t1-boot.yml) for `bootables.py build
       --t1-results`. The id and digest come from MATRIX, the targets matrix;
       only ok and reason are read from DIR/<id>/result.json. An entry with no
       result, or whose image was not pulled, is left out: that says nothing
       about the image. The boot time is when the entry's boot job ended, from
       --jobs (the run's jobs as JSON lines), or else --picked-at, when the
-      targets were picked. With --jobs, also report the boot job-minutes.
+      targets were picked. With --jobs, also report the boot job-minutes. The
+      ids in --retried (the t1-retry matrix) were booted twice: their boot time
+      is the retry job's, and both jobs count. With --stats, also write the
+      run's flake stats (first attempts with no verdict).
 
   vmshot.py t1-merge --out FILE [RESULTS...]
       Merge such files from several runs; the newest boot of each id wins.
@@ -64,6 +73,7 @@ NIGHTLY_CAP = 15
 # A day short of the 14 that T1 evidence lasts, to boot again before it expires.
 REBOOT_AFTER = dt.timedelta(days=13)
 NIGHTLY_MINUTES = 450  # the T1 budget of boot job-minutes (docs/testing-tiers.md)
+FLAKE_BUDGET = 0.05  # the share of first boots that may end with no verdict
 # A boot job runs the image as root, so what it leaves is read with limits.
 RESULT_BYTES, MERGE_BYTES = 64 * 1024, 1024 * 1024
 
@@ -110,6 +120,11 @@ def boot_history(entries: list[dict], history: dict, now: dt.datetime) -> dict:
     return out
 
 
+def cell_of(e: dict) -> tuple[str, str, str, str]:
+    """family x desktop x architecture x backend."""
+    return e["family"]["id"], e["desktop"], "amd64", e.get("backend", "ostree")
+
+
 def select_rotation(entries: list[dict], history: dict, now: dt.datetime, cap: int) -> list[dict]:
     """The entries to boot tonight, out of bootable desktop entries."""
     due = []
@@ -126,7 +141,7 @@ def select_rotation(entries: list[dict], history: dict, now: dt.datetime, cap: i
         due.append(((rank, at, e["owner"], e["id"]), e))
     cells: dict = {}
     for _, e in sorted(due, key=lambda x: x[0]):
-        cells.setdefault((e["family"]["id"], e["desktop"], "amd64", e.get("backend", "ostree")), []).append(e)
+        cells.setdefault(cell_of(e), []).append(e)
     # In rounds: one from each cell, then a second from each, and so on.
     picks = [cell[i] for i in range(max(map(len, cells.values()), default=0)) for cell in cells.values() if i < len(cell)]
     return picks[:cap]
@@ -152,7 +167,8 @@ def cmd_targets(args) -> int:
         cap = min(args.limit, NIGHTLY_CAP) if args.limit > 0 else NIGHTLY_CAP
         accepted = select_rotation(accepted, boot_history(accepted, history, now), now, cap)
     out = [{"id": e["id"], "owner": e["owner"], "ref": f"{e['image']}@{e['check']['digest']}",
-            "backend": e.get("backend", "ostree"), "desktop": e["desktop"]} for e in accepted]
+            "backend": e.get("backend", "ostree"), "desktop": e["desktop"],
+            **({"cell": "/".join(cell_of(e))} if args.rotate else {})} for e in accepted]
     if not args.rotate:
         out.sort(key=lambda x: (x["owner"], x["id"]))
     if args.sample:
@@ -216,16 +232,31 @@ def job_times(path: Path, names: set[str]) -> tuple[dict[str, tuple[dt.datetime,
     return times, whole and bool(lines or not names)
 
 
+def cmd_t1_retry(args) -> int:
+    # Only the original targets are looked up and printed: a boot job runs its
+    # image as root, so nothing else it left is trusted.
+    out = [t for t in json.loads(args.targets)
+           if not boot_outcome(Path(args.results) / t["id"] / "result.json")]
+    print(f"matrix={json.dumps(out)}")
+    print(f"count={len(out)}")
+    return 0
+
+
 def cmd_t1_results(args) -> int:
     targets = json.loads(args.targets)
     names = {t["id"]: f"{t['owner']}/{t['id']}" for t in targets}
-    times, whole = job_times(Path(args.jobs), set(names.values())) if args.jobs else ({}, True)
+    retried = {t["id"] for t in json.loads(args.retried)} & set(names)
+    # The job names in t1-boot.yml.
+    retries = {eid: f"retry {names[eid]}" for eid in retried}
+    wanted = {*names.values(), *retries.values()}
+    times, whole = job_times(Path(args.jobs), wanted) if args.jobs else ({}, True)
     records, missing = {}, []
     for t in targets:
         outcome = boot_outcome(Path(args.results) / t["id"] / "result.json")
         if outcome:
             # Never the time of collection: collecting again must not renew a boot.
-            span = times.get(names[t["id"]])
+            # A retried target had no first verdict, so this one is the retry's.
+            span = times.get(retries.get(t["id"], names[t["id"]]))
             booted = span[1].isoformat() if span else args.picked_at
             records[t["id"]] = {"digest": t["ref"].partition("@")[2], "bootedAt": booted,
                                 "ok": outcome[0], "reason": outcome[1]}
@@ -237,6 +268,7 @@ def cmd_t1_results(args) -> int:
              f"{len(records)} booted, {len(records) - len(failed)} passed, {len(failed)} failed, "
              f"{len(missing)} not recorded"]
     lines += [f"- {what}: {', '.join(ids)}" for what, ids in (("Failed", failed), ("Not recorded", missing)) if ids]
+    minutes = None
     if not whole:
         lines += ["", f"boot job-minutes unknown (budget {NIGHTLY_MINUTES})"]
         print("::warning::the job times could not be read")
@@ -245,6 +277,18 @@ def cmd_t1_results(args) -> int:
         lines += ["", f"{minutes:.0f} boot job-minutes (budget {NIGHTLY_MINUTES})"]
         if minutes > NIGHTLY_MINUTES:
             print(f"::warning::T1 used {minutes:.0f} boot job-minutes, over the budget of {NIGHTLY_MINUTES}")
+    # `missing` too: without a retry (its selection failed) they still flaked.
+    flaked = [t for t in targets if t["id"] in retried or t["id"] in missing]
+    rate = len(flaked) / len(targets) if targets else 0
+    flake = f"flake rate {rate:.1%} ({len(flaked)} of {len(targets)} first attempts had no verdict)"
+    lines += ["", flake]
+    if rate > FLAKE_BUDGET:
+        print(f"::warning::T1 {flake}, over the budget of {FLAKE_BUDGET:.0%}")
+    if args.stats:
+        Path(args.stats).write_text(json.dumps({
+            "picked": len(targets), "noVerdict": len(flaked), "recovered": len(retried & set(records)),
+            "unrecorded": len(missing), "jobMinutes": None if minutes is None else round(minutes),
+            "flaked": [{"id": t["id"], "cell": t.get("cell")} for t in flaked]}, indent=1) + "\n")
     text = "\n".join(lines) + "\n"
     if args.summary:
         with open(args.summary, "a") as f:
@@ -1248,6 +1292,11 @@ def main() -> int:
     r.add_argument("--jobs", help="the run's jobs, one JSON object a line")
     r.add_argument("--summary", help="append the summary to this file")
     r.add_argument("--picked-at", default="", help="the boot time for a job with no known end, RFC 3339")
+    r.add_argument("--retried", default="[]", help="the t1-retry matrix, JSON")
+    r.add_argument("--stats", help="write the run's flake stats to this JSON file")
+    q = sub.add_parser("t1-retry")
+    q.add_argument("--targets", required=True, help="the targets matrix, JSON")
+    q.add_argument("--results", required=True, help="folder holding <id>/result.json")
     m = sub.add_parser("t1-merge")
     m.add_argument("--out", required=True)
     m.add_argument("--now", help="the current time, RFC 3339")
@@ -1279,7 +1328,8 @@ def main() -> int:
     s.add_argument("--result", required=True)
     s.add_argument("--max-seconds", type=int, default=600)
     args = ap.parse_args()
-    return {"targets": cmd_targets, "t1-results": cmd_t1_results, "t1-merge": cmd_t1_merge, "credentials": cmd_credentials, "capture": cmd_capture,
+    return {"targets": cmd_targets, "t1-retry": cmd_t1_retry, "t1-results": cmd_t1_results,
+            "t1-merge": cmd_t1_merge, "credentials": cmd_credentials, "capture": cmd_capture,
             "console": cmd_console}[args.cmd](args)
 
 

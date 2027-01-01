@@ -198,6 +198,94 @@ class Stats(unittest.TestCase):
         self.assertEqual((stats["noVerdict"], stats["recovered"], stats["unrecorded"]), (1, 0, 1))
 
 
+def stats_file(picked=10, flaked=(), minutes=300):
+    """A t1-stats.json; `flaked` is (id, cell) pairs."""
+    return {"picked": picked, "noVerdict": len(flaked), "recovered": 0, "unrecorded": 0,
+            "jobMinutes": minutes, "flaked": [{"id": i, "cell": c} for i, c in flaked]}
+
+
+def ago(days, **extra):
+    return (dt.datetime.fromisoformat(NOW) - dt.timedelta(days=days, **extra)).isoformat()
+
+
+class Window(unittest.TestCase):
+    def window(self, *runs):
+        """(step summary, printed warnings) of `t1-window` over (time, content) runs."""
+        with tempfile.TemporaryDirectory() as d:
+            argv = ["t1-window", "--now", NOW, "--summary", f"{d}/summary"]
+            for i, (at, content) in enumerate(runs):
+                path = Path(d) / str(i)
+                if content is not None:
+                    path.write_text(content if isinstance(content, str) else json.dumps(content))
+                argv += ["--run", at, str(path)]
+            printed = run(*argv)
+            return (Path(d) / "summary").read_text(), printed
+
+    def test_a_run_14_days_old_counts_and_an_older_one_does_not(self):
+        summary, _ = self.window((ago(14), stats_file(minutes=100)),
+                                 (ago(14, seconds=1), stats_file(minutes=7)), (ago(0), stats_file(minutes=200)))
+        self.assertIn("2 runs on 2 days, 2027-01-06 to 2027-01-20", summary)
+        self.assertIn("300 boot job-minutes", summary)
+
+    def test_the_rate_is_of_the_sums_and_warns_above_the_budget(self):
+        # Per run 100% and 0%, whose mean is 50%; of the sums, 1 in 20 is at the budget.
+        one = (ago(1), stats_file(1, [("x", "f/gnome/amd64/ostree")]))
+        summary, printed = self.window(one, (ago(0), stats_file(19)))
+        self.assertIn("flake rate 5.0% (1 of 20", summary)
+        self.assertNotIn("::warning::", printed)
+        summary, printed = self.window(one, (ago(0), stats_file(18)))
+        self.assertIn("flake rate 5.3% (1 of 19", summary)
+        self.assertIn("::warning::T1 flake rate", printed)
+
+    def test_the_counts_are_summed_and_the_flaky_listed_most_first(self):
+        a, b = ("a", "cell-a"), ("b", "cell-b")
+        first = {**stats_file(flaked=[a, b]), "recovered": 2, "unrecorded": 1}
+        summary, _ = self.window((ago(1), first), (ago(0), {**stats_file(flaked=[b]), "recovered": 1}))
+        self.assertIn("20 picked, 3 with no verdict, 3 recovered by a retry, 1 unrecorded", summary)
+        self.assertIn("Cells that flaked: cell-b (2), cell-a (1)", summary)
+        self.assertIn("Entries that flaked: b (2), a (1)", summary)
+
+    def test_unknown_job_minutes_are_not_zero(self):
+        summary, _ = self.window((ago(2), stats_file(minutes=300)), (ago(1), stats_file(minutes=None)),
+                                 (ago(0), stats_file(minutes=100)))
+        self.assertIn("400 boot job-minutes, mean 200 a night over 2 nights", summary)
+        self.assertIn("1 run with unknown job-minutes", summary)
+        # A night with one run unknown is left out of the mean, not counted in part.
+        summary, _ = self.window((ago(1), stats_file(minutes=300)), (ago(0), stats_file(minutes=90)),
+                                 (ago(0, minutes=1), stats_file(minutes=None)))
+        self.assertIn("390 boot job-minutes, mean 300 a night over 1 night", summary)
+        summary, _ = self.window((ago(0), stats_file(minutes=None)))
+        self.assertIn("boot job-minutes unknown", summary)
+
+    def test_bad_inputs_are_ignored_with_a_warning(self):
+        bad = ["{", "{}", "[]", "[" * 60_000, None, json.dumps(stats_file()) + " " * 100_000,
+               {**stats_file(), "picked": "10"}, {**stats_file(), "picked": True},
+               {**stats_file(), "noVerdict": -1}, {**stats_file(), "jobMinutes": float("nan")},
+               {**stats_file(), "jobMinutes": 10**400}, {**stats_file(), "flaked": [1]}]
+        runs = [(ago(0), content) for content in bad]
+        runs += [(ago(-1), stats_file()), ("yesterday", stats_file()), (ago(1), stats_file(picked=4))]
+        summary, printed = self.window(*runs)
+        self.assertIn("1 run on 1 day", summary)
+        self.assertIn("4 picked", summary)
+        self.assertEqual(printed.count("::warning::"), len(runs) - 1)
+
+    def test_no_runs_or_nothing_picked_has_no_rate(self):
+        summary, printed = self.window()
+        self.assertIn("0 runs", summary)
+        self.assertIn("less than 14 days", summary)
+        self.assertIn("flake rate unknown", summary)
+        summary, printed = self.window((ago(0), stats_file(picked=0, minutes=0)))
+        self.assertIn("flake rate unknown", summary)
+        self.assertNotIn("::warning::", printed)
+
+    def test_short_coverage_is_said_until_14_days_have_runs(self):
+        runs = [(ago(n), stats_file()) for n in range(14)]
+        self.assertIn("less than 14 days", self.window(*runs[:13])[0])
+        self.assertNotIn("less than 14 days", self.window(*runs)[0])
+        # Two runs far apart are still two days of data.
+        self.assertIn("less than 14 days", self.window(runs[0], runs[13])[0])
+
+
 class Merge(unittest.TestCase):
     def test_the_newest_record_wins_per_id(self):
         def record(day, ok):

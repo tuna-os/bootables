@@ -235,7 +235,13 @@ whose first boot left no verdict.
 - **In place** for T1, per run (`t1-boot.yml`): the run's summary shows the rate
   and warns above 5%. The `t1-stats` artifact (`t1-stats.json`, kept 90 days) has
   the counts, the job-minutes and the ids and cells that flaked.
-- **Planned:** the check over 14 days.
+- **In place** for T1, over 14 days (`t1-boot.yml`, `vmshot.py t1-window`): the
+  `results` job sums the `t1-stats` of this run and of the scheduled and manual
+  runs on `main` from the last 14 days, never a pull request's. The rate is all
+  first boots with no verdict over all picked targets. The run's summary shows
+  it, warns above 5%, and lists the cells and entries that flaked, most first,
+  with the boot job-minutes in total and per night. A run without stats is only
+  a warning, and the summary says when fewer than 14 days have runs.
 
 **Cost budget. In place** for T1 job-minutes (`t1-boot.yml`): going over raises a
 warning on the run. The matrix does not grow to absorb it. **Planned:** budgets
@@ -255,6 +261,6 @@ the 450 budget.
 
 ## Remaining work, in order
 
-1. The check of the flake rate over 14 days, from the `t1-stats` artifacts.
-2. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
-   flake rate and cost per tier.
+1. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
+   flake rate and cost per tier. Two cycles means at least 14 nights of scheduled
+   T1 runs, counted from the first scheduled run.

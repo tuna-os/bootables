@@ -1,7 +1,8 @@
 # The nightly T1 boot rotation (docs/testing-tiers.md): boots the desktops due a
 # boot, at most 15, and keeps whether each reached a signed-in desktop in the
 # t1-results artifact, which the Publish workflow reads. A boot that gave no
-# verdict is tried once more on a fresh runner, and counted in t1-stats.
+# verdict is tried once more on a fresh runner, and counted in t1-stats, which
+# is also summed over 14 days to check the flake budget.
 name: T1 boot
 
 on:
@@ -183,3 +184,38 @@ jobs:
           path: t1-stats.json
           retention-days: 90
           overwrite: true
+
+      # The flake budget is over 14 days. This only reads and warns, after
+      # this run's results and stats are already kept.
+      - name: Check the flake rate over 14 days
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Scheduled and manual runs on main only, never a pull request's.
+          since=$(date -u -d '15 days ago' +%Y-%m-%d)
+          if ! runs=$(gh run list --repo "$REPO" --workflow t1-boot.yml --branch main --status completed \
+              --created ">=$since" --limit 200 --json databaseId,event,createdAt \
+              --jq '.[] | select(.event == "schedule" or .event == "workflow_dispatch") | "\(.databaseId) \(.createdAt)"'); then
+            echo "::warning::could not list the T1 boot runs"
+            runs=""
+          fi
+          args=()
+          while read -r run created; do
+            # This run is added below, from its own file.
+            if [ -z "$run" ] || [ "$run" = "$GITHUB_RUN_ID" ]; then continue; fi
+            if gh run download "$run" --repo "$REPO" --name t1-stats --dir "stats/$run"; then
+              args+=(--run "$created" "stats/$run/t1-stats.json")
+            else
+              echo "::warning::no T1 stats from run $run"
+            fi
+          done <<< "$runs"
+          # A pull request's two boots only test the workflow.
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            created=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at) ||
+              created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            args+=(--run "$created" t1-stats.json)
+          fi
+          python3 scripts/vmshot.py t1-window "${args[@]}" --summary "$GITHUB_STEP_SUMMARY" ||
+            echo "::warning::the flake rate over 14 days could not be checked"

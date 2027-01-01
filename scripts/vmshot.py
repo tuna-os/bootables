@@ -15,6 +15,10 @@ Used by .github/workflows/vm-screenshots.yml, t1-boot.yml and publish.yml:
       "bootedAt": RFC 3339, "ok": true}}. With neither, it has never booted.
       Each item also names its `cell`, for the flake stats.
 
+  vmshot.py t1-window [--run CREATED_AT FILE]... [--summary FILE] [--now RFC3339]
+      Sum the t1-stats.json of the runs created in the last 14 days: the flake
+      rate (warning above the budget), what flaked, and the boot job-minutes.
+
   vmshot.py t1-retry --targets MATRIX --results DIR
       Print the matrix of the targets in MATRIX whose DIR/<id>/result.json
       holds no verdict (missing, unreadable, or mode "pull" or "none"), to boot
@@ -74,6 +78,7 @@ NIGHTLY_CAP = 15
 REBOOT_AFTER = dt.timedelta(days=13)
 NIGHTLY_MINUTES = 450  # the T1 budget of boot job-minutes (docs/testing-tiers.md)
 FLAKE_BUDGET = 0.05  # the share of first boots that may end with no verdict
+WINDOW = dt.timedelta(days=14)  # what the flake budget is measured over
 # A boot job runs the image as root, so what it leaves is read with limits.
 RESULT_BYTES, MERGE_BYTES = 64 * 1024, 1024 * 1024
 
@@ -290,6 +295,87 @@ def cmd_t1_results(args) -> int:
             "unrecorded": len(missing), "jobMinutes": None if minutes is None else round(minutes),
             "flaked": [{"id": t["id"], "cell": t.get("cell")} for t in flaked]}, indent=1) + "\n")
     text = "\n".join(lines) + "\n"
+    if args.summary:
+        with open(args.summary, "a") as f:
+            f.write(text)
+    else:
+        print(text, end="")
+    return 0
+
+
+def count_of(value) -> int | float:
+    """A count or minutes from a stats file: a number from 0 to a million."""
+    if type(value) not in (int, float) or not 0 <= value <= 1_000_000:  # NaN fails too
+        raise ValueError("not a count")
+    return value
+
+
+def read_stats(path: Path) -> dict:
+    """A run's t1-stats.json, as `t1-results --stats` writes it."""
+    s = read_small_json(path, RESULT_BYTES)
+    try:
+        out = {k: count_of(s[k]) for k in ("picked", "noVerdict", "recovered", "unrecorded")}
+        out["jobMinutes"] = None if s["jobMinutes"] is None else count_of(s["jobMinutes"])
+        # Cut short: these go into the step summary.
+        out["flaked"] = [(str(f["id"])[:200], str(f.get("cell") or "unknown")[:200]) for f in s["flaked"]]
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"not T1 stats: {exc!r}") from exc
+    return out
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def cmd_t1_window(args) -> int:
+    now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
+    runs = []  # (created at, stats)
+    for created, name in args.run:
+        try:
+            at = parse_time(created).astimezone(dt.timezone.utc)
+            if at > now:
+                raise ValueError("its run is dated in the future")
+            if now - at <= WINDOW:
+                runs.append((at, read_stats(Path(name))))
+        except (OSError, ValueError) as exc:
+            print(f"::warning::T1 stats in {name} are ignored: {exc}")
+    total = {k: sum(s[k] for _, s in runs) for k in ("picked", "noVerdict", "recovered", "unrecorded")}
+    days = sorted({at.date() for at, _ in runs})
+    lines = [f"### T1 over the last {WINDOW.days} days", "",
+             f"{plural(len(runs), 'run')} on {plural(len(days), 'day')}"
+             + (f", {days[0]} to {days[-1]}" if days else "")]
+    if len(days) < WINDOW.days:
+        lines.append(f"The data covers less than {WINDOW.days} days.")
+    lines.append(f"{total['picked']} picked, {total['noVerdict']} with no verdict, "
+                 f"{total['recovered']} recovered by a retry, {total['unrecorded']} unrecorded")
+    if total["picked"]:
+        rate = total["noVerdict"] / total["picked"]
+        flake = f"flake rate {rate:.1%} ({total['noVerdict']} of {total['picked']} first attempts had no verdict)"
+        if rate > FLAKE_BUDGET:
+            print(f"::warning::T1 {flake} over {WINDOW.days} days, over the budget of {FLAKE_BUDGET:.0%}")
+    else:
+        flake = "flake rate unknown (nothing was picked)"
+    lines.append(flake)
+    nights: dict = {}
+    for at, s in runs:
+        nights.setdefault(at.date(), []).append(s["jobMinutes"])
+    known = [s["jobMinutes"] for _, s in runs if s["jobMinutes"] is not None]
+    # A night with a run of unknown minutes would pull the mean down.
+    whole = [sum(night) for night in nights.values() if None not in night]
+    minutes = f"{sum(known):.0f} boot job-minutes" if known else "boot job-minutes unknown"
+    if whole:
+        minutes += f", mean {sum(whole) / len(whole):.0f} a night over {plural(len(whole), 'night')}"
+    lines += [minutes, f"{plural(len(runs) - len(known), 'run')} with unknown job-minutes"]
+    flaked = [f for _, s in runs for f in s["flaked"]]
+    for what, column in (("Cells", 1), ("Entries", 0)):
+        counts: dict = {}
+        for f in flaked:
+            counts[f[column]] = counts.get(f[column], 0) + 1
+        if counts:
+            order = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+            lines.append(f"{what} that flaked: " + ", ".join(f"{name} ({n})" for name, n in order))
+    # A blank line between, or Markdown runs the lines together.
+    text = "\n\n".join(line for line in lines if line) + "\n"
     if args.summary:
         with open(args.summary, "a") as f:
             f.write(text)
@@ -1297,6 +1383,11 @@ def main() -> int:
     q = sub.add_parser("t1-retry")
     q.add_argument("--targets", required=True, help="the targets matrix, JSON")
     q.add_argument("--results", required=True, help="folder holding <id>/result.json")
+    w = sub.add_parser("t1-window")
+    w.add_argument("--run", nargs=2, action="append", default=[], metavar=("CREATED_AT", "FILE"),
+                   help="a run's creation time, RFC 3339, and its t1-stats.json")
+    w.add_argument("--summary", help="append the summary to this file")
+    w.add_argument("--now", help="the current time, RFC 3339")
     m = sub.add_parser("t1-merge")
     m.add_argument("--out", required=True)
     m.add_argument("--now", help="the current time, RFC 3339")
@@ -1329,7 +1420,7 @@ def main() -> int:
     s.add_argument("--max-seconds", type=int, default=600)
     args = ap.parse_args()
     return {"targets": cmd_targets, "t1-retry": cmd_t1_retry, "t1-results": cmd_t1_results,
-            "t1-merge": cmd_t1_merge, "credentials": cmd_credentials, "capture": cmd_capture,
+            "t1-merge": cmd_t1_merge, "t1-window": cmd_t1_window, "credentials": cmd_credentials, "capture": cmd_capture,
             "console": cmd_console}[args.cmd](args)
 
 

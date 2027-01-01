@@ -233,3 +233,6 @@ the 450 budget.
 3. Flake-rate tracking against the flake budget.
 4. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
    flake rate and cost per tier.
+5. Quarantine on the "usual first pick" label. Product cards and detail pages
+   (`firstPickEligible` in `site/app.js`) can still name a quarantined version,
+   beside "Not tested as safe".

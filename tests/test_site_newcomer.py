@@ -54,19 +54,31 @@ function node(tag) {
     set textContent(v) { n.kids = v ? [String(v)] : []; } };
   return n;
 }
+const els = {};
 const doc = { documentElement: node("html"), body: node("body"), createElement: node,
-  createElementNS: (_, t) => node(t), createTextNode: t => String(t), getElementById: () => null,
+  createElementNS: (_, t) => node(t), createTextNode: t => String(t), getElementById: id => els[id] || null,
   addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; } };
 const win = { document: doc, addEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {} }) };
-const hook = "window.T = { testedNote, variantHelp, productCard, featuredArea }; window.Bootables = {";
-new Function("window", "document", "navigator", app.replace("window.Bootables = {", hook))(
-  win, doc, { userAgent: ua, platform: "" });
+const hook = "window.T = { testedNote, variantHelp, productCard, featuredArea, browse }; window.Bootables = {";
+let catalog;
+new Function("window", "document", "navigator", "location", "fetch", app.replace("window.Bootables = {", hook))(
+  win, doc, { userAgent: ua, platform: "" }, { search: "", hash: "" },
+  () => Promise.resolve({ ok: true, json: () => catalog }));
+// Runs the catalog page with these entries and gives the link and text of each spot.
+function spots(entries) {
+  catalog = { entries };
+  const host = els.spots = node("div");
+  Object.defineProperty(host, "children", { get: () => host.kids });
+  win.T.browse();
+  return new Promise(done => setTimeout(() => done(host.kids.map(a => a.attrs.href + " " + words(a)).join("\n"))));
+}
 function words(n) {
   if (!n) return "";
   if (typeof n === "string") return n;
   return n.kids.map(words).join("") + " " + (n.attrs["aria-label"] || "") + " ";
 }
-console.log(JSON.stringify(words(new Function("T", "node", "return " + expr)(win.T, node))));
+Promise.resolve(new Function("T", "node", "spots", "return " + expr)(win.T, node, spots))
+  .then(v => console.log(JSON.stringify(words(v))));
 """
 
 UA = {"windows": "Windows NT 10.0", "macos": "Macintosh", "linux": "X11; Linux", "": "Android; Linux"}
@@ -144,6 +156,18 @@ class Wording(unittest.TestCase):
                 text = render("windows", surfaces(entry, NVIDIA)["featured slide"])
                 self.assertNotIn("Good", text)
                 self.assertIn("Nothing is featured right now.", text)
+
+    def test_a_spot_points_only_at_a_featurable_version(self):
+        sibling = {**NVIDIA, "screenshots": [{"url": "n.png"}]}
+        spot = lambda *entries: render("windows", f"spots({json.dumps(entries)})")
+        self.assertIn("image.html?id=good ", spot(MAIN, sibling))
+        for change in ({"featurable": False}, {"escapeHatch": {"available": True}}, {"experimental": True}):
+            with self.subTest(change=change):
+                text = spot({**MAIN, **change}, sibling)
+                self.assertIn("image.html?id=good-nvidia ", text)
+                self.assertIn("Good NVIDIA", text)
+                self.assertNotIn("image.html?id=good ", text)
+        self.assertEqual("", spot({**MAIN, "featurable": False}, {**sibling, "featurable": False}))
 
     def test_no_usual_pick_when_no_version_is_eligible(self):
         main = {**MAIN, "experimental": True, "recommended": True}

@@ -63,8 +63,19 @@ check ([tiers](docs/testing-tiers.md)): `result` (`pass` or `fail`), `checkedAt`
 is `null` if it has never had one.
 
 Each entry also has a `t1` block, the latest boot test in a virtual machine, with
-the same four fields; `checkedAt` is when it booted. Nothing produces these results
-yet, so it is `null` for every entry.
+the same four fields; `checkedAt` is when it booted. A nightly rotation boots some
+entries each night, so it is `null` for an entry it has not booted yet.
+
+Each entry also has what follows from those boots:
+
+- `lastGreen`: `digest` and `date` of the newest passing boot, or `null` if none is known.
+- `quarantine`: `null`, unless two boots in a row of one digest failed. Then `reason`,
+  `since`, `digest` (the one that failed), `failedAt` (the latest failure),
+  `lastGreenDigest` and `lastGreenDate` (both `null` if none is known). Only a later
+  passing boot of the digest now in `check` ends it.
+- `featurable`: `true` only when `t0` passed, the check is at most 2 days old, `t1` is
+  a pass of the digest in `check` that is at most 14 days old, and there is no
+  quarantine. The website features nothing else.
 
 Each entry has a `gating` list: what was tested on real hardware, per `startingOS`,
 `path`, `architecture`, `gpu` and `secureBoot`, with `minRamGiB`, `minDiskGiB`,
@@ -74,12 +85,12 @@ show "Not tested". A result counts only for the way in, computer type, installer
 and image digest (`evidence.digest`) it names. The one exception: a record with
 `bootedDigest` was tested on hardware at `evidence.digest`, and the newer
 `bootedDigest` was only booted in a VM, so do not call that build tested on
-hardware. [This rule](CONTRIBUTING.md#newcomer-safe-gating-data) takes effect only
-once T1 results are published ([#175](https://github.com/tuna-os/bootables/issues/175)).
+hardware ([rule](CONTRIBUTING.md#newcomer-safe-gating-data)).
 No record is `newcomerSafe` unless the entry's `t0` passed, its `escapeHatch`
 has a `link` or a `migrateLink`, its
 `t1` is a pass of the digest in `check` that is at most 14 days old, and the
-record is for `amd64`, the only architecture T1 boots.
+record is for `amd64`, the only architecture T1 boots. Nor is any record of a
+quarantined entry.
 
 [Escape Hatch](https://github.com/tuna-os/escape-hatch) is one such tool. Each entry
 has an `escapeHatch` block:

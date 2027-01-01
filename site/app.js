@@ -520,11 +520,16 @@
     var mode = ehInfo(e).mode;
     return firstPickEligible(e) && e.featurable === true && (mode === "move" || mode === "link");
   }
+  // The version of a product to feature: the recommended one if it is eligible,
+  // else the first that is; none when no version is.
+  function featuredPick(group) {
+    var ok = group.filter(featuredEligible), id = recommended(group).id;
+    return ok.filter(function (e) { return e.id === id; })[0] || ok[0];
+  }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
-      var ok = g.filter(featuredEligible);
-      if (!ok.length) return null;
-      var m = ok.filter(function (e) { return e.id === recommended(g).id; })[0] || ok[0];
+      var m = featuredPick(g);
+      if (!m) return null;
       var score = (ehInfo(m).mode === "move" ? 4 : 2) + Math.min(3, (m.screenshots || []).length) +
         (FEATURED_BOOST[m.id] || 0);
       return { list: g, main: m, score: score };
@@ -590,12 +595,12 @@
         wall.appendChild(el("img", { src: firstShot(g).url, alt: "", loading: "lazy", decoding: "async" }));
       });
       var spots = document.getElementById("spots") || el("div", {});
-      groups.filter(function (g) { return used.indexOf(g) < 0 && g.some(featuredEligible); })
+      groups.filter(function (g) { return used.indexOf(g) < 0 && featuredPick(g); })
         .sort(function (a, b) { return (firstShot(b) ? 1 : 0) - (firstShot(a) ? 1 : 0); }).slice(0, 2).forEach(function (g) {
-          var m = recommended(g);
+          var m = featuredPick(g);
           spots.appendChild(el("a", { class: "spot", href: page(m) }, [
-            thumb(firstShot(g), m.name),
-            el("div", {}, [el("div", { class: "name", text: m.name }), el("div", { class: "sub", text: m.summary || m.desktopName })])
+            thumb(firstShot([m].concat(g)), m.name),
+            el("div", {}, [el("div", { class: "name", text: title(m) }), el("div", { class: "sub", text: m.summary || m.desktopName })])
           ]));
         });
       if (!spots.children.length) spots.hidden = true;

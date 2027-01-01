@@ -276,7 +276,10 @@ runs:
         reason=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("reason", ""))[:300])' "$result")
         echo "ok=$ok" >> "$GITHUB_OUTPUT"
         echo "reason=$reason" >> "$GITHUB_OUTPUT"
-        shots=$(ls "shots/$OWNER/$ID"/*.webp 2>/dev/null | wc -l)
+        # A boot that failed early may have left no screenshot at all.
+        shopt -s nullglob
+        files=("shots/$OWNER/$ID"/*.webp)
+        shots=${#files[@]}
         {
           echo "### Boot test: $OWNER/$ID"
           echo

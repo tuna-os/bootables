@@ -506,8 +506,9 @@
   }
 
   // Featured curation, for first-time visitors: a desktop is eligible only if
-  // it is not experimental/pre-alpha, not stale, passing its checks, has a
-  // screenshot, and opens in Escape Hatch from a button on its page (a
+  // it is not experimental/pre-alpha, not stale, passing its checks, marked
+  // featurable by the catalog (a recent check and boot test, no quarantine),
+  // has a screenshot, and opens in Escape Hatch from a button on its page (a
   // desktop that needs a pasted custom image reference is not a first pick).
   // Among eligible desktops we prefer the no-USB install. FEATURED_BOOST is
   // the one hand-picked input: it ranks a few well-known, broadly compatible
@@ -517,7 +518,7 @@
   var FEATURED_BOOST = { bazzite: 6, bluefin: 6, aurora: 4 };
   function featuredEligible(e) {
     var mode = ehInfo(e).mode;
-    return firstPickEligible(e) && (mode === "move" || mode === "link");
+    return firstPickEligible(e) && e.featurable === true && (mode === "move" || mode === "link");
   }
   function featuredArea(host, groups) {
     var cands = groups.filter(function (g) { return firstShot(g); }).map(function (g) {
@@ -537,7 +538,7 @@
     host.textContent = "";
     if (!picked.length) {
       host.classList.add("none");
-      host.appendChild(el("p", { text: "Screenshots will show here once listings add them." }));
+      host.appendChild(el("p", { text: "Nothing is featured right now. Desktops show here once they have screenshots and pass their nightly check and boot test." }));
       return [];
     }
     var slides = picked.map(function (c, i) {

@@ -167,7 +167,12 @@ does not change by itself.
 ## Failure rules
 
 **Losing status.** A T0 or T1 failure, expired evidence or a changed digest removes
-newcomer-safe and featured status. The listing may stay, clearly labelled. One
+newcomer-safe and featured status. The listing may stay, clearly labelled.
+`cmd_build` publishes `featurable` for each entry: true only when `t0` passes, the
+check is at most `CHECK_MAX_AGE_DAYS` (2) old, `t1` is a pass of the digest in
+`check` at most `T1_MAX_AGE_DAYS` (14) old, and there is no quarantine.
+`featuredEligible` features nothing without it, so fewer desktops are featured
+until the nightly rotation has booted them. One
 exception, for newcomer-safe on amd64: a hardware test at most 30 days old
 survives a rebuild whose new digest passes T0 and has a passing T1 boot
 ([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). An entry that the
@@ -175,20 +180,32 @@ nightly rotation has not booted yet has no T1 result and is not newcomer-safe.
 
 | Cause | Newcomer-safe (`gating_for`, `cmd_build`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
-| Failed T0 check | **In place** | **In place** for a failed `check`; **Planned** for incomplete metadata |
+| Failed T0 check | **In place** | **In place**, through `featurable` |
 | No `escapeHatch.link` or `migrateLink` | **In place**, in `cmd_build` | Not affected |
-| Expired T0 evidence | **In place** | **Planned** |
-| Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **Planned** |
-| Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **Planned** |
+| Expired T0 evidence | **In place** | **In place**, through `featurable` |
+| Digest differs from the tested one | **In place**, against `evidence.digest`, with the exception above | **In place**, against the digest of `t1` |
+| Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **In place**, through `featurable` |
+| Quarantine | **In place**, in `cmd_build` | **In place**, through `featurable` |
 
 **Retry. Planned** (`t1-boot.yml`): one automatic retry on a
 fresh runner, for infrastructure failures only (timeout, registry 5xx, lost
 runner). Boot and assertion failures are not retried. Today there are only retries
 within a job, such as three tries to pull an image.
 
-**Quarantine. Planned** (`cmd_build`, `gating_for`): two consecutive failed boots
-of the same digest quarantine the entry. A green run on the current digest releases
-it. The catalog publishes the state, the reason, and the last green digest and date.
+**Quarantine. In place** for images (`quarantine_of`, used by `cmd_build`): two
+consecutive failed boots of the same digest quarantine the entry. The second must
+be later than the first, so reading one record again does not count. Only a later
+passing boot of the digest now in `check` releases it; a rebuild, a missing result
+or an expired artifact does not.
+
+- Each entry has `quarantine`, `null` or `reason`, `since`, `digest` and
+  `failedAt` (the latest failure), `lastGreenDigest` and `lastGreenDate` (`null`
+  if none is known). `lastGreen` keeps the newest pass of any entry.
+- The state is carried from the last published catalog. If a build cannot read
+  that catalog, the state is lost. The entry still needs a green `t1` to be
+  newcomer-safe or featured.
+- Only the newest boot of each entry reaches a build (`t1-merge`), so two boots
+  between two publishes count as one.
 
 **Flake budget. Planned** (`t1-boot.yml`): 5% of boots per tier over 14 days.
 A cell that exceeds it is investigated, not silently re-run.
@@ -213,7 +230,6 @@ the 450 budget.
 
 1. T1 evidence for the non-bootc systems in the signed catalog.
 2. The infrastructure retry in the nightly T1 workflow.
-3. Quarantine and flake tracking, wired to gating and featured, with a deliberately
-   broken fixture.
+3. Flake-rate tracking against the flake budget.
 4. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
    flake rate and cost per tier.

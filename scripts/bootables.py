@@ -1503,6 +1503,39 @@ def cmd_report(args) -> int:
     return 0
 
 
+def last_green(old: dict, t1: dict | None) -> dict | None:
+    """The digest and date of the newest passing boot the catalog has seen."""
+    green = old.get("lastGreen")
+    for boot in (old.get("t1"), t1):  # oldest first
+        if boot and boot["result"] == "pass":
+            green = {"digest": boot["digest"], "date": boot["checkedAt"]}
+    return green
+
+
+def quarantine_of(old: dict, t1: dict | None, check: dict | None) -> dict | None:
+    """The entry's quarantine, carried from the last catalog. Two failed boots in
+    a row of one digest start it. Only a later passing boot of the digest now
+    listed ends it. The caller adds the last green boot."""
+    held, before = old.get("quarantine"), old.get("t1")
+    if not t1:
+        return held
+    at = vmshot.parse_time(t1["checkedAt"])
+    if t1["result"] == "pass":
+        released = (held and check and t1["digest"] == check.get("digest")
+                    and at > vmshot.parse_time(held["failedAt"]))
+        return None if released else held
+    if held:
+        again = at > vmshot.parse_time(held["failedAt"])
+    else:
+        # Strictly later: the same record read again is not a second failure.
+        again = bool(before and before["result"] == "fail" and before["digest"] == t1["digest"]
+                     and at > vmshot.parse_time(before["checkedAt"]))
+    if not again:
+        return held
+    return {"reason": "; ".join(t1["problems"]), "since": held["since"] if held else t1["checkedAt"],
+            "digest": t1["digest"], "failedAt": t1["checkedAt"]}
+
+
 # ---------------------------------------------------------------- build
 
 def now_iso() -> str:
@@ -1938,14 +1971,21 @@ def cmd_build(args) -> int:
         # Without a new check, the last result stays, with its own date.
         e["t0"] = t0_of(e, st) if st else old.get("t0")
         e["t1"] = newer_t1(t1_results.get(data["id"]), old.get("t1"))
+        e["lastGreen"] = green = last_green(old, e["t1"])
+        quarantine = quarantine_of(old, e["t1"], e["check"])
+        e["quarantine"] = quarantine and {**quarantine, "lastGreenDigest": green and green["digest"],
+                                          "lastGreenDate": green and green["date"]}
         boot = e["t1"] and {"digest": e["t1"]["digest"], "bootedAt": e["t1"]["checkedAt"],
                             "ok": e["t1"]["result"] == "pass"}
         e["gating"] = gating_for(data, dt.date.fromisoformat(today[:10]), e["check"], boot)
         # A T0 pass may only say why there is no route. Nobody can be told to
         # start with an entry that has no button to install it.
         routed = e["escapeHatch"]["link"] or e["escapeHatch"]["migrateLink"]
-        proven = ((e["t0"] or {}).get("result") == "pass" and bool(routed)
-                  and t1_is_green(e["t1"], e["check"], now))
+        tested = ((e["t0"] or {}).get("result") == "pass" and t1_is_green(e["t1"], e["check"], now)
+                  and not e["quarantine"])
+        # The site features nothing without this.
+        e["featurable"] = tested and check_is_green(e["check"], dt.date.fromisoformat(today[:10]))
+        proven = tested and bool(routed)
         # T1 boots amd64 only: on a multi-arch image, whose digest covers both,
         # a green boot is still no evidence for arm64.
         e["gating"] = [r if proven and r["architecture"] == "amd64" else

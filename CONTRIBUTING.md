@@ -49,7 +49,7 @@ With a `boot` section, the `Other systems` workflow downloads the system from th
 project (`boot: installer` for the same installer), compares it with the project's checksum when there is one, and starts it
 in a virtual machine. It passes when a graphical screen comes up. That is all it
 shows: nothing is installed and nobody signs in. It runs on the pull request and
-once a week.
+once a week, and the weekly result is published as the system's `t1`.
 
 In `catalog.json` these systems are in `systems`, never in `entries`, because
 installers such as Escape Hatch install what they find in `entries` with bootc.

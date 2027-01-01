@@ -426,12 +426,13 @@
 
   // ------------------------------------------------------------ browse
   // A listing we may point a first-time visitor at: stable, maintained,
-  // passing its checks, and not pitched at experienced users. It decides what
+  // passing its checks, not quarantined after failed boot tests, and not
+  // pitched at experienced users. It decides what
   // is featured and which variant is pointed to — never an experimental,
   // pre-alpha, stale or experienced-user desktop. It says nothing about
   // real-hardware tests; testedRecords does.
   function firstPickEligible(e) {
-    return !e.experimental && !e.stale && !(e.check && !e.check.ok) &&
+    return !e.experimental && !e.stale && !e.quarantine && !(e.check && !e.check.ok) &&
       !/pre-alpha|experimental|experienced users/i.test(e.summary || "");
   }
   // The real-hardware records that cover this visitor's starting system. The

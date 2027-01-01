@@ -2011,7 +2011,8 @@ def cmd_build(args) -> int:
     fam_list = sorted(fams.values(), key=lambda f: (order.get(f["id"], len(order)), f["name"].lower()))
     catalog = {"schemaVersion": CATALOG_VERSION, "generatedAt": today, "families": fam_list, "entries": entries,
                # Not bootc images: kept apart, because tools install what is in entries.
-               "systems": systems.catalog(args.vm_shots, out, vm_screenshots, last)}
+               "systems": systems.catalog(args.vm_shots, out, vm_screenshots, last,
+                                          args.systems_t1, now)}
     (out / "v1" / "catalog.json").write_text(json.dumps(catalog, indent=1))
     (out / ".nojekyll").write_text("")
     visible = sum(not e["hidden"] for e in entries)
@@ -2131,6 +2132,7 @@ def main() -> int:
     b.add_argument("--no-download", action="store_true", help="skip linked screenshots (offline builds)")
     b.add_argument("--vm-shots", help="folder of screenshots taken by the VM screenshots workflow")
     b.add_argument("--t1-results", help="JSON file of new boot test results, by entry id")
+    b.add_argument("--systems-t1", help="JSON file of new boot test results of systems/*.yml, by id")
     n = sub.add_parser("needs-check", help="print the changed listing folders whose image needs checking and booting")
     n.add_argument("--changed", required=True, help="file of changed paths, one per line")
     n.add_argument("--base", required=True, help="the commit to compare with")

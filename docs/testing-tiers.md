@@ -51,6 +51,7 @@ will change. The budgets are decisions, to be revised after the pilot.
   A failure is a warning; the system stays listed.
 - **In place, weekly only:** `systems.yml` checks the links (`systems.py links`)
   and boots the 9 systems that have a `boot` section. AstrOS and SteamOS have none.
+  Each boot's result is published as the system's `t1` (below).
 
 ### T1: boot smoke test
 
@@ -125,7 +126,22 @@ Goals the pilot must confirm:
 **arm64 is not boot-tested today.** Those cells stay unproven and cannot become
 newcomer-safe.
 
-**Planned:** T1 evidence for non-bootc systems.
+**In place:** T1 evidence for non-bootc systems, weekly (`systems.yml`).
+
+- The run's `systems-t1` artifact (kept 30 days) records the systems of the run's
+  matrix that got a verdict (`systems.py results`), dated when the boot test
+  judged the screen. A failed download, checksum or fetch, a timeout or a lost
+  runner records nothing.
+- `publish.yml` merges the artifacts of the last 7 completed scheduled and
+  manual runs on `main` (`systems.py merge`), never a pull request's. A missing or
+  expired artifact is only a warning. The publish that a run starts itself may not
+  see that run yet; the next nightly one does.
+- Each system in `systems` has a `t1` block (`result`, `checkedAt`, `digest`,
+  always `null`, and `problems`), or `null`. It is the newer of the new record and
+  the last published one. A malformed or future-dated record is ignored. A system
+  without a `boot` section has `null`.
+- It is published evidence only and changes no gating or featuring. The retry and
+  the flake rate below cover images only.
 
 On 2027-01-01 there were 88 amd64 desktop listings in 37 cells, the largest with
 12 variants. One boot per cell per night would not meet the 7-night period, which is
@@ -188,6 +204,9 @@ nightly rotation has not booted yet has no T1 result and is not newcomer-safe.
 | Missing, failed or expired T1 boot, or one of another digest | **In place** for images, in `cmd_build`; `arm64` records have no T1 boot | **In place**, through `featurable` |
 | Quarantine | **In place**, in `cmd_build` | **In place**, through `featurable` |
 
+A quarantined entry is also not named as the usual first pick on product cards and
+detail pages (`firstPickEligible` in `site/app.js`). **In place.**
+
 **Retry. In place** for T1 (`t1-boot.yml`): one automatic retry on a fresh
 runner, for infrastructure failures only (timeout, registry 5xx, lost runner):
 the targets whose first boot left no verdict (`vmshot.py t1-retry`). A recorded
@@ -236,10 +255,6 @@ the 450 budget.
 
 ## Remaining work, in order
 
-1. T1 evidence for the non-bootc systems in the signed catalog.
-2. The check of the flake rate over 14 days, from the `t1-stats` artifacts.
-3. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
+1. The check of the flake rate over 14 days, from the `t1-stats` artifacts.
+2. The pilot report over at least two cycles: job-minutes, wall-clock, coverage,
    flake rate and cost per tier.
-4. Quarantine on the "usual first pick" label. Product cards and detail pages
-   (`firstPickEligible` in `site/app.js`) can still name a quarantined version,
-   beside "Not tested as safe".

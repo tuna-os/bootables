@@ -75,10 +75,32 @@ jobs:
           python3 scripts/vmshot.py t1-merge --out t1-results.json t1/*/t1-results.json ||
             echo "::warning::the T1 results could not be merged"
 
+      # Same rule for the weekly boots of the systems that are not bootc images.
+      - name: Fetch system boot results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! runs=$(gh run list --repo "$REPO" --workflow systems.yml --branch main --status completed --limit 30 \
+              --json databaseId,event \
+              --jq '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][:7][].databaseId'); then
+            echo "::warning::could not list the system boot runs"
+            runs=""
+          fi
+          if [ -z "$runs" ]; then echo "::warning::no system boot runs to read"; fi
+          mkdir -p systems-t1
+          for run in $runs; do
+            gh run download "$run" --repo "$REPO" --name systems-t1 --dir "systems-t1/$run" ||
+              echo "::warning::no system boot results from run $run"
+          done
+          shopt -s nullglob
+          python3 scripts/systems.py merge --out systems-t1.json systems-t1/*/systems-t1.json ||
+            echo "::warning::the system boot results could not be merged"
+
       - name: Build
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --t1-results t1-results.json --out _site
+        run: python3 scripts/bootables.py build --status status.json --previous "$PAGES_URL/v1/catalog.json" --vm-shots vm-shots --t1-results t1-results.json --systems-t1 systems-t1.json --out _site
 
       - name: Sign catalog.json
         run: |

@@ -2,7 +2,8 @@
 # machine: on a pull request that touches them, and once a week. A system
 # passes when a graphical screen comes up from the project's own download,
 # checked against the project's own checksum. Weekly screenshots go to the
-# vm-screenshots branch, which the Publish workflow reads.
+# vm-screenshots branch, and the boot results to the `systems-t1` artifact;
+# the Publish workflow reads both.
 name: Other systems
 
 on:
@@ -151,6 +152,16 @@ jobs:
           passed || { mv /mnt/vm/frames /mnt/vm/frames-3d || true; shoot qxl; }
           passed
 
+      # Not when the job timed out: that is no verdict.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: system-result-${{ matrix.id }}
+          path: boot-result/result.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -169,6 +180,36 @@ jobs:
             /mnt/vm/serial.log
           retention-days: 7
           if-no-files-found: ignore
+
+  results:
+    needs: [pick, boot]
+    if: "!cancelled() && needs.boot.result != 'skipped'"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record the boot results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MATRIX: ${{ needs.pick.outputs.matrix }}
+        run: |
+          mkdir -p results
+          for id in $(jq -r '.[].id' <<< "$MATRIX"); do
+            gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name "system-result-$id" --dir "results/$id" ||
+              echo "::warning::no boot result for $id"
+          done
+          python3 scripts/systems.py results --matrix "$MATRIX" --results results --out systems-t1.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: systems-t1
+          path: systems-t1.json
+          retention-days: 30
+          overwrite: true
 
   save:
     needs: boot

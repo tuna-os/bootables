@@ -36,6 +36,11 @@ def days_ago(days: int) -> str:
     return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat()
 
 
+def booted(ok: bool = True, days: float = 0, digest: str = "sha256:abc", **extra) -> dict:
+    """A record of the --t1-results file."""
+    return {"digest": digest, "bootedAt": days_ago(days), "ok": ok, **extra}
+
+
 def temp_dir(test: unittest.TestCase) -> Path:
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
@@ -43,12 +48,13 @@ def temp_dir(test: unittest.TestCase) -> Path:
 
 
 class Build(unittest.TestCase):
-    def build(self, listings: list[dict], statuses: dict, previous: tuple = (), no_download: bool = True) -> dict:
+    def build(self, listings: list[dict], statuses: dict, previous: tuple = (), no_download: bool = True,
+              t1=None) -> dict:
         catalog = self.build_catalog(listings, statuses, previous, no_download,
-                                     mock.patch.object(bootables.systems, "catalog", return_value=[]))
+                                     mock.patch.object(bootables.systems, "catalog", return_value=[]), t1)
         return {e["id"]: e for e in catalog["entries"]}
 
-    def build_catalog(self, listings, statuses, previous, no_download, systems_patch) -> dict:
+    def build_catalog(self, listings, statuses, previous, no_download, systems_patch, t1=None) -> dict:
         root = temp_dir(self)
         (root / "site").mkdir()
         (root / "schema").mkdir()
@@ -64,12 +70,15 @@ class Build(unittest.TestCase):
         (root / "status.json").write_text(json.dumps(statuses))
         (root / "v1").mkdir()
         (root / "v1" / "catalog.json").write_text(json.dumps({"entries": list(previous)}))
-        args = argparse.Namespace(status=str(root / "status.json"), previous=(root / "v1" / "catalog.json").as_uri(),
+        # A str is the file's text; without t1 there is no file.
+        if t1 is not None:
+            (root / "t1.json").write_text(t1 if isinstance(t1, str) else json.dumps(t1))
+        args = argparse.Namespace(t1_results=str(root / "t1.json"), status=str(root / "status.json"), previous=(root / "v1" / "catalog.json").as_uri(),
                                   out=str(root / "out"), no_download=no_download, vm_shots=None)
         with mock.patch.multiple(bootables, ROOT=root, IMAGES=root / "images",
                                  escape_hatch_targets=lambda: {}, escape_hatch_moves=lambda: {}), \
                 systems_patch, \
-                contextlib.redirect_stdout(io.StringIO()):
+                contextlib.redirect_stdout(io.StringIO()) as self.log:
             self.assertEqual(bootables.cmd_build(args), 0)
         return json.loads((root / "out" / "v1" / "catalog.json").read_text())
 
@@ -92,7 +101,8 @@ class Build(unittest.TestCase):
                                "digest": "sha256:abc"}}
         out = self.build([listing("good", gating=[record]), listing("bad", gating=[record]),
                           listing("unchecked", gating=[record]), listing("none")],
-                         {"good": status(), "bad": status(False), "none": status()})
+                         {"good": status(), "bad": status(False), "none": status()},
+                         t1={i: booted() for i in ("good", "bad", "unchecked", "none")})
         self.assertEqual({i: [r["status"] for r in e["gating"]] for i, e in out.items()},
                          {"good": ["Newcomer-safe"], "bad": ["Not tested"], "unchecked": ["Not tested"], "none": []})
 
@@ -105,12 +115,88 @@ class Build(unittest.TestCase):
         previous: tuple = ()
         for night, (result, safe) in enumerate(nights):
             with self.subTest(night=night):
-                out = self.build([listing("aa", gating=[record])], {"aa": result}, previous)
+                out = self.build([listing("aa", gating=[record])], {"aa": result}, previous, t1={"aa": booted()})
                 self.assertIs(out["aa"]["gating"][0]["newcomerSafe"], safe)
                 previous = (out["aa"],)
         # No check this run: the old result is carried over, but not for ever.
         old = {"id": "aa", "check": {**previous[0]["check"], "checkedAt": days_ago(3)}}
         self.assertFalse(self.build([listing("aa", gating=[record])], {}, (old,))["aa"]["gating"][0]["newcomerSafe"])
+
+    def newcomer(self, t1=None, previous: tuple = (), digest: str = "sha256:abc"):
+        """Builds one entry that is newcomer-safe but for its T1 evidence."""
+        record = {"startingOS": "linux", "path": "usb", "architecture": "amd64", "gpu": "intel", "secureBoot": True,
+                  "minRamGiB": 8, "minDiskGiB": 64, "newcomerSafe": True,
+                  "evidence": {"url": "https://example.org/1", "runId": "1", "installer": "i",
+                               "date": days_ago(0)[:10], "digest": digest}}
+        e = self.build([listing("aa", gating=[record])], {"aa": status(digest=digest)}, previous,
+                       t1=None if t1 is None else {"aa": t1})["aa"]
+        safe = e["gating"][0]["newcomerSafe"]
+        self.assertEqual(e["gating"][0]["status"], "Newcomer-safe" if safe else "Not tested")
+        return safe, e
+
+    def test_a_green_boot_of_the_current_digest_is_published_and_keeps_newcomer_safe(self):
+        record = booted(reason="ignored on a pass")
+        safe, e = self.newcomer(record)
+        self.assertTrue(safe)
+        self.assertEqual(e["t1"], {"result": "pass", "checkedAt": record["bootedAt"], "digest": "sha256:abc",
+                                   "problems": []})
+
+    def test_no_newcomer_safe_without_t1_evidence(self):
+        safe, e = self.newcomer()
+        self.assertEqual((safe, e["t1"]), (False, None))
+
+    def test_a_broken_boot_loses_newcomer_safe_until_a_newer_green_one_of_the_current_digest(self):
+        _, first = self.newcomer(booted(days=3))
+        safe, broken = self.newcomer(booted(False, days=2, reason="no login screen"), (first,))
+        self.assertFalse(safe)
+        self.assertEqual((broken["t1"]["result"], broken["t1"]["problems"]), ("fail", ["no login screen"]))
+        nights = (("no new result", None), ("an older green boot", booted(days=2.5)),
+                  ("a green boot of another digest", booted(days=1, digest="sha256:other")))
+        previous = broken
+        for name, record in nights:
+            with self.subTest(name):
+                safe, previous = self.newcomer(record, (previous,))
+                self.assertFalse(safe)
+        self.assertTrue(self.newcomer(booted(), (previous,))[0])
+
+    def test_a_failure_without_a_reason_still_names_a_problem(self):
+        _, e = self.newcomer(booted(False))
+        self.assertEqual(e["t1"]["problems"], ["the boot test failed"])
+
+    def test_a_changed_digest_loses_newcomer_safe(self):
+        _, first = self.newcomer(booted())
+        self.assertFalse(self.newcomer(previous=(first,), digest="sha256:new")[0])
+
+    def test_t1_evidence_expires_after_14_days(self):
+        for days, safe in ((13.9, True), (14.1, False)):
+            with self.subTest(days=days):
+                self.assertIs(self.newcomer(booted(days=days))[0], safe)
+
+    def test_old_t1_is_carried_forward_with_its_own_date(self):
+        _, first = self.newcomer(booted(days=5))
+        for previous, safe in ((first, True), ({**first, "t1": {**first["t1"], "checkedAt": days_ago(20)}}, False)):
+            with self.subTest(safe=safe):
+                got, e = self.newcomer(previous=(previous,))
+                self.assertEqual((got, e["t1"]), (safe, previous["t1"]))
+
+    def test_a_malformed_or_future_t1_record_is_ignored_with_a_warning(self):
+        good = booted()
+        bad = [None, "x", [], {}, {**good, "digest": 1}, {**good, "ok": "true"}, {**good, "bootedAt": "yesterday"},
+               {**good, "bootedAt": "2027-01-19T00:00:00"}, booted(days=-1)]
+        _, failed = self.newcomer(booted(False, days=1))
+        for record in bad:
+            with self.subTest(record=record):
+                out = self.build([listing("aa")], {"aa": status()}, (failed,), t1={"aa": record})
+                safe, e = False, out["aa"]
+                self.assertEqual((safe, e["t1"]), (False, failed["t1"]))
+                self.assertIn("::warning::", self.log.getvalue())
+
+    def test_an_unreadable_t1_file_does_not_stop_the_build(self):
+        for text in ("{", "[]", "null"):
+            with self.subTest(text=text):
+                out = self.build([listing("aa")], {"aa": status()}, t1=text)
+                self.assertIsNone(out["aa"]["t1"])
+                self.assertIn("::warning::", self.log.getvalue())
 
     def test_t0_passes_only_with_a_green_check_and_complete_metadata(self):
         out = self.build([listing("good"), listing("pc", hardware=[]), listing("arm", architectures=["arm64"]),
@@ -133,7 +219,7 @@ class Build(unittest.TestCase):
         for data, result, expected in ((good, status(), "pass"), (broken, status(), "fail"),
                                        (good, status(False, problems=["gone"]), "fail"), (good, status(), "pass")):
             with self.subTest(expected=expected):
-                e = self.build([data], {"aa": result}, previous)["aa"]
+                e = self.build([data], {"aa": result}, previous, t1={"aa": booted()})["aa"]
                 self.assertEqual(e["t0"]["result"], expected)
                 self.assertEqual((e["gating"][0]["newcomerSafe"], e["gating"][0]["status"]),
                                  (True, "Newcomer-safe") if expected == "pass" else (False, "Not tested"))
@@ -152,7 +238,7 @@ class Build(unittest.TestCase):
         listings = [listing("routed", gating=[record]), listing("off", gating=[record], escapeHatch=False),
                     listing("hub", gating=[record], image="docker.io/o/hub"),
                     listing("arm", gating=[{**record, "architecture": "arm64"}], architectures=["arm64"])]
-        out = self.build(listings, {d["id"]: status() for d in listings})
+        out = self.build(listings, {d["id"]: status() for d in listings}, t1={d["id"]: booted() for d in listings})
         self.assertTrue(out["routed"]["gating"][0]["newcomerSafe"])
         for id_ in ("off", "hub", "arm"):
             with self.subTest(id_):

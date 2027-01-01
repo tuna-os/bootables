@@ -267,6 +267,12 @@ the image has not passed its latest check or that check is more than 2 days old,
 and while the tag points at another digest than the one tested. A rebuilt image
 therefore needs a new test.
 
+It also publishes "Not tested" unless the entry's `t1`, a boot test in a virtual
+machine, passed for that digest in the last 14 days
+([tiers](docs/testing-tiers.md)). Nothing produces these results yet, so no record
+is published as newcomer-safe for now. A `t1` pass does not replace the real
+hardware evidence above.
+
 ```yaml
 gating:
   - startingOS: windows

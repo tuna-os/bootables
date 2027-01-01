@@ -27,6 +27,12 @@ def booted(days, digest=OLD, ok=True):
     return {"digest": digest, "bootedAt": at, "ok": ok}
 
 
+def published(days, digest=OLD, ok=True):
+    """An entry's `t1`, as the catalog publishes it."""
+    record = booted(days, digest, ok)
+    return {"result": "pass" if ok else "fail", "checkedAt": record["bootedAt"], "digest": digest, "problems": []}
+
+
 def targets(entries, *args, history=None):
     """The exact output of `vmshot.py targets`."""
     with tempfile.TemporaryDirectory() as d:
@@ -113,6 +119,19 @@ class Rotation(unittest.TestCase):
         entries = [entry("server", desktop="none"), entry("hidden", hidden=True), entry("arm", architectures=["arm64"]),
                    entry("failed", check={"ok": False, "digest": OLD})]
         self.assertEqual(picked(entries, "--include-servers"), [])
+
+    def test_a_green_boot_in_the_catalog_is_skipped_without_a_history_file(self):
+        entries = [entry("green", t1=published(1)), entry("failed", t1=published(1, ok=False)),
+                   entry("due", t1=published(13)), entry("never", t1=None)]
+        self.assertEqual(picked(entries), ["never", "due", "failed"])
+
+    def test_only_a_newer_history_record_overrides_the_catalog(self):
+        green, red = entry("a", t1=published(2)), entry("a", t1=published(2, ok=False))
+        cases = ((green, booted(1, ok=False), ["a"]), (green, booted(3, ok=False), []), (green, booted(-1, ok=False), []),
+                 (green, "x", []), (red, booted(1), []), (red, booted(3), ["a"]))
+        for e, record, expected in cases:
+            with self.subTest(t1=e["t1"]["result"], record=record):
+                self.assertEqual(picked([e], history={"a": record}), expected)
 
     def test_output_without_rotate_is_unchanged(self):
         entries = [entry("b"), entry("a", backend="composefs"), entry("s", desktop="none")]

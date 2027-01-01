@@ -121,8 +121,9 @@ A virtual machine pass never counts as hardware evidence.
 | Evidence | Expires after | Status |
 | --- | --- | --- |
 | T0 | `CHECK_MAX_AGE_DAYS` (2) | **In place** for newcomer-safe (`check_is_green`) |
-| T1 | 14 days | **Planned** (`gating_for`) |
-| Hand-recorded gating | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
+| T1 | `T1_MAX_AGE_DAYS` (14) | Rule **in place** (`gating_for`); no results until #175 |
+| Hand-recorded gating, same digest | `EVIDENCE_MAX_AGE_DAYS` (180) | **In place** (`gating_for`) |
+| Hand-recorded gating, rebuilt digest | `REBUILD_EVIDENCE_MAX_AGE_DAYS` (30), with a passing T1 boot of that digest; arm64: at once | Rule **in place** (`gating_for`); until #175, at once |
 
 Expiry is applied when the catalog is built. If publishing stops, the last catalog
 does not change by itself.
@@ -130,14 +131,20 @@ does not change by itself.
 ## Failure rules
 
 **Losing status.** A T0 or T1 failure, expired evidence or a changed digest removes
-newcomer-safe and featured status. The listing may stay, clearly labelled.
+newcomer-safe and featured status. The listing may stay, clearly labelled. One
+exception, for newcomer-safe on amd64: a hardware test at most 30 days old
+survives a rebuild whose new digest passes T0 and has a passing T1 boot
+([rules](../CONTRIBUTING.md#newcomer-safe-gating-data)). The T1 rules below
+change nothing published until `cmd_build` passes T1 results to `gating_for`
+(#175).
 
 | Cause | Newcomer-safe (`gating_for`) | Featured (`featuredEligible` in `site/app.js`) |
 | --- | --- | --- |
 | Failed T0 check | **In place** | **In place** |
 | Expired T0 evidence | **In place** | **Planned** |
-| Digest differs from the tested one | **In place**, against `evidence.digest` | **Planned** |
-| Failed or expired T1 boot | **Planned** | **Planned** |
+| Digest differs from the tested one | **In place**, against `evidence.digest`; the exception above needs #175 | **Planned** |
+| Failed T1 boot of the current digest | Rule **in place**; no results until #175 | **Planned** |
+| Missing or expired T1 boot of a rebuilt digest | Rule **in place**; no results until #175 | **Planned** |
 
 **Retry. Planned** (nightly T1 workflow, `publish.yml`): one automatic retry on a
 fresh runner, for infrastructure failures only (timeout, registry 5xx, lost

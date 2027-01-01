@@ -264,8 +264,22 @@ covers. There is one record at most for each `startingOS`, `path`, `architecture
 
 The catalog publishes "Not tested" once the evidence is over 180 days old, while
 the image has not passed its latest check or that check is more than 2 days old,
-and while the tag points at another digest than the one tested. A rebuilt image
-therefore needs a new test.
+and when a VM boot test (T1) of the current digest failed.
+
+While the tag points at the digest that was tested, nothing else is needed. After
+a rebuild, an `amd64` record stays newcomer-safe only while all of these hold:
+
+- the hardware evidence is at most 30 days old;
+- the current digest passes its check, as above;
+- the current digest has its own passing T1 boot, less than 14 days old.
+
+The catalog then adds `bootedDigest` to the record: `evidence.digest` was tested on
+real hardware, `bootedDigest` was only booted in a VM. A later passing boot of the
+current digest restores a status that a failed one removed, within the same
+limits. `arm64` has no T1 boot, so a rebuilt `arm64` image needs a new hardware
+test. The VM boot rules take effect only once T1 results are published
+([#175](https://github.com/tuna-os/bootables/issues/175)); until then every
+rebuild needs a new test.
 
 ```yaml
 gating:

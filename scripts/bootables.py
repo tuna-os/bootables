@@ -47,6 +47,8 @@ CATALOG_VERSION = 1
 HIDE_AFTER_DAYS = 30
 STALE_AFTER_DAYS = 120
 EVIDENCE_MAX_AGE_DAYS = 180
+REBUILD_EVIDENCE_MAX_AGE_DAYS = 30  # on a digest that only a VM booted
+T1_MAX_AGE_DAYS = 14
 # The check runs nightly; this tolerates one missed run.
 CHECK_MAX_AGE_DAYS = 2
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -296,17 +298,37 @@ def check_is_green(check: dict | None, today: dt.date) -> bool:
     return (today - checked).days <= CHECK_MAX_AGE_DAYS
 
 
-def gating_for(data: dict, today: dt.date, check: dict | None) -> list[dict]:
+def boot_is_recent(boot: dict, today: dt.date) -> bool:
+    try:
+        booted = dt.date.fromisoformat(str(boot.get("bootedAt"))[:10])
+    except ValueError:
+        return False
+    return (today - booted).days < T1_MAX_AGE_DAYS
+
+
+def gating_for(data: dict, today: dt.date, check: dict | None, boot: dict | None = None) -> list[dict]:
     """The published gating records. newcomerSafe is true only for a claim that
     passes the rules, whose evidence is not stale, on an image that passed a
-    recent check and still has the digest that was tested."""
+    recent check and still has the digest that was tested. An amd64 claim also
+    survives a rebuild for a while if the new digest booted in a VM.
+
+    boot is the entry's latest T1 result, {digest, bootedAt, ok}, as
+    scripts/vmshot.py reads it. The record then names it in bootedDigest."""
     green = check_is_green(check, today)
     out = []
     for r, errs in zip(data.get("gating", []), gating_record_problems(data, today), strict=True):
-        safe = bool(green and r.get("newcomerSafe") and not errs
-                    and r["evidence"]["digest"] == check.get("digest")
-                    and (today - dt.date.fromisoformat(r["evidence"]["date"])).days <= EVIDENCE_MAX_AGE_DAYS)
-        out.append({**r, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
+        safe, booted = False, {}
+        if green and r.get("newcomerSafe") and not errs:
+            age = (today - dt.date.fromisoformat(r["evidence"]["date"])).days
+            # T1 boots amd64 only, so arm64 keeps the strict digest rule.
+            current = boot if r["architecture"] == "amd64" and boot and boot.get("digest") == check.get("digest") else None
+            if current and current.get("ok") is not True:
+                pass  # a failed boot of this digest ends it at once
+            elif r["evidence"]["digest"] == check.get("digest"):
+                safe = age <= EVIDENCE_MAX_AGE_DAYS
+            elif current and age <= REBUILD_EVIDENCE_MAX_AGE_DAYS and boot_is_recent(current, today):
+                safe, booted = True, {"bootedDigest": current["digest"]}
+        out.append({**r, **booted, "newcomerSafe": safe, "status": "Newcomer-safe" if safe else "Not tested"})
     return out
 
 

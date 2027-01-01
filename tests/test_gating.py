@@ -137,5 +137,58 @@ class Published(unittest.TestCase):
         self.assertEqual(bootables.gating_for({}, TODAY, CHECK), [])
 
 
+NEW = "sha256:" + "b" * 64
+REBUILT = {**CHECK, "digest": NEW}
+PASSED = {"digest": NEW, "bootedAt": "2026-12-30T01:00:00Z", "ok": True}
+
+
+class Rebuilt(unittest.TestCase):
+    """A hardware test lasts 30 days across rebuilds that boot in a VM."""
+    def publish(self, boot, check=REBUILT, **changes):
+        data = {"architectures": ["amd64", "arm64"], "gating": [record(**changes)]}
+        return bootables.gating_for(data, TODAY, check, boot)[0]
+
+    def test_a_passing_boot_keeps_it_and_names_the_booted_digest(self):
+        out = self.publish(PASSED)
+        self.assertEqual((out["newcomerSafe"], out["evidence"]["digest"], out["bootedDigest"]), (True, DIGEST, NEW))
+
+    def test_no_passing_recent_boot_of_the_current_digest_is_not_safe(self):
+        for boot in (None, {}, {**PASSED, "ok": False}, {**PASSED, "ok": "true"}, {**PASSED, "digest": DIGEST},
+                     {**PASSED, "bootedAt": "2026-12-17T01:00:00Z"}, {**PASSED, "bootedAt": None}):
+            with self.subTest(boot=boot):
+                out = self.publish(boot)
+                self.assertFalse(out["newcomerSafe"])
+                self.assertNotIn("bootedDigest", out)
+        self.assertTrue(self.publish({**PASSED, "bootedAt": "2026-12-18T01:00:00Z"})["newcomerSafe"])
+
+    def test_hardware_evidence_lasts_30_days_across_rebuilds(self):
+        for date, safe in (("2026-12-01", True), ("2026-11-30", False)):
+            with self.subTest(date=date):
+                out = self.publish(PASSED, evidence=dict(RECORD["evidence"], date=date))
+                self.assertIs(out["newcomerSafe"], safe)
+
+    def test_the_check_must_still_pass(self):
+        self.assertFalse(self.publish(PASSED, check={**REBUILT, "ok": False})["newcomerSafe"])
+
+    def test_arm64_needs_the_tested_digest(self):
+        self.assertFalse(self.publish(PASSED, architecture="arm64")["newcomerSafe"])
+        # T1 boots amd64 only, so its result says nothing about an arm64 record.
+        self.assertTrue(self.publish({**PASSED, "digest": DIGEST, "ok": False}, check=CHECK,
+                                     architecture="arm64")["newcomerSafe"])
+
+    def test_a_failed_boot_removes_it_and_a_later_pass_brings_it_back(self):
+        self.assertFalse(self.publish({**PASSED, "ok": False})["newcomerSafe"])
+        self.assertTrue(self.publish(PASSED)["newcomerSafe"])
+
+    def test_an_unchanged_digest_needs_no_boot_but_a_failed_one_removes_it(self):
+        old = dict(RECORD["evidence"], date="2026-07-04")  # 180 days
+        for boot, safe in ((None, True), ({**PASSED, "digest": DIGEST}, True), ({**PASSED, "ok": False}, True),
+                           ({**PASSED, "digest": DIGEST, "ok": False}, False)):
+            with self.subTest(boot=boot):
+                out = self.publish(boot, check=CHECK, evidence=old)
+                self.assertIs(out["newcomerSafe"], safe)
+                self.assertNotIn("bootedDigest", out)
+
+
 if __name__ == "__main__":
     unittest.main()

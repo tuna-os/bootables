@@ -49,6 +49,13 @@ class TrustPage(unittest.TestCase):
                      "Smart App Control", "Open Anyway", "Flatpak", "not in the Microsoft Store"):
             self.assertIn(text, page)
 
+    def test_no_page_suggests_a_mac_app_store_download(self):
+        # The Mac App Store cannot carry Escape Hatch (escape-hatch ADR 0003).
+        for path in [*SITE.glob("*.html"), *SITE.glob("*.js")]:
+            text = " ".join(path.read_text().split()).lower()
+            for store in ("mac app store", "apple app store", "apple's app store"):
+                self.assertNotIn(store, text, path.name)
+
     def test_signature_claims_leave_out_the_other_systems(self):
         page = (SITE / "trust.html").read_text()
         signed = page.split("What is signed, and by whom?")[1].split("<h2>")[0]

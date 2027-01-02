@@ -1,0 +1,28 @@
+# Listed by the Bootables team.
+id: bonito-gnome-asahi
+name: Bonito
+variant: GNOME for Apple Silicon
+summary: GNOME on Fedora with the Asahi Linux stack for Apple Silicon Macs.
+image: ghcr.io/tuna-os/bonito
+tag: gnome-asahi
+source: tuna-os/tunaOS
+signature:
+  keyless:
+    issuer: https://token.actions.githubusercontent.com
+    identityRegexp: ^https://github\.com/tuna-os/tunaOS/\.github/workflows/[^@]+@refs/heads/main$
+desktop: gnome
+base: Fedora 44
+backend: ostree
+architectures:
+- arm64
+hardware:
+- apple
+- asahi
+homepage: https://github.com/tuna-os/tunaOS
+keywords:
+- tunaos
+- asahi
+maintainers:
+- hanthor
+logo: https://raw.githubusercontent.com/tuna-os/tunaOS/d12a9bc6b393793ade6caffdf4616086c916cf78/installer-medium/frontends/gnome/app-icon/fish.svg
+color: "#2f9e8f"

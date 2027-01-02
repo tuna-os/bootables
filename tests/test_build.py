@@ -431,6 +431,17 @@ class Build(unittest.TestCase):
         self.assertEqual([s["caption"] for s in out["aa"]["screenshots"]], ["one", "two"])
 
 
+    def test_apple_silicon_hardware_categories_are_published_in_catalog(self):
+        out = self.build([
+            listing("aurora-demo", architectures=["arm64"], hardware=["apple", "aurora"]),
+            listing("asahi-demo", architectures=["arm64"], hardware=["apple", "asahi"]),
+            listing("ublue-aurora", architectures=["arm64"], keywords=["aurora"]),
+        ], {i: status() for i in ("aurora-demo", "asahi-demo", "ublue-aurora")})
+        self.assertEqual(out["aurora-demo"]["hardware"], ["apple", "aurora"])
+        self.assertEqual(out["asahi-demo"]["hardware"], ["apple", "asahi"])
+        self.assertEqual(out["ublue-aurora"]["hardware"], ["arm"])
+
+
 class Helpers(unittest.TestCase):
     def test_hardware_is_inferred_unless_listed(self):
         data = listing("x-nvidia", keywords=["handheld", "t2"], architectures=["arm64"], desktop="none")

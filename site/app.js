@@ -617,7 +617,7 @@
       // With no list, the header search goes to catalog.html.
       if (!grid) { scrollToHash(); return; }
 
-      var HW = { nvidia: "NVIDIA graphics", handheld: "Handhelds", apple: "Apple Macs", arm: "ARM (arm64)", server: "Servers and headless" };
+      var HW = { nvidia: "NVIDIA graphics", handheld: "Handhelds", apple: "Apple Macs", aurora: "Aurora on Apple Silicon", asahi: "Asahi Linux on Apple Silicon", arm: "ARM (arm64)", server: "Servers and headless" };
       function baseFamily(e) {
         var b = e.base || "";
         var known = ["Fedora", "AlmaLinux", "CentOS Stream", "Arch Linux", "Debian", "Ubuntu", "openSUSE", "GNOME OS", "Freedesktop SDK"];

@@ -438,6 +438,17 @@ class Helpers(unittest.TestCase):
         self.assertEqual(bootables.hardware_for(listing("plain")), [])
         self.assertEqual(bootables.hardware_for({**data, "hardware": []}), [])
 
+    def test_apple_silicon_boot_stacks_are_explicit_hardware_categories(self):
+        self.assertEqual(bootables.hardware_for(listing("x-aurora", keywords=["aurora-silicon"], architectures=["arm64"])),
+                         ["apple", "aurora", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("x-asahi", keywords=["asahi"], architectures=["arm64"])),
+                         ["apple", "asahi", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("x-apple-silicon", keywords=["apple-silicon"], architectures=["arm64"])),
+                         ["apple", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("aurora", keywords=["aurora"], architectures=["amd64"])), [])
+        self.assertEqual(bootables.hardware_for(listing("x-explicit", architectures=["arm64"], hardware=["apple", "asahi"])),
+                         ["apple", "asahi"])
+
     def test_signed_by_needs_a_keyless_signature_from_main(self):
         self.assertEqual(bootables.escape_hatch_signed_by(listing("x"), WORKFLOW + "main"), "o/r")
         for data, signer in ((listing("x"), WORKFLOW + "dev"), (listing("x"), None),

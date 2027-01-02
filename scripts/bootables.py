@@ -1563,11 +1563,11 @@ DESKTOP_NAMES = {"gnome": "GNOME", "kde": "KDE Plasma", "xfce": "XFCE", "cosmic"
                  "other": "Other", "none": "No desktop"}
 
 
-HARDWARE = ("nvidia", "handheld", "apple", "arm", "server")
+HARDWARE = ("nvidia", "handheld", "apple", "aurora", "asahi", "arm", "server")
 
 
 def hardware_for(data: dict) -> list[str]:
-    """Hardware the image is made for: the listing's own hardware list, or a guess from its other fields."""
+    """Hardware and platform support the image is made for: the listing's own hardware list, or a guess from its other fields."""
     if "hardware" in data:
         return list(data["hardware"])
     words = " ".join([data["id"], data.get("variant", ""), data.get("name", "")] + data.get("keywords", [])).lower()
@@ -1576,8 +1576,14 @@ def hardware_for(data: dict) -> list[str]:
         found.add("nvidia")
     if re.search(r"\b(handheld|deck|ally|legion go)\b", words) or data["desktop"] == "gamescope":
         found.add("handheld")
-    if re.search(r"\b(mac|macbook|t2|asahi|apple)\b", words):
+    if re.search(r"\b(mac|macbook|t2|asahi|apple|apple-silicon)\b", words):
         found.add("apple")
+    # Explicit Apple Silicon boot-stack markers. Bare "aurora" is the Universal
+    # Blue desktop and generic arm64 does not boot on Apple Silicon Macs.
+    if re.search(r"\baurora-silicon\b", words):
+        found.update(("apple", "aurora"))
+    if re.search(r"\basahi\b", words):
+        found.update(("apple", "asahi"))
     if "arm64" in data.get("architectures", []):
         found.add("arm")
     if data["desktop"] == "none" or re.search(r"\b(server|coreos|homelab)\b", words):

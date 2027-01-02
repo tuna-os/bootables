@@ -50,7 +50,7 @@ jobs:
     needs: targets
     if: needs.targets.outputs.count != '0'
     # Not ubuntu-26.04; see vm-screenshots.yml.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -120,7 +120,7 @@ jobs:
   retry:
     needs: [targets, retry-targets]
     if: ${{ !cancelled() && needs.retry-targets.result == 'success' && needs.retry-targets.outputs.count != '0' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

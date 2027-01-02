@@ -57,6 +57,11 @@ the result of the latest check (digest, signer, architectures, build date). Desk
 it, verify the bundle above, and check each image's signature yourself before you
 use it.
 
+Each entry has a `hardware` list of categories such as `nvidia`, `handheld`,
+`apple`, `aurora`, `asahi`, `arm` and `server`. `aurora` and `asahi` mark images
+that carry the Aurora Silicon or Asahi Linux Apple Silicon boot stack; generic
+`arm64` images are not Apple Silicon bootable.
+
 Each entry and each system has a `t0` block, the result of the nightly contract
 check ([tiers](docs/testing-tiers.md)): `result` (`pass` or `fail`), `checkedAt`,
 `digest` (`null` for a system) and `problems`. It boots nothing. An entry's `t0`

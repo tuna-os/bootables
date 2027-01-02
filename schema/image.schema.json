@@ -82,9 +82,9 @@
       "items": {"type": "string", "enum": ["amd64", "arm64", "ppc64le", "s390x", "riscv64"]}
     },
     "hardware": {
-      "description": "Hardware the image is made for. Leave it out to let the catalog work it out from the variant, keywords, desktop and architectures; an empty list means general PCs only.",
+      "description": "Hardware and platform support the image is made for. Leave it out to let the catalog work it out from the variant, keywords, desktop and architectures; an empty list means general PCs only. Use aurora for the Aurora Silicon Apple Silicon stack (kernel, GPU drivers, vendor firmware and Stage 2 boot chain) and asahi for the Asahi Linux stack; arm64 alone is a generic ARM image and does not boot on Apple Silicon Macs.",
       "type": "array", "uniqueItems": true,
-      "items": {"type": "string", "enum": ["nvidia", "handheld", "apple", "arm", "server"]}
+      "items": {"type": "string", "enum": ["nvidia", "handheld", "apple", "aurora", "asahi", "arm", "server"]}
     },
     "homepage": {"type": "string", "format": "uri", "pattern": "^https://"},
     "documentation": {"type": "string", "format": "uri", "pattern": "^https://"},

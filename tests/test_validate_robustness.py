@@ -35,6 +35,12 @@ class HostileYaml(unittest.TestCase):
     def test_base_is_valid(self):
         self.assertEqual(problems(yaml.safe_dump(BASE)), [])
 
+    def test_apple_silicon_hardware_categories_are_valid(self):
+        for category in ("aurora", "asahi"):
+            with self.subTest(category=category):
+                self.assertEqual(problems(yaml.safe_dump({**BASE, "hardware": ["apple", category]})), [])
+        self.assertTrue(problems(yaml.safe_dump({**BASE, "hardware": ["apple", "generic-arm"]})))
+
     def test_huge_regexp_repetition(self):
         errs = problems(with_regexp("a{99999999999999999999}"))
         self.assertEqual(len(errs), 1)

@@ -431,12 +431,34 @@ class Build(unittest.TestCase):
         self.assertEqual([s["caption"] for s in out["aa"]["screenshots"]], ["one", "two"])
 
 
+    def test_apple_silicon_hardware_categories_are_published_in_catalog(self):
+        out = self.build([
+            listing("aurora-demo", architectures=["arm64"], hardware=["apple", "aurora"]),
+            listing("asahi-demo", architectures=["arm64"], hardware=["apple", "asahi"]),
+            listing("ublue-aurora", architectures=["arm64"], keywords=["aurora"]),
+        ], {i: status() for i in ("aurora-demo", "asahi-demo", "ublue-aurora")})
+        self.assertEqual(out["aurora-demo"]["hardware"], ["apple", "aurora"])
+        self.assertEqual(out["asahi-demo"]["hardware"], ["apple", "asahi"])
+        self.assertEqual(out["ublue-aurora"]["hardware"], ["arm"])
+
+
 class Helpers(unittest.TestCase):
     def test_hardware_is_inferred_unless_listed(self):
         data = listing("x-nvidia", keywords=["handheld", "t2"], architectures=["arm64"], desktop="none")
         self.assertEqual(bootables.hardware_for(data), ["nvidia", "handheld", "apple", "arm", "server"])
         self.assertEqual(bootables.hardware_for(listing("plain")), [])
         self.assertEqual(bootables.hardware_for({**data, "hardware": []}), [])
+
+    def test_apple_silicon_boot_stacks_are_explicit_hardware_categories(self):
+        self.assertEqual(bootables.hardware_for(listing("x-aurora", keywords=["aurora-silicon"], architectures=["arm64"])),
+                         ["apple", "aurora", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("x-asahi", keywords=["asahi"], architectures=["arm64"])),
+                         ["apple", "asahi", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("x-apple-silicon", keywords=["apple-silicon"], architectures=["arm64"])),
+                         ["apple", "arm"])
+        self.assertEqual(bootables.hardware_for(listing("aurora", keywords=["aurora"], architectures=["amd64"])), [])
+        self.assertEqual(bootables.hardware_for(listing("x-explicit", architectures=["arm64"], hardware=["apple", "asahi"])),
+                         ["apple", "asahi"])
 
     def test_signed_by_needs_a_keyless_signature_from_main(self):
         self.assertEqual(bootables.escape_hatch_signed_by(listing("x"), WORKFLOW + "main"), "o/r")

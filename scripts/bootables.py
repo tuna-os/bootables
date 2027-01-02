@@ -595,8 +595,14 @@ def check_listing(path: Path) -> dict:
             plat = m.get("platform") or {}
             if plat.get("os") == "linux" and plat.get("architecture"):
                 archs.append(plat["architecture"])
+    listed = [a for a in data.get("architectures", []) if a in archs]
+    probe_arch = "amd64" if "amd64" in archs or not archs else (
+        listed[0] if listed else archs[0])
+    if data.get("architectures") and "amd64" not in data["architectures"]:
+        probe_arch = listed[0] if listed else archs[0]
     try:
-        info = skopeo_json(["--override-os", "linux", "--override-arch", "amd64", f"docker://{ref}"])
+        info = skopeo_json([
+            "--override-os", "linux", "--override-arch", probe_arch, f"docker://{ref}"])
     except Exception as e:  # noqa: BLE001
         res["problems"].append(f"could not read the image config: {e}")
         return res

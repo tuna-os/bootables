@@ -5,6 +5,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -459,6 +460,27 @@ class Helpers(unittest.TestCase):
         self.assertEqual(bootables.hardware_for(listing("aurora", keywords=["aurora"], architectures=["amd64"])), [])
         self.assertEqual(bootables.hardware_for(listing("x-explicit", architectures=["arm64"], hardware=["apple", "asahi"])),
                          ["apple", "asahi"])
+
+    def test_check_probes_the_architecture_of_an_arm64_only_listing(self):
+        root = temp_dir(self)
+        path = root / "image.yml"
+        data = listing("arm-only", architectures=["arm64"])
+        import yaml
+        path.write_text(yaml.safe_dump(data))
+        index = {"manifests": [{"platform": {"os": "linux", "architecture": "arm64"}}]}
+        completed = subprocess.CompletedProcess([], 0, stdout=json.dumps(index), stderr="")
+        info = {"Architecture": "arm64", "Digest": "sha256:abc",
+                "Created": days_ago(0), "Labels": {"containers.bootc": "1"}}
+        with mock.patch.object(bootables, "run", return_value=completed) as run, \
+                mock.patch.object(bootables, "skopeo_json", return_value=info) as skopeo, \
+                mock.patch.object(bootables, "cosign_verify", return_value=(True, "o/r", "verified")):
+            result = bootables.check_listing(path)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["architectures"], ["arm64"])
+        self.assertEqual(
+            skopeo.call_args.args[0],
+            ["--override-os", "linux", "--override-arch", "arm64", "docker://ghcr.io/o/arm-only:stable"])
+        run.assert_called_once()
 
     def test_signed_by_needs_a_keyless_signature_from_main(self):
         self.assertEqual(bootables.escape_hatch_signed_by(listing("x"), WORKFLOW + "main"), "o/r")

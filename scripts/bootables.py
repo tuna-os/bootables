@@ -595,11 +595,13 @@ def check_listing(path: Path) -> dict:
             plat = m.get("platform") or {}
             if plat.get("os") == "linux" and plat.get("architecture"):
                 archs.append(plat["architecture"])
-    listed = [a for a in data.get("architectures", []) if a in archs]
-    probe_arch = "amd64" if "amd64" in archs or not archs else (
-        listed[0] if listed else archs[0])
-    if data.get("architectures") and "amd64" not in data["architectures"]:
-        probe_arch = listed[0] if listed else archs[0]
+    listed = data.get("architectures") or []
+    if "amd64" in listed and ("amd64" in archs or not archs):
+        probe_arch = "amd64"
+    elif archs:
+        probe_arch = next((a for a in listed if a in archs), archs[0])
+    else:
+        probe_arch = listed[0] if listed else "amd64"
     try:
         info = skopeo_json([
             "--override-os", "linux", "--override-arch", probe_arch, f"docker://{ref}"])

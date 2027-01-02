@@ -482,6 +482,19 @@ class Helpers(unittest.TestCase):
             ["--override-os", "linux", "--override-arch", "arm64", "docker://ghcr.io/o/arm-only:stable"])
         run.assert_called_once()
 
+        # A single-architecture manifest has no manifests list in --raw output.
+        single = subprocess.CompletedProcess([], 0, stdout=json.dumps({"schemaVersion": 2}), stderr="")
+        single_info = {"Architecture": "arm64", "Digest": "sha256:abc",
+                       "Created": days_ago(0), "Labels": {"containers.bootc": "1"}}
+        with mock.patch.object(bootables, "run", return_value=single), \
+                mock.patch.object(bootables, "skopeo_json", return_value=single_info) as skopeo, \
+                mock.patch.object(bootables, "cosign_verify", return_value=(True, "o/r", "verified")):
+            result = bootables.check_listing(path)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(
+            skopeo.call_args.args[0],
+            ["--override-os", "linux", "--override-arch", "arm64", "docker://ghcr.io/o/arm-only:stable"])
+
     def test_signed_by_needs_a_keyless_signature_from_main(self):
         self.assertEqual(bootables.escape_hatch_signed_by(listing("x"), WORKFLOW + "main"), "o/r")
         for data, signer in ((listing("x"), WORKFLOW + "dev"), (listing("x"), None),
